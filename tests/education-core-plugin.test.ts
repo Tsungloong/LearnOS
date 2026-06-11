@@ -79,7 +79,67 @@ describe("education-core builtin plugin", () => {
         },
       });
 
-      for (const tool of educationTools.filter((tool) => tool.name !== "education-core_analyze-student-profile")) {
+      const pathTool = educationTools.find((tool) => tool.name === "education-core_plan-learning-path");
+      if (!pathTool) throw new Error("education-core_plan-learning-path was not registered");
+      expect(pathTool.parameters).toMatchObject({
+        type: "object",
+        properties: {
+          studentId: { type: "string" },
+          courseGoal: { type: "string" },
+          currentProgress: { type: "object" },
+        },
+        required: ["studentId"],
+      });
+      const pathResult = await pathTool.execute("call-1", {
+        studentId: "stu-001",
+        courseGoal: "Master recursion",
+      }, {
+        sessionPath: "/sessions/demo.jsonl",
+        agentId: "hana",
+      }) as any;
+      expect(pathResult).toMatchObject({
+        content: [expect.objectContaining({ type: "text" })],
+        details: {
+          education: {
+            status: "path_planned",
+          },
+        },
+      });
+
+      const assessTool = educationTools.find((tool) => tool.name === "education-core_assess-learning");
+      if (!assessTool) throw new Error("education-core_assess-learning was not registered");
+      expect(assessTool.parameters).toMatchObject({
+        type: "object",
+        properties: {
+          studentId: { type: "string" },
+          pathId: { type: "string" },
+          evidence: { type: "array" },
+        },
+        required: ["studentId"],
+      });
+      await expect(
+        assessTool.execute("call-1", {
+          studentId: "stu-001",
+          pathId: pathResult.details.education.path.pathId,
+          evidence: [{ topic: "recursion", score: 0.8, maxScore: 1 }],
+        }, {
+          sessionPath: "/sessions/demo.jsonl",
+          agentId: "hana",
+        }),
+      ).resolves.toMatchObject({
+        content: [expect.objectContaining({ type: "text" })],
+        details: {
+          education: {
+            status: "learning_assessed",
+          },
+        },
+      });
+
+      for (const tool of educationTools.filter((tool) => ![
+        "education-core_analyze-student-profile",
+        "education-core_plan-learning-path",
+        "education-core_assess-learning",
+      ].includes(tool.name))) {
         expect(tool.parameters).toEqual({
           type: "object",
           properties: {},
