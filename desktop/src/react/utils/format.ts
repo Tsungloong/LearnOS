@@ -1,0 +1,188 @@
+/**
+ * 纯工具函数，从 modules/utils.js 平移为 TS module
+ */
+
+export function toSlash(s: string): string { return s.replace(/\\/g, '/'); }
+export function baseName(s: string): string { return s.replace(/\\/g, '/').split('/').pop() || s; }
+
+const _escapeMap: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export function escapeHtml(str: string): string {
+  return str.replace(/[&<>"']/g, ch => _escapeMap[ch]);
+}
+
+export function parseCSV(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (ch === '"') inQuotes = false;
+      else field += ch;
+    } else {
+      if (ch === '"') inQuotes = true;
+      else if (ch === ',') { row.push(field); field = ''; }
+      else if (ch === '\n' || (ch === '\r' && text[i + 1] === '\n')) {
+        row.push(field); field = '';
+        if (row.some(c => c !== '')) rows.push(row);
+        row = [];
+        if (ch === '\r') i++;
+      } else field += ch;
+    }
+  }
+  row.push(field);
+  if (row.some(c => c !== '')) rows.push(row);
+  return rows;
+}
+
+// 扩展名识别统一走 file-kind 中心表；禁止维护私有 IMAGE_EXTS 表。
+// 保留此 helper 纯粹是 API 形式（传 name，返回 boolean），内部委托给中心表。
+import { inferKindByExt, isImageOrSvgExt, extOfName } from './file-kind';
+
+export function isImageFile(name: string): boolean {
+  return isImageOrSvgExt(extOfName(name));
+}
+
+export function isVideoFile(name: string): boolean {
+  return inferKindByExt(extOfName(name)) === 'video';
+}
+
+export function formatSessionDate(isoStr: string): string {
+  const t = window.t ?? ((p: string) => p);
+  const date = new Date(isoStr);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  const diffHr = Math.floor(diffMs / 3600000);
+  const diffDay = Math.floor(diffMs / 86400000);
+
+  if (diffMin < 1) return t('time.justNow');
+  if (diffMin < 60) return t('time.minutesAgo', { n: diffMin });
+  if (diffHr < 24) return t('time.hoursAgo', { n: diffHr });
+  if (diffDay < 7) return t('time.daysAgo', { n: diffDay });
+
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  return t('time.dateFormat', { m, d });
+}
+
+export function cronToHuman(schedule: number | string): string {
+  const t = window.t ?? ((p: string) => p);
+  if (typeof schedule === 'number') {
+    const h = Math.round(schedule / 3600000);
+    return h > 0 ? t('cron.everyHours', { n: h }) : t('cron.everyMinutes', { n: Math.round(schedule / 60000) });
+  }
+  const s = String(schedule);
+  const parts = s.split(' ');
+  if (parts.length !== 5) return s;
+  const [min, hour, dayOfMonth, month, dow] = parts;
+  if (min.startsWith('*/') && hour === '*' && dow === '*') {
+    return t('cron.everyMinutes', { n: min.slice(2) });
+  }
+  if (min === '0' && hour.startsWith('*/') && dow === '*') {
+    return t('cron.everyHours', { n: hour.slice(2) });
+  }
+  if (min === '0' && hour === '*' && dow === '*') return t('cron.hourly');
+  if (hour === '*' && dow === '*' && /^\d+$/.test(min)) return t('cron.hourly');
+  if (dow === '*' && dayOfMonth === '*' && month === '*' && hour !== '*' && min !== '*') {
+    return t('cron.dailyAt', { hour, min: min.padStart(2, '0') });
+  }
+  if (dow === '*' && month === '*' && /^\d+$/.test(dayOfMonth) && hour !== '*' && min !== '*') {
+    return t('cron.monthlyAt', { day: dayOfMonth, hour, min: min.padStart(2, '0') });
+  }
+  const dayNames: string[] = (window.t as (...args: unknown[]) => unknown)('cron.dayNames') as string[] || ['日', '一', '二', '三', '四', '五', '六'];
+  const weekPrefix = t('cron.weekPrefix');
+  if (dow !== '*' && hour !== '*') {
+    const dayStr = dow.split(',').map(d => `${weekPrefix}${(Array.isArray(dayNames) ? dayNames : [])[+d] || d}`).join('/');
+    return t('cron.weeklyAt', { days: dayStr, hour, min: min.padStart(2, '0') });
+  }
+  return s;
+}
+
+/**
+ * 从 assistant 回复中解析 mood 区块
+ */
+export function parseMoodFromContent(content: string): { mood: string | null; text: string } {
+  if (!content) return { mood: null, text: '' };
+  const moodRe = /<(mood|pulse|reflect)>([\s\S]*?)<\/(?:mood|pulse|reflect)>/;
+  const match = content.match(moodRe);
+  if (!match) return { mood: null, text: content };
+  const raw = match[2].trim()
+    .replace(/^```\w*\n?/, '').replace(/\n?```\s*$/, '')
+    .replace(/^\n+/, '').replace(/\n+$/, '');
+  const text = content.replace(moodRe, '').replace(/^\n+/, '').trim();
+  return { mood: raw, text };
+}
+
+/**
+ * 给 md-content 里的代码块注入复制按钮。
+ *
+ * 为修复横向滚动时按钮跟随内容漂移的问题，将每个代码块 <pre> 包裹在
+ * <div class="code-block-wrap"> 中，按钮挂到 wrapper 而非 pre 内。
+ * wrapper 是非滚动定位祖先（position:relative），pre 继续作为滚动容器
+ * （overflow-x:auto），两者职责分离。
+ *
+ * 排除 .mermaid-source：该 pre 是 mermaid-diagram 结构的一部分，
+ * 套 wrapper 会破坏渲染，且无需复制按钮。
+ */
+export function injectCopyButtons(container: HTMLElement): void {
+  const t = window.t ?? ((p: string) => p);
+  const pres = container.querySelectorAll('pre');
+  for (const pre of pres) {
+    if (pre.classList.contains('mermaid-source')) continue;
+    if (pre.parentElement?.classList.contains('code-block-wrap')) continue;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'code-block-wrap';
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'code-block-toolbar';
+
+    // 换行切换按钮
+    const wrapBtn = document.createElement('button');
+    wrapBtn.className = 'code-block-toolbar-btn';
+    wrapBtn.type = 'button';
+    wrapBtn.title = t('codeBlock.wordWrap');
+    wrapBtn.setAttribute('aria-label', t('codeBlock.wordWrap'));
+    wrapBtn.dataset.active = 'false';
+    wrapBtn.innerHTML = `<svg class="code-block-toolbar-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M3 12h15a3 3 0 1 1 0 6h-4"/><polyline points="13 16 11 18 13 20"/><path d="M3 18h4"/></svg>`;
+    wrapBtn.addEventListener('click', () => {
+      const active = wrapper.dataset.wrap === 'true';
+      wrapper.dataset.wrap = active ? 'false' : 'true';
+      wrapBtn.dataset.active = active ? 'false' : 'true';
+    });
+
+    // 复制按钮
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'code-block-toolbar-btn';
+    copyBtn.type = 'button';
+    copyBtn.title = t('attach.copy');
+    copyBtn.setAttribute('aria-label', t('attach.copy'));
+    copyBtn.dataset.copied = 'false';
+    copyBtn.dataset.copiedLabel = t('attach.copied');
+    copyBtn.style.position = 'relative';
+    copyBtn.innerHTML = `<svg class="code-block-toolbar-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="10" height="10" rx="1.5"/><path d="M6 16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+    copyBtn.addEventListener('click', () => {
+      const code = pre.querySelector('code');
+      const text = code ? code.textContent : pre.textContent;
+      navigator.clipboard.writeText(text || '').then(() => {
+        copyBtn.dataset.copied = 'true';
+        copyBtn.title = t('attach.copied');
+        copyBtn.setAttribute('aria-label', t('attach.copied'));
+        setTimeout(() => {
+          copyBtn.dataset.copied = 'false';
+          copyBtn.title = t('attach.copy');
+          copyBtn.setAttribute('aria-label', t('attach.copy'));
+        }, 1500);
+      });
+    });
+
+    toolbar.append(wrapBtn, copyBtn);
+
+    pre.parentNode?.insertBefore(wrapper, pre);
+    wrapper.appendChild(pre);
+    wrapper.appendChild(toolbar);
+  }
+}
