@@ -3,7 +3,7 @@ import path from "path";
 import YAML from "js-yaml";
 import { Hono } from "hono";
 import { injectGlobalFields } from "../../shared/config-scope.ts";
-import { computeSettingsAvailableToolNames } from "../../shared/tool-categories.ts";
+import { computeProductAvailableToolNames, computeSettingsAvailableToolNames } from "../../shared/tool-categories.ts";
 import { readPinnedMemoryItems } from "../../lib/memory/pinned-memory-store.ts";
 import { listExperienceDocuments } from "../../lib/tools/experience.ts";
 import { createAccessSummary, getLanAddresses } from "./access.ts";
@@ -27,8 +27,10 @@ function agentDir(engine: any, id: string) {
 
 function hideDisabledGlobalToolsForSettings(toolNames: string[], engine: any) {
   const computerUseEnabled = engine?.getComputerUseSettings?.()?.enabled === true;
-  if (computerUseEnabled) return toolNames;
-  return (toolNames || []).filter((name) => name !== "computer");
+  const globallyAvailable = computerUseEnabled
+    ? toolNames
+    : (toolNames || []).filter((name) => name !== "computer");
+  return computeProductAvailableToolNames(globallyAvailable);
 }
 
 function normalizeExperienceConfigForResponse(config: Record<string, any>) {

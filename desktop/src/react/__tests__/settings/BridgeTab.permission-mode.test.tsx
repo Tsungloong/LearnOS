@@ -104,4 +104,15 @@ describe('BridgeTab permission mode', () => {
     expect(trigger.disabled).toBe(true);
     expect(screen.queryByRole('button', { name: /settings\.bridge\.permissionModeAuto/ })).toBeNull();
   });
+
+  it('renders only education default bridge platforms', () => {
+    vi.mocked(useBridgeState).mockReturnValue(bridgeState() as never);
+
+    render(<BridgeTab />);
+
+    expect(screen.getByTestId('platform-wechat')).not.toBeNull();
+    expect(screen.getByTestId('platform-qq')).not.toBeNull();
+    expect(screen.queryByTestId('platform-telegram')).toBeNull();
+    expect(screen.queryByTestId('platform-feishu')).toBeNull();
+  });
 });

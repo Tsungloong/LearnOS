@@ -64,6 +64,7 @@ import {
   type ResolvedAgentAppearanceModelConfig,
   refreshAgentAppearanceSummary,
 } from "../lib/agent-appearance-summary.ts";
+import { ACTIVE_PRODUCT_PROFILE } from "../shared/product-profile.ts";
 
 const moduleLog = createModuleLogger("agent");
 
@@ -839,7 +840,7 @@ export class Agent {
       ...this._pinnedMemoryTools,
     ] : [];
     const experienceTools = experienceEnabled ? this._experienceTools : [];
-    const computerUseTools = this._isComputerUseCandidateForThisAgent()
+    const computerUseTools = ACTIVE_PRODUCT_PROFILE.exposesComputerUse && this._isComputerUseCandidateForThisAgent()
       ? [this._getComputerUseTool()]
       : [];
     return [

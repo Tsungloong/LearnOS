@@ -5,9 +5,11 @@ import {
   STANDARD_TOOL_NAMES,
   OPTIONAL_TOOL_NAMES,
   assertAllToolsCategorized,
+  computeProductAvailableToolNames,
   computeSettingsAvailableToolNames,
   computeToolSnapshot,
 } from "../shared/tool-categories.ts";
+import { DEFAULT_PRODUCT_PROFILE, EDUCATION_PRODUCT_PROFILE } from "../shared/product-profile.ts";
 
 describe("tool-categories constants", () => {
   it("three categories are pairwise disjoint", () => {
@@ -96,6 +98,27 @@ describe("computeSettingsAvailableToolNames", () => {
     expect(result).toContain("browser");
     expect(result).not.toContain("beautify");
     expect(result).not.toContain("office");
+  });
+});
+
+describe("computeProductAvailableToolNames", () => {
+  const fullSurface = [
+    ...CORE_TOOL_NAMES,
+    ...STANDARD_TOOL_NAMES,
+    ...GLOBAL_TOOL_NAMES,
+    ...OPTIONAL_TOOL_NAMES,
+  ];
+
+  it("filters computer from the education product surface without mutating global category constants", () => {
+    const result = computeProductAvailableToolNames(fullSurface, EDUCATION_PRODUCT_PROFILE);
+
+    expect(result).not.toContain("computer");
+    expect(GLOBAL_TOOL_NAMES).toEqual(["computer"]);
+    expect(result).toEqual(fullSurface.filter((name) => name !== "computer"));
+  });
+
+  it("keeps computer available for the default product profile", () => {
+    expect(computeProductAvailableToolNames(fullSurface, DEFAULT_PRODUCT_PROFILE)).toContain("computer");
   });
 });
 
