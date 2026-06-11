@@ -2,6 +2,8 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { describe, expect, it } from "vitest";
+import { EventBus } from "../hub/event-bus.ts";
+import { EDUCATION_ASSESSMENT_DONE } from "../plugins/education-core/lib/event-topics.ts";
 import { writeStudentProfile, readStudentProfile } from "../plugins/education-core/lib/profile-store.ts";
 import { execute as planLearningPath } from "../plugins/education-core/tools/plan-learning-path.ts";
 import { execute as assessLearning } from "../plugins/education-core/tools/assess-learning.ts";
@@ -55,6 +57,9 @@ describe("education-core learning path and assessment", () => {
 
   it("stores assessments, updates profile mastery and error patterns, and advances path status", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-learning-"));
+    const bus = new EventBus();
+    const events: any[] = [];
+    bus.subscribe((event, sessionPath) => events.push({ event, sessionPath }), { types: [EDUCATION_ASSESSMENT_DONE] });
 
     try {
       writeStudentProfile(dataDir, {
@@ -86,7 +91,12 @@ describe("education-core learning path and assessment", () => {
           { type: "qa", topic: "recursion", correct: true },
           { type: "code", topic: "base cases", passed: false, errorPattern: "missing base case" },
         ],
-      }, { dataDir } as any);
+      }, {
+        dataDir,
+        bus,
+        agentId: "hana",
+        sessionPath: "/agents/hana/sessions/assessment.jsonl",
+      } as any);
 
       const education = (result.details as any).education;
       expect(education.status).toBe("learning_assessed");
@@ -111,6 +121,16 @@ describe("education-core learning path and assessment", () => {
       const savedPath = JSON.parse(fs.readFileSync(path.join(dataDir, "students", "stu-102", "paths", `${plannedPath.pathId}.json`), "utf-8"));
       expect(savedPath.current.status).toBe("in_progress");
       expect(savedPath.snapshots.length).toBeGreaterThanOrEqual(2);
+      expect(events).toEqual([{
+        sessionPath: "/agents/hana/sessions/assessment.jsonl",
+        event: expect.objectContaining({
+          type: EDUCATION_ASSESSMENT_DONE,
+          studentId: "stu-102",
+          agentId: "hana",
+          assessment: expect.objectContaining({ assessmentId: education.assessment.assessmentId }),
+          path: expect.objectContaining({ pathId: plannedPath.pathId }),
+        }),
+      }]);
     } finally {
       fs.rmSync(dataDir, { recursive: true, force: true });
     }

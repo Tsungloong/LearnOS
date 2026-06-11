@@ -1,6 +1,7 @@
 import { createPlaceholderToolResult } from "../lib/contracts.ts";
 import { assessLearning } from "../lib/assessment-engine.ts";
 import { writeAssessment } from "../lib/assessment-store.ts";
+import { EDUCATION_ASSESSMENT_DONE } from "../lib/event-topics.ts";
 
 export const name = "assess-learning";
 export const description = "Assess learning evidence and return the stable assessment contract.";
@@ -21,6 +22,14 @@ export const parameters = {
 export async function execute(input: any = {}, ctx: any = {}) {
   const { assessment, learningPath } = assessLearning(ctx.dataDir, input);
   writeAssessment(ctx.dataDir, assessment);
+  ctx.bus?.emit?.({
+    type: EDUCATION_ASSESSMENT_DONE,
+    studentId: assessment.studentId,
+    agentId: ctx.agentId || null,
+    sessionPath: ctx.sessionPath || null,
+    assessment,
+    path: learningPath,
+  }, ctx.sessionPath || null);
 
   return createPlaceholderToolResult("assess-learning", {
     status: "learning_assessed",

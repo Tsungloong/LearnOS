@@ -1,4 +1,5 @@
 import { createPlaceholderToolResult } from "../lib/contracts.ts";
+import { EDUCATION_PROFILE_UPDATED } from "../lib/event-topics.ts";
 import { extractStudentProfile } from "../lib/profile-extractor.ts";
 import { writeStudentProfile } from "../lib/profile-store.ts";
 
@@ -34,6 +35,16 @@ export async function execute(input: any = {}, ctx: any = {}) {
     facts,
     pins: extracted.pinCandidates,
   });
+  ctx.bus?.emit?.({
+    type: EDUCATION_PROFILE_UPDATED,
+    studentId: extracted.profile.studentId,
+    agentId: ctx.agentId || null,
+    sessionPath: ctx.sessionPath || null,
+    profile: extracted.profile,
+    factSummaries: extracted.factSummaries,
+    pinCandidates: extracted.pinCandidates,
+    memorySync: syncResult || null,
+  }, ctx.sessionPath || null);
 
   return createPlaceholderToolResult("analyze-student-profile", {
     status: "profile_analyzed",

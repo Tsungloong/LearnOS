@@ -7,6 +7,7 @@ import { EventBus } from "../hub/event-bus.ts";
 import { Hub } from "../hub/index.ts";
 import { FactStore } from "../lib/memory/fact-store.ts";
 import { readPinnedMemoryItems } from "../lib/memory/pinned-memory-store.ts";
+import { EDUCATION_PROFILE_UPDATED } from "../plugins/education-core/lib/event-topics.ts";
 import { execute as analyzeStudentProfile } from "../plugins/education-core/tools/analyze-student-profile.ts";
 
 describe("education-core student profile analysis", () => {
@@ -14,7 +15,9 @@ describe("education-core student profile analysis", () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-profile-"));
     const bus = new EventBus();
     const memoryWrite = vi.fn(async () => ({ ok: true, factsAdded: 2, pinsAdded: 1 }));
+    const events: any[] = [];
     bus.handle("agent:memory-write", memoryWrite);
+    bus.subscribe((event, sessionPath) => events.push({ event, sessionPath }), { types: [EDUCATION_PROFILE_UPDATED] });
 
     try {
       const result = await analyzeStudentProfile({
@@ -64,6 +67,16 @@ describe("education-core student profile analysis", () => {
         ]),
         pins: expect.arrayContaining([expect.stringContaining("stu-001")]),
       }));
+      expect(events).toEqual([{
+        sessionPath: "/agents/hana/sessions/demo.jsonl",
+        event: expect.objectContaining({
+          type: EDUCATION_PROFILE_UPDATED,
+          studentId: "stu-001",
+          agentId: "hana",
+          profile: expect.objectContaining({ studentId: "stu-001" }),
+          pinCandidates: expect.any(Array),
+        }),
+      }]);
     } finally {
       fs.rmSync(dataDir, { recursive: true, force: true });
     }

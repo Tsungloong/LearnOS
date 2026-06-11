@@ -2,6 +2,8 @@ import {
   EDUCATION_CORE_CAPABILITIES,
   EDUCATION_CORE_TOOL_NAMES,
 } from "./lib/contracts.ts";
+import { createEducationAutomationBridge } from "./lib/education-automation.ts";
+import { EDUCATION_EVENT_TOPICS } from "./lib/event-topics.ts";
 
 const HEALTH_REQUEST_TYPE = "education-core:health";
 const HANA_BUS_SKIP = Symbol.for("hana.event-bus.skip");
@@ -12,6 +14,7 @@ function healthPayload(ctx) {
     plugin: ctx.pluginId,
     tools: [...EDUCATION_CORE_TOOL_NAMES],
     capabilities: [...EDUCATION_CORE_CAPABILITIES],
+    eventTopics: [...EDUCATION_EVENT_TOPICS],
   };
 }
 
@@ -29,6 +32,7 @@ export default class EducationCorePlugin {
         return healthPayload(ctx);
       }));
     }
+    this.register(createEducationAutomationBridge(ctx));
     ctx.log.info("education-core plugin loaded");
   }
 

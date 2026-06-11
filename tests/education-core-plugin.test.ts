@@ -3,6 +3,11 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { PluginManager } from "../core/plugin-manager.ts";
+import {
+  EDUCATION_ASSESSMENT_DONE,
+  EDUCATION_PROFILE_UPDATED,
+  EDUCATION_RESOURCE_PACK_READY,
+} from "../plugins/education-core/lib/event-topics.ts";
 
 async function makeBus() {
   const { EventBus } = await import("../hub/event-bus.ts");
@@ -139,6 +144,7 @@ describe("education-core builtin plugin", () => {
         "education-core_analyze-student-profile",
         "education-core_plan-learning-path",
         "education-core_assess-learning",
+        "education-core_orchestrate-learning-pack",
       ].includes(tool.name))) {
         expect(tool.parameters).toEqual({
           type: "object",
@@ -160,6 +166,36 @@ describe("education-core builtin plugin", () => {
         });
       }
 
+      const resourcePackTool = educationTools.find((tool) => tool.name === "education-core_orchestrate-learning-pack");
+      if (!resourcePackTool) throw new Error("education-core_orchestrate-learning-pack was not registered");
+      expect(resourcePackTool.parameters).toMatchObject({
+        type: "object",
+        properties: {
+          studentId: { type: "string" },
+          title: { type: "string" },
+        },
+        required: [],
+      });
+      await expect(
+        resourcePackTool.execute("call-1", {
+          studentId: "stu-001",
+          title: "Recursion pack",
+        }, {
+          sessionPath: "/sessions/demo.jsonl",
+          agentId: "hana",
+        }),
+      ).resolves.toMatchObject({
+        content: [expect.objectContaining({ type: "text" })],
+        details: {
+          education: {
+            resourcePack: {
+              studentId: "stu-001",
+              title: "Recursion pack",
+            },
+          },
+        },
+      });
+
       const routeApp = pm.routeRegistry.get("education-core");
       expect(routeApp).toBeTruthy();
       const res = await routeApp.request(new Request("http://plugin/health"));
@@ -174,6 +210,11 @@ describe("education-core builtin plugin", () => {
           "orchestrate-learning-pack",
         ],
         capabilities: ["session", "agent", "model.sample", "usage.read", "bridge.send"],
+        eventTopics: [
+          EDUCATION_PROFILE_UPDATED,
+          EDUCATION_ASSESSMENT_DONE,
+          EDUCATION_RESOURCE_PACK_READY,
+        ],
       });
 
       await expect(bus.request("education-core:health", { pluginId: "education-core" })).resolves.toMatchObject({
@@ -184,6 +225,11 @@ describe("education-core builtin plugin", () => {
           "plan-learning-path",
           "assess-learning",
           "orchestrate-learning-pack",
+        ],
+        eventTopics: [
+          EDUCATION_PROFILE_UPDATED,
+          EDUCATION_ASSESSMENT_DONE,
+          EDUCATION_RESOURCE_PACK_READY,
         ],
       });
       await expect(bus.request("education-core:health", { pluginId: "other-plugin" }))
