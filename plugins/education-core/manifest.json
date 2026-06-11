@@ -1,0 +1,17 @@
+{
+  "manifestVersion": 1,
+  "id": "education-core",
+  "name": "Education Core",
+  "version": "0.1.0",
+  "description": "Education edition core contracts for student profiles, learning paths, assessments, and resource orchestration.",
+  "trust": "full-access",
+  "hidden": true,
+  "activationEvents": ["onStartup"],
+  "capabilities": [
+    "session",
+    "agent",
+    "model.sample",
+    "usage.read",
+    "bridge.send"
+  ]
+}

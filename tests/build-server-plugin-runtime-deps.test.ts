@@ -117,6 +117,14 @@ describe("bundled plugin runtime dependencies", () => {
       .resolves.toContain("js-yaml");
   });
 
+  it("does not treat the education-core skeleton as depending on the workspace plugin runtime package", async () => {
+    const deps = await collectBundledPluginPackageDependencies({
+      rootDir: path.resolve("."),
+    });
+
+    expect(deps).not.toContain("@hana/plugin-runtime");
+  });
+
   it("collects npm packages imported by host modules reached from bundled plugins", async () => {
     fs.mkdirSync(path.join(rootDir, "lib", "i18n"), { recursive: true });
     fs.writeFileSync(
