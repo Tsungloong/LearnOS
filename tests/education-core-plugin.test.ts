@@ -30,6 +30,7 @@ describe("education-core builtin plugin", () => {
     try {
       pm.scan();
       await pm.loadAll();
+      bus.handle("agent:memory-write", async () => ({ ok: true, factsAdded: 1, pinsAdded: 1 }));
 
       const entry = pm.getPlugin("education-core");
       expect(entry).toMatchObject({
@@ -51,7 +52,34 @@ describe("education-core builtin plugin", () => {
         "education-core_orchestrate-learning-pack",
       ]));
 
-      for (const tool of pm.getAllTools().filter((tool) => tool.name.startsWith("education-core_"))) {
+      const educationTools = pm.getAllTools().filter((tool) => tool.name.startsWith("education-core_"));
+      const analysisTool = educationTools.find((tool) => tool.name === "education-core_analyze-student-profile");
+      if (!analysisTool) throw new Error("education-core_analyze-student-profile was not registered");
+      expect(analysisTool.parameters).toMatchObject({
+        type: "object",
+        properties: {
+          studentId: { type: "string" },
+          conversationText: { type: "string" },
+          summary: { type: "string" },
+          assessmentResult: { type: "object" },
+        },
+        required: ["studentId"],
+      });
+      await expect(
+        analysisTool.execute("call-1", { studentId: "stu-001" }, {
+          sessionPath: "/sessions/demo.jsonl",
+          agentId: "hana",
+        }),
+      ).resolves.toMatchObject({
+        content: [expect.objectContaining({ type: "text" })],
+        details: {
+          education: {
+            status: "profile_analyzed",
+          },
+        },
+      });
+
+      for (const tool of educationTools.filter((tool) => tool.name !== "education-core_analyze-student-profile")) {
         expect(tool.parameters).toEqual({
           type: "object",
           properties: {},

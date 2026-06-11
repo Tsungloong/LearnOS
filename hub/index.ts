@@ -32,6 +32,8 @@ import { extOfName, inferFileKind } from "../lib/file-metadata.ts";
 import { createModuleLogger } from "../lib/debug-log.ts";
 import { normalizeSessionTurnContext } from "../core/session-turn-context.ts";
 import { findModel } from "../shared/model-ref.ts";
+import { addPinnedMemoryItem } from "../lib/memory/pinned-memory-store.ts";
+import { scrubPII } from "../lib/pii-guard.ts";
 
 const log = createModuleLogger("hub");
 
@@ -822,6 +824,47 @@ export class Hub {
       await engine.updateConfig(partial || {}, { agentId });
       const { agent: fresh } = resolveAgentForBus(engine, agentId);
       return { config: fresh?.config || agent.config };
+    }));
+
+    this._sessionHandlerCleanups.push(bus.handle("agent:memory-write", async ({ agentId, facts = [], pins = [], sessionPath = null }: any = {}) => {
+      if (!sessionPath || !isValidSessionPath(sessionPath, engine.agentsDir)) {
+        throw new Error("Invalid session path");
+      }
+      const sessionAgentId = engine.agentIdFromSessionPath?.(sessionPath);
+      if (!sessionAgentId) {
+        throw new Error("session agent unavailable");
+      }
+      if (agentId && sessionAgentId !== agentId) {
+        throw new Error("session agent mismatch");
+      }
+      const { agent, error } = resolveAgentForBus(engine, sessionAgentId);
+      if (error) return { error };
+      const factEntries = Array.isArray(facts)
+        ? facts
+            .filter((entry) => typeof entry?.fact === "string" && entry.fact.trim())
+            .map((entry) => ({
+              fact: entry.fact.trim(),
+              tags: Array.isArray(entry.tags) ? entry.tags.filter((tag) => typeof tag === "string" && tag.trim()) : [],
+              time: typeof entry.time === "string" ? entry.time : undefined,
+              session_id: sessionPath,
+            }))
+        : [];
+      const pinsToWrite = Array.isArray(pins)
+        ? pins.filter((pin) => typeof pin === "string" && pin.trim()).map((pin) => pin.trim())
+        : [];
+      const factsAdded = factEntries.length && agent.factStore?.addBatch
+        ? agent.factStore.addBatch(factEntries)
+        : 0;
+      let pinsAdded = 0;
+      const warnings = [];
+      for (const pin of pinsToWrite) {
+        const { cleaned, detected } = scrubPII(pin);
+        if (detected.length > 0 && !warnings.includes("pin_pii_redacted")) warnings.push("pin_pii_redacted");
+        const result = addPinnedMemoryItem(agent.agentDir, cleaned);
+        if (!result.alreadyExists) pinsAdded += 1;
+      }
+      await engine.updateConfig?.({}, { agentId: sessionAgentId });
+      return { ok: true, factsAdded, pinsAdded, warnings };
     }));
   }
 

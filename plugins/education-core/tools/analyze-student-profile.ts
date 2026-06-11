@@ -1,20 +1,45 @@
 import { createPlaceholderToolResult } from "../lib/contracts.ts";
+import { extractStudentProfile } from "../lib/profile-extractor.ts";
+import { writeStudentProfile } from "../lib/profile-store.ts";
 
 export const name = "analyze-student-profile";
 export const description = "Analyze a student's learning signals and return the stable profile contract.";
 export const parameters = {
   type: "object",
-  properties: {},
-  required: [],
+  properties: {
+    studentId: { type: "string" },
+    conversationText: { type: "string" },
+    summary: { type: "string" },
+    assessmentResult: { type: "object" },
+  },
+  required: ["studentId"],
 };
 
-export async function execute() {
+export async function execute(input: any = {}, ctx: any = {}) {
+  const extracted = extractStudentProfile({
+    studentId: input.studentId,
+    conversationText: input.conversationText,
+    summary: input.summary,
+    assessmentResult: input.assessmentResult,
+  });
+  writeStudentProfile(ctx.dataDir, extracted.profile);
+
+  const facts = extracted.factSummaries.map((fact) => ({
+    fact,
+    tags: ["education", `student:${extracted.profile.studentId}`, "student-profile"],
+  }));
+  const syncResult = await ctx.bus?.request?.("agent:memory-write", {
+    agentId: ctx.agentId,
+    sessionPath: ctx.sessionPath || null,
+    facts,
+    pins: extracted.pinCandidates,
+  });
+
   return createPlaceholderToolResult("analyze-student-profile", {
-    profile: {
-      schemaVersion: 1,
-      dimensions: [],
-    },
-    factSummaries: [],
-    pinCandidates: [],
+    status: "profile_analyzed",
+    profile: extracted.profile,
+    factSummaries: extracted.factSummaries,
+    pinCandidates: extracted.pinCandidates,
+    memorySync: syncResult || null,
   });
 }
