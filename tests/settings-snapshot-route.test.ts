@@ -112,7 +112,7 @@ async function makeEngine() {
     userDir,
     currentAgentId: "agent-a",
     listAgents: () => [{ id: "agent-a", name: "Agent A" }],
-    getAgent: () => ({ tools: [{ name: "computer" }, { name: "read" }] }),
+    getAgent: () => ({ tools: [] }),
     providerRegistry: {
       getAllProvidersRaw: () => ({}),
       get: () => null,
@@ -174,26 +174,10 @@ describe("settings snapshot route", () => {
     expect(body.preferences.speechRecognition.enabled).toBe(false);
     expect(body.plugins.allowFullAccess).toBe(false);
     expect(body.plugins.devToolsEnabled).toBe(false);
-    expect(body.config.availableTools).toContain("read");
-    expect(body.config.availableTools).not.toContain("computer");
     expect(body.identity).toBe("identity");
     expect(body.ishiki).toBe("ishiki");
     expect(body.publicIshiki).toBe("public");
     expect(body.userProfile).toBe("user profile");
-  });
-
-  it("keeps Computer Use out of the education settings snapshot even when globally enabled", async () => {
-    const engine: any = await makeEngine();
-    engine.getComputerUseSettings = vi.fn(() => ({ enabled: true }));
-    const app = new Hono();
-    app.route("/api", createSettingsSnapshotRoute(engine));
-
-    const res = await app.request("/api/settings/snapshot?agentId=agent-a");
-    expect(res.status).toBe(200);
-    const body = await res.json();
-
-    expect(body.config.availableTools).toContain("read");
-    expect(body.config.availableTools).not.toContain("computer");
   });
 
   it("includes first-frame access and bridge truth in the unified settings snapshot", async () => {

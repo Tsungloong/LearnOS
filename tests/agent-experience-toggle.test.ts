@@ -48,13 +48,6 @@ function makeAgent({ experienceEnabled }) {
   agent._notifyTool = makeTool("notify");
   agent._stopTaskTool = makeTool("stop_task");
   agent._checkDeferredTool = makeTool("check_pending_tasks");
-  agent._cb = {
-    getEngine: () => ({
-      isComputerUseSupported: () => true,
-      getPrimaryAgentId: () => "hana",
-      getComputerUseSettings: () => ({ enabled: true }),
-    }),
-  };
 
   return { agent, root };
 }
@@ -138,14 +131,5 @@ describe("agent experience toggle", () => {
     const forcedOn = agent.getToolsSnapshot({ forceExperienceEnabled: true }).map((tool) => tool.name);
     expect(forcedOn).toContain("record_experience");
     expect(forcedOn).toContain("recall_experience");
-  });
-
-  it("does not include computer in education product tool snapshots by default", () => {
-    const { agent, root } = makeAgent({ experienceEnabled: false });
-    roots.push(root);
-
-    const toolNames = agent.getToolsSnapshot().map((tool) => tool.name);
-
-    expect(toolNames).not.toContain("computer");
   });
 });

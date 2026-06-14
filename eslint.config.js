@@ -15,6 +15,7 @@ export default [
       'dist-sandbox/**',
       'desktop/dist-renderer/**',
       'desktop/native/**/.build/**',
+      '.claude/**',
       '.cache/**',
       '**/*.cjs',
     ],
@@ -62,6 +63,16 @@ export default [
         ...globals.node,
         fetch: 'readonly',
         AbortSignal: 'readonly',
+      },
+    },
+  },
+
+  // Plugin static assets can be served directly into browser iframes.
+  {
+    files: ['plugins/**/assets/**/*.js'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
       },
     },
   },

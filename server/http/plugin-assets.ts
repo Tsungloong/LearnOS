@@ -6,6 +6,14 @@ import {
   pluginAssetSessionCookieName,
   verifyPluginAssetSession,
 } from "../../core/plugin-asset-session-service.ts";
+import {
+  PluginSurfaceSessionError,
+  verifyPluginSurfaceSession,
+} from "../../core/plugin-surface-session-service.ts";
+import {
+  PLUGIN_SURFACE_SESSION_HEADER,
+  PLUGIN_SURFACE_SESSION_QUERY,
+} from "../../packages/plugin-protocol/src/index.ts";
 import { serveFileContent } from "./file-content.ts";
 
 const ALLOWED_PLUGIN_ASSET_EXTENSIONS = new Set([
@@ -59,6 +67,30 @@ export function verifyPluginAssetSessionForHostRequest(c, engine, { requireSessi
     });
   }
   return verifyPluginAssetSession({
+    hanakoHome: engine.hanakoHome,
+    pluginId: parsed.pluginId,
+    token,
+  });
+}
+
+export function verifyPluginSurfaceSessionForAssetRequest(c, engine, { requireSession = true } = {}) {
+  const parsed = parsePluginAssetRoute(new URL(c.req.url).pathname, { validateAssetPath: false });
+  if (!parsed) {
+    if (!requireSession) return null;
+    throw new PluginSurfaceSessionError("plugin asset route invalid", {
+      code: "plugin_asset_route_invalid",
+    });
+  }
+  const token = c.req.header(PLUGIN_SURFACE_SESSION_HEADER)
+    || c.req.query(PLUGIN_SURFACE_SESSION_QUERY)
+    || null;
+  if (!token) {
+    if (!requireSession) return null;
+    throw new PluginSurfaceSessionError("plugin surface session required", {
+      code: "plugin_surface_session_required",
+    });
+  }
+  return verifyPluginSurfaceSession({
     hanakoHome: engine.hanakoHome,
     pluginId: parsed.pluginId,
     token,

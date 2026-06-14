@@ -1,6 +1,6 @@
 import { createPlaceholderToolResult } from "../lib/contracts.ts";
+import { getEducationDataAccess } from "../lib/education-data-access.ts";
 import { assessLearning } from "../lib/assessment-engine.ts";
-import { writeAssessment } from "../lib/assessment-store.ts";
 import { EDUCATION_ASSESSMENT_DONE } from "../lib/event-topics.ts";
 
 export const name = "assess-learning";
@@ -20,8 +20,9 @@ export const parameters = {
 };
 
 export async function execute(input: any = {}, ctx: any = {}) {
-  const { assessment, learningPath } = assessLearning(ctx.dataDir, input);
-  writeAssessment(ctx.dataDir, assessment);
+  const dataAccess = getEducationDataAccess(ctx);
+  const { assessment, learningPath } = assessLearning(dataAccess, input);
+  dataAccess.writeAssessment(assessment);
   ctx.bus?.emit?.({
     type: EDUCATION_ASSESSMENT_DONE,
     studentId: assessment.studentId,

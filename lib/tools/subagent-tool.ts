@@ -19,6 +19,7 @@ import {
   mergeExecutorMetadata,
   normalizeExecutorMetadata,
 } from "../subagent-executor-metadata.ts";
+import { normalizeDeferredResolveResult } from "../deferred-result-payload.ts";
 
 // subagent 工具访问（剥离 vs 拦截、只读档位）收口在 ./subagent-tool-policy.js（resolveSubagentToolAccess）。
 // 默认甲（Codex 式）：给全集工具 + 拦截层限制（防自递归在 classifySessionPermission 的 subagent 上下文）。
@@ -158,6 +159,17 @@ function normalizeSubagentOutcome(result) {
   return { ok: false, reason: t("error.subagentNoOutput") };
 }
 
+function deferredResolvePayload(outcome) {
+  if (!Array.isArray(outcome?.sessionFiles) || outcome.sessionFiles.length === 0) {
+    return outcome?.text;
+  }
+  return normalizeDeferredResolveResult({
+    result: { text: outcome.text },
+    files: outcome.sessionFiles,
+    sessionFiles: outcome.sessionFiles,
+  });
+}
+
 /**
  * @param {object} deps
  * @param {(opts: object) => Promise<{ sessionPath: string|null, run: (prompt: string) => Promise }>} deps.prepareIsolatedSession
@@ -207,7 +219,7 @@ export function createSubagentTool(deps) {
       instance: Type.Optional(Type.String({ description: "Legacy field, accepted only as label compatibility. New calls should use label; resume with threadId." })),
       access: Type.Optional(Type.Union(
         [Type.Literal("read"), Type.Literal("write")],
-        { description: "Optional permission tier: \"read\" for read-only research, exploration, or review; \"write\" for execution, edits, or commands. Omit to inherit the current session permission." },
+        { description: "Optional permission tier: \"read\" for read-only research, exploration, or review; \"write\" for execution, edits, or commands. Omit to inherit the parent session permission; write requests from a read-only parent session are rejected with an error/denied." },
       )),
     }),
 
@@ -479,7 +491,8 @@ export function createSubagentTool(deps) {
             close: false,
           });
         } else {
-          store.resolve(taskId, outcome.text);
+          const payload = deferredResolvePayload(outcome);
+          store.resolve(taskId, payload);
           runStore?.resolve?.(taskId, outcome.text);
           threadStore?.finishRun?.(threadId, {
             status: "resolved",
@@ -735,7 +748,8 @@ export function createSubagentReplyTool(deps) {
           runStore?.fail?.(taskId, outcome.reason);
           threadStore.finishRun(threadId, { status: "failed", summary: outcome.reason, close: false });
         } else {
-          store.resolve(taskId, outcome.text);
+          const payload = deferredResolvePayload(outcome);
+          store.resolve(taskId, payload);
           runStore?.resolve?.(taskId, outcome.text);
           threadStore.finishRun(threadId, { status: "resolved", summary: outcome.text, close: false });
         }

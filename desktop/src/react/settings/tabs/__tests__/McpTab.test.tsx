@@ -88,6 +88,7 @@ describe('McpTab', () => {
     render(<McpTab />);
 
     await waitFor(() => expect(apiMocks.loadMcpState).toHaveBeenCalledWith('hanako'));
+    await screen.findByRole('switch', { name: 'common.off' });
     fireEvent.click(screen.getByText('settings.mcp.masterName'));
 
     await waitFor(() => expect(apiMocks.setMcpEnabled).toHaveBeenCalledWith(true));
@@ -106,7 +107,7 @@ describe('McpTab', () => {
     render(<McpTab />);
 
     await waitFor(() => expect(apiMocks.loadMcpState).toHaveBeenCalledWith('hanako'));
-    fireEvent.click(screen.getByRole('switch', { name: 'common.off' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'common.off' }));
 
     await waitFor(() => expect(apiMocks.setMcpEnabled).toHaveBeenCalledTimes(1));
     expect(apiMocks.setMcpEnabled).toHaveBeenCalledWith(true);

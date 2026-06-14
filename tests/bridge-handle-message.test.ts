@@ -25,8 +25,11 @@ vi.mock("../lib/debug-log.js", () => ({
 }));
 
 import os from "os";
+import fs from "fs";
+import path from "path";
 import { BridgeManager } from "../lib/bridge/bridge-manager.ts";
 import { createSlashSystem } from "../core/slash-commands/index.ts";
+import { createChannel, parseChannel } from "../lib/channels/channel-store.ts";
 
 // ── Helpers ──
 
@@ -83,12 +86,19 @@ function createMocks() {
 // ── Tests ──
 
 describe("BridgeManager._handleMessage", () => {
+  let tempRoots: string[] = [];
+
   beforeEach(() => {
     vi.useFakeTimers();
+    tempRoots = [];
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    for (const root of tempRoots) {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+    tempRoots = [];
   });
 
   // ── Group messages ──
@@ -117,6 +127,84 @@ describe("BridgeManager._handleMessage", () => {
       );
       await vi.waitFor(() => expect(adapter.sendReply).toHaveBeenCalled());
       expect(adapter.sendReply).toHaveBeenCalledWith("g1", "AI response");
+    });
+
+    it("keeps unbound external groups on the original guest bridge route", async () => {
+      const { bm, hub } = createMocks();
+
+      await bm._handleMessage("telegram", {
+        sessionKey: "tg_group_plain@hana",
+        text: "hello",
+        senderName: "Teacher",
+        userId: "teacher",
+        isGroup: true,
+        chatId: "plain",
+        agentId: "hana",
+      });
+
+      await vi.waitFor(() => expect(hub.send).toHaveBeenCalledOnce());
+      expect(hub.send).toHaveBeenCalledWith(
+        tagged("Teacher: hello"),
+        expect.objectContaining({ sessionKey: "tg_group_plain@hana", role: "guest", isGroup: true }),
+      );
+    });
+
+    it("routes explicitly bound education groups into channel delivery", async () => {
+      const { bm, hub, engine, adapter } = createMocks();
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-channel-"));
+      tempRoots.push(root);
+      engine.channelsDir = path.join(root, "channels");
+      engine.listAgents = () => [
+        { id: "hana", name: "Hana" },
+        { id: "tutor", name: "Tutor" },
+      ];
+      engine.getAgent.mockImplementation((id) => {
+        if (id === "hana") {
+          return {
+            agentName: "TestAgent",
+            config: {
+              bridge: {
+                telegram: { owner: "owner123" },
+                channelRoutes: [
+                  { platform: "telegram", chatId: "classroom", channelName: "ch_classroom" },
+                ],
+              },
+            },
+            sessionDir: os.tmpdir(),
+          };
+        }
+        return null;
+      });
+      const triggerChannelDelivery = (vi.fn().mockResolvedValue as any)();
+      (hub as any).triggerChannelDelivery = triggerChannelDelivery;
+      await createChannel(engine.channelsDir, {
+        id: "ch_classroom",
+        name: "Classroom",
+        members: ["hana", "tutor"],
+      } as any);
+
+      await bm._handleMessage("telegram", {
+        sessionKey: "tg_group_classroom@hana",
+        text: "@Tutor 请看这份练习",
+        senderName: "Teacher",
+        userId: "teacher",
+        isGroup: true,
+        chatId: "classroom",
+        agentId: "hana",
+      });
+
+      const parsed = parseChannel(fs.readFileSync(path.join(engine.channelsDir, "ch_classroom.md"), "utf-8"));
+      expect(parsed.messages.at(-1)).toMatchObject({
+        sender: "Teacher",
+        body: "@Tutor 请看这份练习",
+      });
+      expect(triggerChannelDelivery).toHaveBeenCalledWith("ch_classroom", { mentionedAgents: ["tutor"] });
+      expect(hub.eventBus.emit).toHaveBeenCalledWith(expect.objectContaining({
+        type: "bridge_channel_message",
+        channelName: "ch_classroom",
+      }), null);
+      expect(hub.send).not.toHaveBeenCalled();
+      expect(adapter.sendReply).not.toHaveBeenCalled();
     });
 
     it("carries QQ message ids through group replies as passive reply context", async () => {

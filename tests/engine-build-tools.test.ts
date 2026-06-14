@@ -377,6 +377,123 @@ describe("HanaEngine.buildTools", () => {
     );
   });
 
+  it("injects education-core orchestration adapters that call wrapped session tools", async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-build-tools-education-orchestration-"));
+    const agentDir = path.join(tmpDir, "agents", "focus");
+    const workspace = path.join(tmpDir, "workspace");
+    const sessionPath = path.join(agentDir, "sessions", "education.jsonl");
+    const subagentExecute = vi.fn(async (_id, params, _signal, _onUpdate, ctx) => ({
+      details: { tool: "subagent", params, sessionPath: ctx.sessionPath },
+    }));
+    const stageFilesExecute = vi.fn(async (_id, params, _signal, _onUpdate, ctx) => ({
+      details: {
+        files: params.fileIds.map((fileId) => ({ fileId, sessionPath: ctx.sessionPath })),
+      },
+    }));
+    const notifyExecute = vi.fn(async (_id, params, _signal, _onUpdate, ctx) => ({
+      details: { tool: "notify", params, sessionPath: ctx.sessionPath },
+    }));
+    const pluginExecute = vi.fn(async (_toolCallId, _params, _signal, _onUpdate, ctx) => {
+      const result = await ctx.educationOrchestrationAdapters.subagent({
+        task: "Prepare a lesson plan",
+        label: "lesson plan",
+        access: "read",
+      });
+      const staged = await ctx.educationOrchestrationAdapters.stageFiles({
+        fileIds: ["sf_lesson"],
+        label: "Lesson pack",
+      });
+      await ctx.educationOrchestrationAdapters.notify({
+        title: "Lesson pack is ready",
+        body: "Review it.",
+        audience: "owner",
+      });
+      return {
+        content: [{ type: "text", text: "ok" }],
+        details: { result, staged },
+      };
+    });
+    const agent = {
+      id: "focus",
+      agentDir,
+      config: {},
+      tools: [],
+    };
+
+    const engine = Object.create(HanaEngine.prototype);
+    engine.hanakoHome = tmpDir;
+    engine._runtimeContext = {
+      serverId: "server_engine",
+      serverNodeId: "node_engine",
+      studioId: "studio_engine",
+    };
+    engine.getAgent = vi.fn(() => agent);
+    engine._pluginManager = {
+      getAllTools: () => [{
+        name: "education-core_orchestrate-learning-pack",
+        _pluginId: "education-core",
+        execute: pluginExecute,
+      }],
+    };
+    engine._prefs = { getFileBackup: () => ({ enabled: false }) };
+    engine._readPreferences = () => ({ sandbox: true });
+    engine._confirmStore = null;
+    engine._approvalGateway = null;
+    engine._emitEvent = vi.fn();
+    engine.getSessionPermissionMode = vi.fn(() => "operate");
+    engine._agentMgr = { agent };
+
+    const { customTools } = engine.buildTools(workspace, [
+      { name: "subagent", execute: subagentExecute },
+      { name: "stage_files", execute: stageFilesExecute },
+      { name: "notify", execute: notifyExecute },
+    ], {
+      agentDir,
+      workspace,
+      getSessionPath: () => sessionPath,
+      getPermissionMode: () => "operate",
+    });
+    const pluginTool = customTools.find((tool) => tool.name === "education-core_orchestrate-learning-pack");
+
+    const result = await pluginTool.execute("call-1", {}, {});
+
+    expect(pluginExecute).toHaveBeenCalledWith(
+      "call-1",
+      {},
+      {},
+      undefined,
+      expect.objectContaining({
+        agentId: "focus",
+        sessionPath,
+        educationOrchestrationAdapters: expect.any(Object),
+      }),
+    );
+    expect(subagentExecute).toHaveBeenCalledWith(
+      expect.stringMatching(/^education-orchestration-subagent-/),
+      expect.objectContaining({ label: "lesson plan", access: "read" }),
+      {},
+      undefined,
+      expect.objectContaining({ sessionPath, agentId: "focus" }),
+    );
+    expect(stageFilesExecute).toHaveBeenCalledWith(
+      expect.stringMatching(/^education-orchestration-stage_files-/),
+      { fileIds: ["sf_lesson"], label: "Lesson pack" },
+      {},
+      undefined,
+      expect.objectContaining({ sessionPath, agentId: "focus" }),
+    );
+    expect(notifyExecute).toHaveBeenCalledWith(
+      expect.stringMatching(/^education-orchestration-notify-/),
+      expect.objectContaining({ title: "Lesson pack is ready", audience: "owner" }),
+      {},
+      undefined,
+      expect.objectContaining({ sessionPath, agentId: "focus" }),
+    );
+    expect(result.details.staged.details.files).toEqual([
+      { fileId: "sf_lesson", sessionPath },
+    ]);
+  });
+
   it("passes Pi SDK fifth-argument session ctx into plugin tools", async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-build-tools-plugin-pi-ctx-"));
     const agentDir = path.join(tmpDir, "agents", "focus");

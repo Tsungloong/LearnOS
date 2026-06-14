@@ -5,6 +5,27 @@ import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFsRoute } from "../server/routes/fs.ts";
 
+function canCreateSymlinkType(type) {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "hana-symlink-probe-"));
+  try {
+    const target = path.join(tempRoot, type === "file" ? "target.txt" : "target");
+    const linkPath = path.join(tempRoot, "link");
+    if (type === "file") fs.writeFileSync(target, "x", "utf-8");
+    else fs.mkdirSync(target, { recursive: true });
+    fs.symlinkSync(target, linkPath, type);
+    fs.lstatSync(linkPath);
+    return true;
+  } catch (err) {
+    if (err?.code === "EPERM" || err?.code === "EACCES" || err?.code === "ENOTSUP") return false;
+    throw err;
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+}
+
+const canCreateFileSymlink = canCreateSymlinkType("file");
+const directoryLinkType = canCreateSymlinkType("dir") ? "dir" : canCreateSymlinkType("junction") ? "junction" : null;
+
 describe("fs route", () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "hana-fs-route-"));
 
@@ -32,7 +53,7 @@ describe("fs route", () => {
     return app;
   }
 
-  it("rejects symlink escapes from an allowed workspace", async () => {
+  it.skipIf(!canCreateFileSymlink && !directoryLinkType)("rejects symlink escapes from an allowed workspace", async () => {
     const hanakoHome = path.join(tempRoot, "hanako");
     const workspace = path.join(tempRoot, "workspace");
     const outsideDir = path.join(tempRoot, "outside");
@@ -41,9 +62,15 @@ describe("fs route", () => {
     fs.mkdirSync(outsideDir, { recursive: true });
 
     const outsideFile = path.join(outsideDir, "secret.txt");
-    const linkedFile = path.join(workspace, "secret-link.txt");
+    let linkedFile = path.join(workspace, "secret-link.txt");
     fs.writeFileSync(outsideFile, "top secret", "utf-8");
-    fs.symlinkSync(outsideFile, linkedFile);
+    if (canCreateFileSymlink) {
+      fs.symlinkSync(outsideFile, linkedFile, "file");
+    } else {
+      const linkedDir = path.join(workspace, "outside-link");
+      fs.symlinkSync(outsideDir, linkedDir, directoryLinkType);
+      linkedFile = path.join(linkedDir, "secret.txt");
+    }
 
     const app = buildApp({ hanakoHome, workspace });
     const res = await app.request(`/api/fs/read?path=${encodeURIComponent(linkedFile)}`);

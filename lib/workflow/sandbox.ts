@@ -45,6 +45,8 @@ export async function runWorkflowScript(script, hostApi, opts: { signal?: AbortS
       timeout: deadlineMs, // 仅对同步阶段有效；async 整体超时靠下方 race
     });
   } catch (err) {
+    const timeoutError = normalizeVmTimeoutError(err, { name: meta.name, deadlineMs });
+    if (timeoutError) throw timeoutError;
     throw new Error(`workflow "${meta.name}" 脚本错误: ${err.message}`);
   }
 
@@ -73,6 +75,14 @@ function raceDeadline(promise, { signal, deadlineMs, name }) {
       if (signal.aborted) { onAbort(); return; }
       signal.addEventListener("abort", onAbort, { once: true });
     }
-    promise.then((v) => finish(resolve, v), (e) => finish(reject, e));
+    promise.then(
+      (v) => finish(resolve, v),
+      (e) => finish(reject, normalizeVmTimeoutError(e, { name, deadlineMs }) || e),
+    );
   });
+}
+
+function normalizeVmTimeoutError(err, { name, deadlineMs }) {
+  if (!err || err.code !== "ERR_SCRIPT_EXECUTION_TIMEOUT") return null;
+  return new Error(`workflow "${name}" \u8d85\u65f6\uff08${deadlineMs}ms\uff09`);
 }

@@ -6,6 +6,27 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { countFiles, createUploadRoute } from "../server/routes/upload.ts";
 import { SessionFileRegistry } from "../lib/session-files/session-file-registry.ts";
 
+function canCreateSymlinkType(type) {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "hana-symlink-probe-"));
+  try {
+    const target = path.join(tempRoot, type === "file" ? "target.txt" : "target");
+    const linkPath = path.join(tempRoot, "link");
+    if (type === "file") fs.writeFileSync(target, "x", "utf-8");
+    else fs.mkdirSync(target, { recursive: true });
+    fs.symlinkSync(target, linkPath, type);
+    fs.lstatSync(linkPath);
+    return true;
+  } catch (err) {
+    if (err?.code === "EPERM" || err?.code === "EACCES" || err?.code === "ENOTSUP") return false;
+    throw err;
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+}
+
+const canCreateFileSymlink = canCreateSymlinkType("file");
+const directoryLinkType = canCreateSymlinkType("dir") ? "dir" : canCreateSymlinkType("junction") ? "junction" : null;
+
 function mktemp() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "hana-upload-route-"));
 }
@@ -20,12 +41,19 @@ describe("upload route", () => {
     }
   });
 
-  it("rejects a symlink root path", async () => {
+  it.skipIf(!canCreateFileSymlink && !directoryLinkType)("rejects a symlink root path", async () => {
     tmpDir = mktemp();
-    const targetFile = path.join(tmpDir, "real.txt");
-    const linkPath = path.join(tmpDir, "link.txt");
-    fs.writeFileSync(targetFile, "hello", "utf-8");
-    fs.symlinkSync(targetFile, linkPath);
+    const linkPath = path.join(tmpDir, canCreateFileSymlink ? "link.txt" : "link-dir");
+    if (canCreateFileSymlink) {
+      const targetFile = path.join(tmpDir, "real.txt");
+      fs.writeFileSync(targetFile, "hello", "utf-8");
+      fs.symlinkSync(targetFile, linkPath, "file");
+    } else {
+      const targetDir = path.join(tmpDir, "real-dir");
+      fs.mkdirSync(targetDir, { recursive: true });
+      fs.writeFileSync(path.join(targetDir, "hello.txt"), "hello", "utf-8");
+      fs.symlinkSync(targetDir, linkPath, directoryLinkType);
+    }
 
     const app = new Hono();
     app.route("/api", createUploadRoute({ hanakoHome: path.join(tmpDir, "hana-home") }));
@@ -44,12 +72,12 @@ describe("upload route", () => {
     });
   });
 
-  it("rejects directories that contain symlinks", async () => {
+  it.skipIf(!directoryLinkType)("rejects directories that contain symlinks", async () => {
     tmpDir = mktemp();
     const dirPath = path.join(tmpDir, "cycle");
     fs.mkdirSync(dirPath, { recursive: true });
     fs.writeFileSync(path.join(dirPath, "note.txt"), "hello", "utf-8");
-    fs.symlinkSync(dirPath, path.join(dirPath, "loop"));
+    fs.symlinkSync(dirPath, path.join(dirPath, "loop"), directoryLinkType);
 
     const app = new Hono();
     app.route("/api", createUploadRoute({ hanakoHome: path.join(tmpDir, "hana-home") }));

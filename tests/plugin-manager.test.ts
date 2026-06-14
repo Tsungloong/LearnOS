@@ -1737,6 +1737,36 @@ describe("hot operations", () => {
     await expect(pm.disablePlugin("builtin-no-disable")).rejects.toThrow("cannot be disabled");
   });
 
+  it("allows disabling and re-enabling a visible builtin plugin", async () => {
+    const dir = path.join(pluginsDir, "builtin-visible-toggle");
+    fs.mkdirSync(path.join(dir, "tools"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({
+      id: "builtin-visible-toggle",
+      name: "Builtin Visible Toggle",
+      version: "1.0.0",
+      hidden: false,
+    }));
+    fs.writeFileSync(path.join(dir, "tools", "t.js"), `
+      export const name = "t";
+      export const description = "test";
+      export const parameters = {};
+      export async function execute() { return "ok"; }
+    `);
+    const mockPrefs = createMockPrefs();
+    const pm = new PluginManager({ pluginsDir, dataDir, bus: await makeBus(), preferencesManager: mockPrefs } as any);
+    pm.scan();
+    await pm.loadAll();
+
+    expect(pm.getPlugin("builtin-visible-toggle").status).toBe("loaded");
+    await pm.disablePlugin("builtin-visible-toggle");
+    expect(pm.getPlugin("builtin-visible-toggle").status).toBe("disabled");
+    expect(mockPrefs.getDisabledPlugins()).toContain("builtin-visible-toggle");
+
+    await pm.enablePlugin("builtin-visible-toggle");
+    expect(pm.getPlugin("builtin-visible-toggle").status).toBe("loaded");
+    expect(mockPrefs.getDisabledPlugins()).not.toContain("builtin-visible-toggle");
+  });
+
   it("enablePlugin loads previously disabled plugin", async () => {
     // 用双目录构造，让插件落在 community 索引（builtin 插件跳过 disabled 列表）
     const builtinDir = path.join(tmpHome, "builtin-enable");

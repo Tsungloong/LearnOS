@@ -1,0 +1,57 @@
+{
+  "generatedAt": "2026-06-14T13:21:06.100Z",
+  "manualStatus": "not-run",
+  "sourceOfTruth": "manual-checklist",
+  "prerequisites": [
+    "Run npm run test:education",
+    "Run npm run dev:renderer in one terminal and keep it alive",
+    "Run npm run start:vite in another terminal",
+    "Follow docs/testing/education-smoke-checklist.md"
+  ],
+  "steps": [
+    {
+      "name": "新建 Agent",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "name": "开记忆",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "name": "分析画像",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "name": "生成路径",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "name": "触发 automation",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "name": "Bridge 发消息",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "name": "交付资源包",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
+    }
+  ],
+  "overallNotes": "",
+  "blocker": ""
+}

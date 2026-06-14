@@ -76,6 +76,44 @@ const OFFICIAL_MIMO_PROVIDERS = new Set([
   "xiaomi-token-plan-sgp-ams",
 ]);
 
+const MODEL_THINKING_FORMATS = new Set([
+  "anthropic",
+  "qwen",
+  "qwen-chat-template",
+  "zhipu",
+  "deepseek",
+  "openrouter",
+]);
+
+const MODEL_REASONING_PROFILES = new Set([
+  "anthropic-adaptive-only",
+  "deepseek-v4-anthropic",
+  "deepseek-v4-openai",
+  "mimo-openai",
+  "openrouter-anthropic-adaptive",
+  "zhipu-openai",
+]);
+
+export function normalizeModelProtocolCompat(value: any): Record<string, any> | null {
+  if (!isPlainObject(value)) return null;
+  const out: Record<string, any> = {};
+
+  const thinkingFormat = lower(value.thinkingFormat);
+  if (MODEL_THINKING_FORMATS.has(thinkingFormat)) {
+    out.thinkingFormat = thinkingFormat;
+  }
+
+  const reasoningProfile = lower(value.reasoningProfile || value.thinkingProfile);
+  if (MODEL_REASONING_PROFILES.has(reasoningProfile)) {
+    out.reasoningProfile = reasoningProfile;
+  }
+
+  if (value.hanaVideoInput === true) out.hanaVideoInput = true;
+  if (value.hanaAudioInput === true) out.hanaAudioInput = true;
+
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 export function isOfficialMimoEndpoint(model: any, context: any = {}) {
   const provider = getProvider(model, context);
   if (OFFICIAL_MIMO_PROVIDERS.has(provider)) return true;
@@ -94,6 +132,13 @@ function isOfficialZhipuEndpoint(model: any, context: any = {}) {
 
 function isDeepSeekV4ModelId(id: string): boolean {
   return id === "deepseek-v4" || id.startsWith("deepseek-v4-") || id.startsWith("deepseek-v4.");
+}
+
+function isAnthropicAdaptiveOnlyModelId(id: string): boolean {
+  return id === "claude-fable-5"
+    || id === "claude-mythos-5"
+    || id === "anthropic/claude-fable-5"
+    || id === "anthropic/claude-mythos-5";
 }
 
 function isDeepSeekThinkingModelId(id: string): boolean {
@@ -221,7 +266,22 @@ export function getReasoningProfile(model: any, context: any = {}) {
   const explicit = lower(model.compat?.reasoningProfile || model.compat?.thinkingProfile);
   if (explicit) return explicit;
 
-  if (isOpenRouterEndpoint(model, context)) return null;
+  const modelId = getModelId(model, context);
+
+  if (isOpenRouterEndpoint(model, context)) {
+    if (model.reasoning === true && isAnthropicAdaptiveOnlyModelId(modelId)) {
+      return "openrouter-anthropic-adaptive";
+    }
+    return null;
+  }
+
+  if (
+    model.reasoning === true
+    && isAnthropicAdaptiveOnlyModelId(modelId)
+    && getThinkingFormat(model, context) === "anthropic"
+  ) {
+    return "anthropic-adaptive-only";
+  }
 
   if (isOfficialMimoEndpoint(model, context) && model.reasoning === true) {
     const api = getApi(model, context);
@@ -238,7 +298,6 @@ export function getReasoningProfile(model: any, context: any = {}) {
   }
 
   if (isOfficialDeepSeekEndpoint(model, context)) {
-    const modelId = getModelId(model, context);
     if (!isDeepSeekV4ModelId(modelId)) return null;
 
     const api = getApi(model, context);

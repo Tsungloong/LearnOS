@@ -311,6 +311,52 @@ describe("generate-image tool — adapter resolution", () => {
     });
   });
 
+  it("passes MiniMax Token Plan as the credential provider for the MiniMax image lane", async () => {
+    const minimaxAdapter = makeAdapter({
+      id: "minimax",
+      protocolId: "minimax-images",
+      submit: vi.fn(async () => ({ taskId: "task-minimax-token-plan" })),
+    });
+    const registry = {
+      get: vi.fn(() => null),
+      getProtocol: vi.fn((protocolId) => protocolId === "minimax-images" ? minimaxAdapter : null),
+      getByType: vi.fn(() => []),
+    };
+    const store = { add: vi.fn(), update: vi.fn() };
+    const poller = { add: vi.fn() };
+    const ctx = {
+      ...makeCtx({ registry, store, poller }, {
+        request: vi.fn(async (type) => {
+          if (type === "provider:resolve-media-model") {
+            return {
+              providerId: "minimax",
+              modelId: "image-01",
+              protocolId: "minimax-images",
+              credentialLaneId: "minimax-token-plan",
+              credentialProviderId: "minimax-token-plan",
+            };
+          }
+          return {};
+        }),
+      }),
+      config: {
+        get: vi.fn((key) => key === "defaultImageModel" ? { provider: "minimax", id: "image-01" } : undefined),
+      },
+    };
+
+    await execute({ prompt: "a cat" }, ctx);
+
+    expect(minimaxAdapter.submit).toHaveBeenCalledOnce();
+    expect(minimaxAdapter.submit.mock.calls[0][0]).toMatchObject({
+      providerId: "minimax",
+      modelId: "image-01",
+      model: "image-01",
+      protocolId: "minimax-images",
+      credentialLaneId: "minimax-token-plan",
+      credentialProviderId: "minimax-token-plan",
+    });
+  });
+
   it("uses last registered adapter when no provider specified", async () => {
     const { registry, store, poller } = makeMediaGen();
     const ctx = makeCtx({ registry, store, poller });
@@ -661,6 +707,56 @@ describe("generate-image tool — image param (image-to-image)", () => {
 
     const [submittedParams] = adapter.submit.mock.calls[0];
     expect(submittedParams.image).toBe("/path/to/ref.png");
+  });
+
+  it("passes multiple referenceImages to adapters by default", async () => {
+    const { registry, store, poller, adapter } = makeMediaGen({
+      submit: vi.fn(async () => ({ taskId: "t-multi-ref" })),
+    });
+    const ctx = makeCtx({ registry, store, poller });
+
+    await execute({
+      prompt: "merge references",
+      referenceImages: ["/path/ref-a.png", "/path/ref-b.png"],
+    }, ctx);
+
+    const [submittedParams] = adapter.submit.mock.calls[0];
+    expect(submittedParams.image).toEqual(["/path/ref-a.png", "/path/ref-b.png"]);
+  });
+
+  it("rejects multiple referenceImages when the adapter declares a single-reference limit", async () => {
+    const { registry, store, poller, adapter } = makeMediaGen({
+      maxReferenceImages: 1,
+      submit: vi.fn(async () => ({ taskId: "t-single-ref-only" })),
+    });
+    const ctx = makeCtx({ registry, store, poller });
+
+    const result = await execute({
+      prompt: "merge references",
+      referenceImages: ["/path/ref-a.png", "/path/ref-b.png"],
+    }, ctx);
+
+    expect(result.content[0].text).toContain("最多支持 1 张参考图");
+    expect(adapter.submit).not.toHaveBeenCalled();
+    expect(store.add).not.toHaveBeenCalled();
+    expect(poller.add).not.toHaveBeenCalled();
+  });
+
+  it("allows one reference image when the adapter declares a single-reference limit", async () => {
+    const { registry, store, poller, adapter } = makeMediaGen({
+      maxReferenceImages: 1,
+      submit: vi.fn(async () => ({ taskId: "t-single-ref" })),
+    });
+    const ctx = makeCtx({ registry, store, poller });
+
+    await execute({
+      prompt: "use one reference",
+      referenceImages: ["/path/ref-a.png"],
+    }, ctx);
+
+    const [submittedParams] = adapter.submit.mock.calls[0];
+    expect(submittedParams.image).toEqual(["/path/ref-a.png"]);
+    expect(store.add).toHaveBeenCalledOnce();
   });
 
   it("omits image key from params when not provided", async () => {

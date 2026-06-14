@@ -15,7 +15,9 @@ import {
   isMalformedPluginAssetRequest,
   isPluginAssetRequest,
   verifyPluginAssetSessionForHostRequest,
+  verifyPluginSurfaceSessionForAssetRequest,
 } from "../server/http/plugin-assets.ts";
+import { PluginSurfaceSessionError } from "../core/plugin-surface-session-service.ts";
 
 describe("plugin route proxy", () => {
   it("dispatches to registered plugin route", async () => {
@@ -69,6 +71,10 @@ function mockEngine( overrides: any = {}) {
           ? plugins.filter((plugin) => (plugin.source || "community") === opts.source)
           : plugins;
       },
+      getPlugin: overrides.getPlugin || ((id: string) => {
+        const plugins = overrides.plugins || [];
+        return plugins.find((plugin) => plugin.id === id) || null;
+      }),
       routeRegistry,
       enablePlugin: overrides.enablePlugin || vi.fn(),
       disablePlugin: overrides.disablePlugin || vi.fn(),
@@ -161,8 +167,16 @@ function createAppWithProductionPluginResourceAuth(engine) {
           await next();
           return;
         }
+        const surfaceSession = verifyPluginSurfaceSessionForAssetRequest(c, engine, { requireSession: false });
+        if (surfaceSession) {
+          await next();
+          return;
+        }
       } catch (err) {
         if (err instanceof PluginAssetSessionError) {
+          return c.json({ error: err.code, detail: err.message }, err.status as any);
+        }
+        if (err instanceof PluginSurfaceSessionError) {
           return c.json({ error: err.code, detail: err.message }, err.status as any);
         }
         throw err;
@@ -397,6 +411,22 @@ describe("plugin management API", () => {
       });
       expect(res.status).toBe(404);
     });
+
+    it("routes builtin plugin enablement using the builtin source", async () => {
+      const disableFn = (vi.fn().mockResolvedValue as any)();
+      const engine = mockEngine({
+        disablePlugin: disableFn,
+        plugins: [{ id: "education-core", source: "builtin", hidden: false, status: "loaded" }],
+      });
+      const app = createApp(engine);
+      const res = await app.request("/api/plugins/education-core/enabled", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: false }),
+      });
+      expect(res.status).toBe(200);
+      expect(disableFn).toHaveBeenCalledWith("education-core", { source: "builtin" });
+    });
   });
 
   describe("plugin proxy route namespaces", () => {
@@ -596,6 +626,49 @@ describe("plugin management API", () => {
         expect(assetRes.headers.get("content-type")).toContain("text/javascript");
         expect(assetRes.headers.get("x-content-type-options")).toBe("nosniff");
         expect(await assetRes.text()).toBe("export const ok = true;\n");
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it("serves static plugin assets with a matching plugin surface session when asset cookies are unavailable", async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-plugin-assets-surface-"));
+      try {
+        const pluginDir = path.join(tmpDir, "plugins", "demo");
+        fs.mkdirSync(path.join(pluginDir, "assets", "dist"), { recursive: true });
+        fs.writeFileSync(path.join(pluginDir, "assets", "dist", "dashboard.css"), ".dashboard { color: red; }\n");
+
+        const engine = mockEngine({
+          hanakoHome: tmpDir,
+          pm: {
+            getPlugin: (id) => (
+              id === "demo"
+                ? { id: "demo", status: "loaded", pluginDir }
+                : null
+            ),
+          },
+        });
+        const pluginApp = new Hono();
+        pluginApp.get("/page", (c) => c.html("<!doctype html><link rel=\"stylesheet\" href=\"/api/plugins/demo/assets/dist/dashboard.css\">"));
+        engine.pluginManager.routeRegistry.set("demo", pluginApp);
+        const app = createAppWithProductionPluginResourceAuth(engine);
+
+        const ticketRes = await app.request("/api/plugins/iframe-ticket", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ routeUrl: "/api/plugins/demo/page" }),
+        });
+        expect(ticketRes.status).toBe(200);
+        const ticketBody = await ticketRes.json();
+        expect(ticketBody.surfaceSession?.token).toEqual(expect.any(String));
+
+        const assetRes = await app.request(
+          `/api/plugins/demo/assets/dist/dashboard.css?pluginSurfaceSession=${encodeURIComponent(ticketBody.surfaceSession.token)}`,
+        );
+
+        expect(assetRes.status).toBe(200);
+        expect(assetRes.headers.get("content-type")).toContain("text/css");
+        expect(await assetRes.text()).toBe(".dashboard { color: red; }\n");
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }
@@ -1733,6 +1806,109 @@ describe("plugin management API", () => {
         expect(data).toMatchObject({ id: "demo", source: "community" });
         expect(installPlugin).toHaveBeenCalledWith(path.join(userPluginsDir, "demo"), { source: "community" });
         expect(data.code).not.toBe("PLUGIN_INSTALL_PATH_INVALID");
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it("installs the education-core plugin from a packaged zip and serves its page routes", async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-plugin-zip-"));
+      try {
+        const sourceZip = path.join(tmpDir, "education-core.zip");
+        const userPluginsDir = path.join(tmpDir, "plugins");
+        const pluginSourceDir = path.resolve("plugins", "education-core");
+        const files: Record<string, string> = {};
+
+        for (const filePath of [
+          "manifest.json",
+          "index.ts",
+          "lib/assessment-engine.ts",
+          "lib/assessment-store.ts",
+          "lib/atomic-write.ts",
+          "lib/contracts.ts",
+          "lib/education-data-access.ts",
+          "lib/education-ids.ts",
+          "lib/education-read-model.ts",
+          "lib/education-automation.ts",
+          "lib/event-topics.ts",
+          "lib/orchestration.ts",
+          "lib/path-planner.ts",
+          "lib/path-store.ts",
+          "lib/pii.ts",
+          "lib/profile-extractor.ts",
+          "lib/profile-store.ts",
+          "lib/resource-pack-convergence.ts",
+          "lib/resource-pack-store.ts",
+          "routes/assessments.ts",
+          "routes/health.ts",
+          "routes/page.ts",
+          "routes/paths.ts",
+          "routes/profile.ts",
+          "routes/resource-packs.ts",
+          "tools/analyze-student-profile.ts",
+          "tools/assess-learning.ts",
+          "tools/orchestrate-learning-pack.ts",
+          "tools/plan-learning-path.ts",
+        ]) {
+          files[`education-core/${filePath}`] = fs.readFileSync(path.join(pluginSourceDir, filePath), "utf-8");
+        }
+
+        fs.writeFileSync(sourceZip, makeStoredZip(files));
+
+        const runtimeBus = await import("../hub/event-bus.ts").then((mod) => new mod.EventBus());
+        const pm = await import("../core/plugin-manager.ts").then(({ PluginManager }) => new PluginManager({
+          pluginsDirs: [fs.mkdtempSync(path.join(tmpDir, "builtin-")), userPluginsDir],
+          dataDir: path.join(tmpDir, "plugin-data"),
+          bus: runtimeBus,
+          preferencesManager: {
+            getAllowFullAccessPlugins: () => true,
+            getDisabledPlugins: () => [],
+          },
+          runtimeContext: {
+            serverId: "server_plugin_zip",
+            serverNodeId: "node_plugin_zip",
+            userId: "user_plugin_zip",
+            studioId: "studio_plugin_zip",
+            connectionKind: "local",
+            credentialKind: "loopback_token",
+          },
+        } as any));
+        const engine = mockEngine({
+          pm,
+          plugins: [],
+        });
+        engine.pluginManager = pm;
+        const app = createApp(engine);
+
+        const installRes = await app.request("/api/plugins/install", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: sourceZip }),
+        });
+        const installData = await installRes.json();
+
+        expect(installRes.status).toBe(200);
+        expect(installData).toMatchObject({
+          id: "education-core",
+          source: "community",
+          status: "loaded",
+        });
+
+        const pluginsRes = await app.request("/api/plugins");
+        expect(pluginsRes.status).toBe(200);
+        await expect(pluginsRes.json()).resolves.toEqual(expect.arrayContaining([
+          expect.objectContaining({
+            id: "education-core",
+            source: "community",
+          }),
+        ]));
+
+        const routeApp = pm.getRouteApp("education-core");
+        expect(routeApp).toBeTruthy();
+        const pageRes = await routeApp.request(new Request("http://plugin/page?studentId=stu-zip"));
+        expect(pageRes.status).toBe(200);
+        const pageHtml = await pageRes.text();
+        expect(pageHtml).toContain("/api/plugins/education-core/resource-packs");
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }

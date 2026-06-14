@@ -25,6 +25,17 @@ function createStableFileWatcher(filePath, options = {}, onChange) {
     onChange(eventType, targetPath);
   });
 
+  watcher.on("raw", (_eventType, rawPath, details = {}) => {
+    if (!rawPath) return;
+    const rawText = String(rawPath);
+    if (path.basename(rawText) !== path.basename(targetPath)) return;
+    const rawResolved = path.isAbsolute(rawText)
+      ? path.resolve(rawText)
+      : path.resolve(String(details.watchedPath || parentDir), rawText);
+    if (normalizeFileWatchPath(rawResolved) !== targetKey) return;
+    onChange("change", targetPath);
+  });
+
   return watcher;
 }
 

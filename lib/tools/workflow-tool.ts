@@ -9,6 +9,7 @@ import { createLimiter } from "../workflow/concurrency.ts";
 import { WorkflowJournal } from "../workflow/journal.ts";
 import { getToolSessionPath, getToolSessionCwd } from "./tool-session.ts";
 import { toolOk, toolError } from "./tool-result.ts";
+import { normalizeDeferredResolveResult } from "../deferred-result-payload.ts";
 
 const WORKFLOW_DEADLINE_MS = 10 * 60 * 1000;
 // 后台兜底超时：略大于内部 deadline，防 runWorkflowScript 在 deadline 之外卡死。
@@ -28,6 +29,16 @@ function buildParameters() {
 
 function makeLimiter() {
   return createLimiter({ maxConcurrent: WORKFLOW_AGENT_MAX_CONCURRENT, maxTotal: AGENT_TOTAL_BACKSTOP });
+}
+
+function hasDeferredFileRefs(value) {
+  if (!value || typeof value !== "object") return false;
+  if (Array.isArray(value)) return value.some(hasDeferredFileRefs);
+  if (Array.isArray(value.sessionFiles) && value.sessionFiles.length > 0) return true;
+  if (Array.isArray(value.files) && value.files.length > 0) return true;
+  if (Array.isArray(value.childResults) && value.childResults.some(hasDeferredFileRefs)) return true;
+  if (Array.isArray(value.result?.childResults) && value.result.childResults.some(hasDeferredFileRefs)) return true;
+  return false;
 }
 
 /** 一条 usage entry 的总 token（优先顶层 totalTokens，回退 input+output）。 */
@@ -193,9 +204,12 @@ export function createWorkflowTool(deps) {
       runWorkflowScript(params.script, hostApi, { signal: controller.signal, deadlineMs: WORKFLOW_DEADLINE_MS })
         .then(({ result }) => {
           const text = typeof result === "string" ? result : JSON.stringify(result, null, 2);
+          const payload = typeof result === "string" || !hasDeferredFileRefs(result)
+            ? text
+            : normalizeDeferredResolveResult({ result });
           const finishedAt = Date.now();
           const replayHits = (replayJournal?.replayHits ?? 0) + (journal?.replayHits ?? 0);
-          store.resolve(taskId, text);
+          store.resolve(taskId, payload);
           runStore?.resolve?.(taskId, text);
           hub?.upsert({ id: taskId, status: "done", finishedAt });
           deps.emitEvent?.({

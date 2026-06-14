@@ -15,6 +15,17 @@ async function makeBus() {
 }
 
 describe("education-core builtin plugin", () => {
+  it("keeps EducationDataAccess imports type-only in runtime-loaded modules", () => {
+    for (const relPath of [
+      path.join("plugins", "education-core", "lib", "path-planner.ts"),
+      path.join("plugins", "education-core", "lib", "assessment-engine.ts"),
+    ]) {
+      const source = fs.readFileSync(path.resolve(relPath), "utf-8");
+      expect(source).not.toMatch(/import\s+\{\s*EducationDataAccess\s*\}\s+from\s+["']\.\/education-data-access\.ts["']/);
+      expect(source).toMatch(/import\s+type\s+\{\s*EducationDataAccess\s*\}\s+from\s+["']\.\/education-data-access\.ts["']/);
+    }
+  });
+
   it("loads as a full-access builtin plugin with stable tools and a health route", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-core-data-"));
     const bus = await makeBus();
@@ -48,6 +59,14 @@ describe("education-core builtin plugin", () => {
         capabilities: ["session", "agent", "model.sample", "usage.read", "bridge.send"],
       });
       expect(entry.contributions).toEqual(expect.arrayContaining(["tools", "routes", "lifecycle"]));
+
+      const pages = pm.getPages();
+      expect(pages).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          pluginId: "education-core",
+          route: "/page",
+        }),
+      ]));
 
       const toolNames = pm.getAllTools().map((tool) => tool.name);
       expect(toolNames).toEqual(expect.arrayContaining([
@@ -176,15 +195,14 @@ describe("education-core builtin plugin", () => {
         },
         required: [],
       });
-      await expect(
-        resourcePackTool.execute("call-1", {
-          studentId: "stu-001",
-          title: "Recursion pack",
-        }, {
-          sessionPath: "/sessions/demo.jsonl",
-          agentId: "hana",
-        }),
-      ).resolves.toMatchObject({
+      const resourcePackResult = await resourcePackTool.execute("call-1", {
+        studentId: "stu-001",
+        title: "Recursion pack",
+      }, {
+        sessionPath: "/sessions/demo.jsonl",
+        agentId: "hana",
+      }) as any;
+      await expect(Promise.resolve(resourcePackResult)).resolves.toMatchObject({
         content: [expect.objectContaining({ type: "text" })],
         details: {
           education: {
@@ -195,6 +213,9 @@ describe("education-core builtin plugin", () => {
           },
         },
       });
+
+      const persistedPackId = resourcePackResult.details.education.resourcePack.packId;
+      expect(persistedPackId).toEqual(expect.any(String));
 
       const routeApp = pm.routeRegistry.get("education-core");
       expect(routeApp).toBeTruthy();
@@ -217,6 +238,104 @@ describe("education-core builtin plugin", () => {
         ],
       });
 
+      const pageRes = await routeApp.request(new Request("http://plugin/page"));
+      expect(pageRes.status).toBe(200);
+      expect(pageRes.headers.get("content-type")).toContain("text/html");
+      const pageHtml = await pageRes.text();
+      expect(pageHtml).toContain("/api/plugins/education-core/assets/education-page.css");
+      expect(pageHtml).toContain("/api/plugins/education-core/assets/education-page.js");
+      expect(pageHtml).toContain("教育工作台");
+      expect(pageHtml).toContain("学习画像");
+      expect(pageHtml).toContain("学习路径");
+      expect(pageHtml).toContain("资源包");
+      expect(pageHtml).not.toContain("Education Workspace");
+      expect(pageHtml).not.toContain("Your learning profile");
+      expect(pageHtml).not.toContain("/api/plugins/education-core/students");
+      expect(pageHtml).not.toContain("education-student-select");
+      expect(pageHtml).toContain("/api/plugins/education-core/profile");
+      expect(pageHtml).toContain("/api/plugins/education-core/resource-packs");
+
+      const tokenPageRes = await routeApp.request(new Request("http://plugin/page?token=dev-token&hana-css=http%3A%2F%2Fhana.local%2Ftheme.css%3Ftoken%3Ddev-token"));
+      expect(tokenPageRes.status).toBe(200);
+      const tokenPageHtml = await tokenPageRes.text();
+      expect(tokenPageHtml).toContain("/api/plugins/education-core/assets/education-page.css?token=dev-token");
+      expect(tokenPageHtml).toContain("/api/plugins/education-core/assets/education-page.js?token=dev-token");
+
+      const pageJs = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
+      expect(pageJs).toContain("function apiUrl");
+      expect(pageJs).toContain("window.location.search");
+      expect(pageJs).toContain("url.searchParams.set(\"token\", token)");
+
+      const studentsRes = await routeApp.request(new Request("http://plugin/students"));
+      expect(studentsRes.status).toBe(404);
+
+      const profileRes = await routeApp.request(new Request("http://plugin/profile?studentId=stu-001"));
+      expect(profileRes.status).toBe(200);
+      await expect(profileRes.json()).resolves.toMatchObject({
+        studentId: "stu-001",
+        profile: expect.objectContaining({
+          current: expect.objectContaining({
+            studentId: "stu-001",
+          }),
+        }),
+      });
+
+      const pathsRes = await routeApp.request(new Request("http://plugin/paths?studentId=stu-001"));
+      expect(pathsRes.status).toBe(200);
+      await expect(pathsRes.json()).resolves.toMatchObject({
+        studentId: "stu-001",
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            current: expect.objectContaining({
+              studentId: "stu-001",
+            }),
+          }),
+        ]),
+      });
+
+      const resourcePacksRes = await routeApp.request(new Request("http://plugin/resource-packs?studentId=stu-001"));
+      expect(resourcePacksRes.status).toBe(200);
+      await expect(resourcePacksRes.json()).resolves.toMatchObject({
+        studentId: "stu-001",
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            current: expect.objectContaining({
+              packId: persistedPackId,
+              studentId: "stu-001",
+              title: "Recursion pack",
+              status: expect.any(String),
+            }),
+          }),
+        ]),
+      });
+
+      const assessmentsRes = await routeApp.request(new Request("http://plugin/assessments?studentId=stu-001"));
+      expect(assessmentsRes.status).toBe(200);
+      await expect(assessmentsRes.json()).resolves.toMatchObject({
+        studentId: "stu-001",
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            current: expect.objectContaining({
+              studentId: "stu-001",
+            }),
+          }),
+        ]),
+        resourcePacks: expect.arrayContaining([
+          expect.objectContaining({
+            current: expect.objectContaining({
+              packId: persistedPackId,
+              title: "Recursion pack",
+            }),
+          }),
+        ]),
+      });
+
+      const defaultStudentRes = await routeApp.request(new Request("http://plugin/profile"));
+      expect(defaultStudentRes.status).toBe(200);
+      await expect(defaultStudentRes.json()).resolves.toMatchObject({
+        studentId: "self",
+      });
+
       await expect(bus.request("education-core:health", { pluginId: "education-core" })).resolves.toMatchObject({
         ok: true,
         plugin: "education-core",
@@ -234,6 +353,26 @@ describe("education-core builtin plugin", () => {
       });
       await expect(bus.request("education-core:health", { pluginId: "other-plugin" }))
         .rejects.toMatchObject({ name: "BusNoHandlerError" });
+
+      await expect(
+        resourcePackTool.execute("call-1", {
+          studentId: "stu-001",
+          title: "Second pack",
+        }, {
+          sessionPath: "/sessions/demo.jsonl",
+          agentId: "hana",
+        }),
+      ).resolves.toMatchObject({
+        content: [expect.objectContaining({ type: "text" })],
+        details: {
+          education: {
+            resourcePack: {
+              studentId: "stu-001",
+              title: "Second pack",
+            },
+          },
+        },
+      });
     } finally {
       for (const id of ["education-core", "image-gen", "beautify", "mcp", "office"]) {
         try {
@@ -241,6 +380,67 @@ describe("education-core builtin plugin", () => {
         } catch {}
       }
       fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("loads as a standalone community plugin copy after formal install-style extraction", async () => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-community-copy-"));
+    const builtinDir = path.join(rootDir, "builtin");
+    const communityDir = path.join(rootDir, "community");
+    const pluginCopyDir = path.join(communityDir, "education-core");
+    const pluginDataDir = path.join(rootDir, "plugin-data");
+    fs.mkdirSync(builtinDir, { recursive: true });
+    fs.mkdirSync(communityDir, { recursive: true });
+    fs.mkdirSync(pluginDataDir, { recursive: true });
+    fs.cpSync(path.resolve("plugins", "education-core"), pluginCopyDir, { recursive: true });
+
+    const bus = await makeBus();
+    const pm = new PluginManager({
+      pluginsDirs: [builtinDir, communityDir],
+      dataDir: pluginDataDir,
+      bus,
+      preferencesManager: {
+        getAllowFullAccessPlugins: () => true,
+        getDisabledPlugins: () => [],
+      },
+      runtimeContext: {
+        serverId: "server_education_copy",
+        serverNodeId: "node_education_copy",
+        userId: "user_education_copy",
+        studioId: "studio_education_copy",
+        connectionKind: "local",
+        credentialKind: "loopback_token",
+      },
+    } as any);
+
+    try {
+      pm.scan();
+      await pm.loadAll();
+
+      const entry = pm.getPlugin("education-core", { source: "community" });
+      expect(entry).toMatchObject({
+        id: "education-core",
+        source: "community",
+        status: "loaded",
+        trust: "full-access",
+      });
+
+      const pageEntry = pm.getPages().find((page) => page.pluginId === "education-core");
+      expect(pageEntry).toMatchObject({
+        pluginId: "education-core",
+        route: "/page",
+      });
+
+      const routeApp = pm.routeRegistry.get("education-core");
+      expect(routeApp).toBeTruthy();
+      const res = await routeApp.request(new Request("http://plugin/page?studentId=stu-standalone"));
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain("/api/plugins/education-core/resource-packs");
+    } finally {
+      try {
+        await pm.unloadPlugin("education-core", { source: "community" });
+      } catch {}
+      fs.rmSync(rootDir, { recursive: true, force: true });
     }
   });
 });

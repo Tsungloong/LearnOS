@@ -24,6 +24,7 @@ interface PluginInfo {
   trust: 'restricted' | 'full-access';
   contributions?: string[];
   error?: string | null;
+  hidden?: boolean;
 }
 
 interface PluginConfigProperty {
@@ -169,7 +170,7 @@ export function PluginsTab() {
 
   const loadPlugins = useCallback(async () => {
     try {
-      const res = await hanaFetch('/api/plugins?source=community');
+      const res = await hanaFetch('/api/plugins');
       const data = await res.json();
       setPlugins(Array.isArray(data) ? data : []);
     } catch (err) {
@@ -320,6 +321,7 @@ export function PluginsTab() {
   /* ── delete ── */
 
   const deletePlugin = async (plugin: PluginInfo) => {
+    if (plugin.source === 'builtin') return;
     const msg = t('settings.plugins.deleteConfirm', { name: plugin.name });
     if (!confirm(msg)) return;
     try {
@@ -474,6 +476,7 @@ export function PluginsTab() {
               const restricted = plugin.status === 'restricted';
               const enabled = isEnabled(plugin);
               const configurable = plugin.contributions?.includes('configuration');
+              const deletable = plugin.source !== 'builtin';
 
               return (
                 <div
@@ -487,6 +490,9 @@ export function PluginsTab() {
                       {plugin.version && (
                         <span className={styles['skills-list-name-hint']}>v{plugin.version}</span>
                       )}
+                      <span className={styles['skills-source-badge']} style={{ marginRight: 0 }}>
+                        {plugin.source}
+                      </span>
                       <StatusBadge status={plugin.status} />
                       <ContributionBadges contributions={plugin.contributions} />
                     </div>
@@ -518,17 +524,18 @@ export function PluginsTab() {
                         </svg>
                       </button>
                     )}
-                    {/* Delete */}
-                    <button
-                      className={styles['skill-card-delete']}
-                      title={t('settings.plugins.deleteConfirm', { name: plugin.name })}
-                      onClick={() => deletePlugin(plugin)}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18" />
-                        <line x1="6" y1="6" x2="18" y2="18" />
-                      </svg>
-                    </button>
+                    {deletable && (
+                      <button
+                        className={styles['skill-card-delete']}
+                        title={t('settings.plugins.deleteConfirm', { name: plugin.name })}
+                        onClick={() => deletePlugin(plugin)}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                          <line x1="18" y1="6" x2="6" y2="18" />
+                          <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                      </button>
+                    )}
 
                     {/* Enable/disable toggle */}
                     <button

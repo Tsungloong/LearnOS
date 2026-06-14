@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const root = process.cwd();
 const exampleDir = path.join(root, "examples", "plugins", "sdk-showcase");
+const pythonCommand = process.platform === "win32" ? "python" : "python3";
 
 describe("plugin SDK examples and docs", () => {
   it("documents the SDK package map in a top-level guide", () => {
@@ -57,7 +58,7 @@ describe("plugin SDK examples and docs", () => {
   it("scaffolds provider contribution plugins with explicit media capabilities", () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-provider-scaffold-"));
     try {
-      execFileSync("python3", [
+      execFileSync(pythonCommand, [
         path.join(root, "skills2set", "hana-plugin-creator", "scripts", "create_hana_plugin.py"),
         "Jimeng Provider",
         "--path",

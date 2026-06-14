@@ -455,18 +455,27 @@ console.log("[build-server] dependencies installed");
 // 删除 node_modules 里没被追踪到的文件（.d.ts、.map、多余平台二进制等）
 console.log("[build-server] running nft trace...");
 
-// nft 是 ESM，用动态 import
-const { nodeFileTrace } = await import("@vercel/nft");
 let fileList;
-try {
-  ({ fileList } = await nodeFileTrace(
-    [path.join(outDir, "bundle", "index.js")],
-    { base: outDir, conditions: ["node", "import"] },
-  ));
-} catch (e) {
-  // Windows CI 上 nft 可能因用户目录不存在而报错，跳过裁剪
-  console.warn(`[build-server] nft trace failed (${e.message}), skipping prune`);
+const skipNftTrace = isWin || process.env.HANA_BUILD_SERVER_SKIP_NFT === "1";
+if (skipNftTrace) {
+  // On Windows, @vercel/nft can follow package metadata into user cache paths and
+  // leave enough open handles behind to make later package verification fail with
+  // EMFILE. The runtime package remains valid without pruning; entrypoint and
+  // native smoke checks below still verify the installed externals.
+  console.warn("[build-server] skipping nft trace on this platform, keeping installed externals");
   fileList = null;
+} else {
+  // nft 是 ESM，用动态 import
+  const { nodeFileTrace } = await import("@vercel/nft");
+  try {
+    ({ fileList } = await nodeFileTrace(
+      [path.join(outDir, "bundle", "index.js")],
+      { base: outDir, conditions: ["node", "import"] },
+    ));
+  } catch (e) {
+    console.warn(`[build-server] nft trace failed (${e.message}), skipping prune`);
+    fileList = null;
+  }
 }
 
 const nmDir = path.join(outDir, "node_modules");

@@ -71,4 +71,34 @@ describe("MountAwareFileService", () => {
 
     expect(() => service.resolveDirectory("default", "../outside")).toThrow("invalid_subdir");
   });
+
+  it("does not mkdir an existing default root such as a Windows drive root", async () => {
+    const { MountAwareFileService } = await import("../core/mount-aware-file-service.ts");
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-mount-file-"));
+    const defaultRoot = path.parse(tmpDir).root;
+    const originalMkdirSync = fs.mkdirSync;
+    try {
+      fs.mkdirSync = ((target, options) => {
+        if (path.resolve(String(target)) === path.resolve(defaultRoot)) {
+          const err = new Error(`EPERM: operation not permitted, mkdir '${defaultRoot}'`) as NodeJS.ErrnoException;
+          err.code = "EPERM";
+          throw err;
+        }
+        return originalMkdirSync(target, options as any);
+      }) as typeof fs.mkdirSync;
+
+      const service = new MountAwareFileService({
+        hanakoHome: tmpDir,
+        defaultRoot,
+        studioId: "studio_1",
+      });
+
+      expect(service.resolveRoot("default")).toMatchObject({
+        id: "default",
+        mountId: "default",
+      });
+    } finally {
+      fs.mkdirSync = originalMkdirSync;
+    }
+  });
 });

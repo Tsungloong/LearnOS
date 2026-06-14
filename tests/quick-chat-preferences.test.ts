@@ -6,8 +6,20 @@ import {
   normalizeQuickChatPreferences,
 } from "../shared/quick-chat-preferences.ts";
 import { createPreferencesRoute } from "../server/routes/preferences.ts";
+import fs from "fs";
+import path from "path";
 
 describe("quick chat preferences", () => {
+  it("does not import the CommonJS implementation at runtime in Vite", () => {
+    const source = fs.readFileSync(
+      path.resolve(__dirname, "..", "shared", "quick-chat-preferences.ts"),
+      "utf-8",
+    );
+
+    expect(source).not.toContain('from "./quick-chat-preferences.cjs"');
+    expect(source).toContain("export function normalizeQuickChatPreferences");
+  });
+
   it("defaults to the ChatGPT-style global shortcut", () => {
     expect(DEFAULT_QUICK_CHAT_SHORTCUT).toBe("Alt+Space");
     expect(DEFAULT_QUICK_CHAT_REUSE_TIMEOUT_MINUTES).toBe(10);

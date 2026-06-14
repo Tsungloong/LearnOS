@@ -13,13 +13,21 @@ import {
 const PNG_BASE64 = "iVBORw0KGgo=";
 const JPEG_BASE64 = "/9j/2wBD";
 const image = { type: "image", data: PNG_BASE64, mimeType: "image/png" };
-const pathA = "/tmp/upload-a.png";
 const tempDirs = [];
 
 function makeTempDir() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-vision-bridge-"));
   tempDirs.push(dir);
   return dir;
+}
+
+function makeSessionPaths(sessionName = "session.jsonl", imageName = "upload-a.png") {
+  const dir = makeTempDir();
+  return {
+    dir,
+    sessionPath: path.join(dir, sessionName),
+    imagePath: path.join(dir, imageName),
+  };
 }
 
 function makeBridge(callText = vi.fn(async () => [
@@ -50,25 +58,26 @@ describe("VisionBridge", () => {
   });
 
   it("analyzes text-only model images and registers notes by attachment path", async () => {
+    const { sessionPath, imagePath } = makeSessionPaths();
     const { bridge, callText } = makeBridge();
 
     const result = await bridge.prepare({
-      sessionPath: "/tmp/session.jsonl",
+      sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: `[attached_image: ${pathA}]\nwhat is this?`,
+      text: `[attached_image: ${imagePath}]\nwhat is this?`,
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [imagePath],
     });
 
     expect(callText).toHaveBeenCalledTimes(1);
     expect((callText.mock.calls as any)[0][0].messages[0].content[0].text).toContain("User request");
     expect((callText.mock.calls as any)[0][0].messages[0].content[0].text).toContain("what is this?");
     expect(result.images).toBeUndefined();
-    expect(result.text).toContain(`[attached_image: ${pathA}]`);
+    expect(result.text).toContain(`[attached_image: ${imagePath}]`);
 
     const injected = bridge.injectNotes([
-      { role: "user", content: [{ type: "text", text: `[attached_image: ${pathA}]\nwhat is this?` }] },
-    ], "/tmp/session.jsonl");
+      { role: "user", content: [{ type: "text", text: `[attached_image: ${imagePath}]\nwhat is this?` }] },
+    ], sessionPath);
 
     expect(injected.messages[0].content[0].text).toContain(VISION_CONTEXT_START);
     expect(injected.messages[0].content[0].text).toContain("image_overview");
@@ -272,6 +281,7 @@ describe("VisionBridge", () => {
   });
 
   it("routes Gemini family models through their native box_2d format", async () => {
+    const { sessionPath, imagePath } = makeSessionPaths();
     const callText = vi.fn(async () => JSON.stringify({
       image_overview: "A UI screenshot with a red error banner near the top.",
       visible_text: ["Error 500"],
@@ -312,11 +322,11 @@ describe("VisionBridge", () => {
     }));
 
     await bridge.prepare({
-      sessionPath: "/tmp/session.jsonl",
+      sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: `[attached_image: ${pathA}]\nwhere is the error?`,
+      text: `[attached_image: ${imagePath}]\nwhere is the error?`,
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [imagePath],
     });
 
     const prompt = (callText.mock.calls as any)[0][0].messages[0].content[0].text;
@@ -325,8 +335,8 @@ describe("VisionBridge", () => {
     expect(prompt).toContain("[ymin, xmin, ymax, xmax]");
 
     const injected = bridge.injectNotes([
-      { role: "user", content: [{ type: "text", text: `[attached_image: ${pathA}]\nwhere is the error?` }] },
-    ], "/tmp/session.jsonl");
+      { role: "user", content: [{ type: "text", text: `[attached_image: ${imagePath}]\nwhere is the error?` }] },
+    ], sessionPath);
     const text = injected.messages[0].content[0].text;
     expect(text).toContain(VISUAL_PRIMITIVES_START);
     expect(text).toContain('coord="norm-1000"');
@@ -337,6 +347,7 @@ describe("VisionBridge", () => {
   });
 
   it("routes newer Qwen visual models through the Qwen bbox_2d and point_2d family format", async () => {
+    const { sessionPath, imagePath } = makeSessionPaths();
     const callText = vi.fn(async () => JSON.stringify({
       image_overview: "A settings screen with a primary save button.",
       user_request_answer: "The save button is near the bottom right.",
@@ -367,11 +378,11 @@ describe("VisionBridge", () => {
     }));
 
     await bridge.prepare({
-      sessionPath: "/tmp/session.jsonl",
+      sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: `[attached_image: ${pathA}]\nwhere should I click to save?`,
+      text: `[attached_image: ${imagePath}]\nwhere should I click to save?`,
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [imagePath],
     });
 
     const prompt = (callText.mock.calls as any)[0][0].messages[0].content[0].text;
@@ -379,8 +390,8 @@ describe("VisionBridge", () => {
     expect(prompt).toContain("point_2d");
 
     const injected = bridge.injectNotes([
-      { role: "user", content: [{ type: "text", text: `[attached_image: ${pathA}]\nwhere should I click to save?` }] },
-    ], "/tmp/session.jsonl");
+      { role: "user", content: [{ type: "text", text: `[attached_image: ${imagePath}]\nwhere should I click to save?` }] },
+    ], sessionPath);
     const text = injected.messages[0].content[0].text;
     expect(text).toContain("box: [710, 820, 930, 890]");
     expect(text).toContain("point: [320, 240]");
@@ -388,6 +399,7 @@ describe("VisionBridge", () => {
   });
 
   it("routes prompted computer-use style models through visual anchors", async () => {
+    const { sessionPath, imagePath } = makeSessionPaths();
     const callText = vi.fn(async () => JSON.stringify({
       image_overview: "A browser page with a search field and a submit button.",
       user_request_answer: "Use the submit button after entering the query.",
@@ -418,11 +430,11 @@ describe("VisionBridge", () => {
     }));
 
     await bridge.prepare({
-      sessionPath: "/tmp/session.jsonl",
+      sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: `[attached_image: ${pathA}]\nwhat should I interact with?`,
+      text: `[attached_image: ${imagePath}]\nwhat should I interact with?`,
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [imagePath],
     });
 
     const prompt = (callText.mock.calls as any)[0][0].messages[0].content[0].text;
@@ -430,8 +442,8 @@ describe("VisionBridge", () => {
     expect(prompt).toContain("center");
 
     const injected = bridge.injectNotes([
-      { role: "user", content: [{ type: "text", text: `[attached_image: ${pathA}]\nwhat should I interact with?` }] },
-    ], "/tmp/session.jsonl");
+      { role: "user", content: [{ type: "text", text: `[attached_image: ${imagePath}]\nwhat should I interact with?` }] },
+    ], sessionPath);
     const text = injected.messages[0].content[0].text;
     expect(text).toContain("point: [840, 310]");
     expect(text).toContain("box: [180, 270, 760, 350]");
@@ -439,6 +451,7 @@ describe("VisionBridge", () => {
   });
 
   it("keeps a stable unavailable primitive block when structured models return no usable coordinates", async () => {
+    const { sessionPath, imagePath } = makeSessionPaths();
     const callText = vi.fn(async () => JSON.stringify({
       image_overview: "A document screenshot.",
       user_request_answer: "The content is visible, but no reliable target coordinate was found.",
@@ -466,16 +479,16 @@ describe("VisionBridge", () => {
     }));
 
     await bridge.prepare({
-      sessionPath: "/tmp/session.jsonl",
+      sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: `[attached_image: ${pathA}]\nwhat is on screen?`,
+      text: `[attached_image: ${imagePath}]\nwhat is on screen?`,
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [imagePath],
     });
 
     const injected = bridge.injectNotes([
-      { role: "user", content: [{ type: "text", text: `[attached_image: ${pathA}]\nwhat is on screen?` }] },
-    ], "/tmp/session.jsonl");
+      { role: "user", content: [{ type: "text", text: `[attached_image: ${imagePath}]\nwhat is on screen?` }] },
+    ], sessionPath);
     const text = injected.messages[0].content[0].text;
     expect(text).toContain(VISUAL_PRIMITIVES_START);
     expect(text).toContain('grounding="unavailable"');
@@ -483,6 +496,7 @@ describe("VisionBridge", () => {
   });
 
   it("keeps note-only routing for vision models without a coordinate contract", async () => {
+    const { sessionPath, imagePath } = makeSessionPaths();
     const { bridge, callText } = makeBridge(undefined, () => ({
       model: { id: "kimi-k2.6", provider: "kimi-coding", input: ["text", "image"] },
       api: "anthropic-messages",
@@ -491,11 +505,11 @@ describe("VisionBridge", () => {
     }));
 
     await bridge.prepare({
-      sessionPath: "/tmp/session.jsonl",
+      sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: `[attached_image: ${pathA}]\nwhat is this?`,
+      text: `[attached_image: ${imagePath}]\nwhat is this?`,
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [imagePath],
     });
 
     const prompt = (callText.mock.calls as any)[0][0].messages[0].content[0].text;
@@ -503,12 +517,13 @@ describe("VisionBridge", () => {
     expect(prompt).not.toContain("visual_primitives");
 
     const injected = bridge.injectNotes([
-      { role: "user", content: [{ type: "text", text: `[attached_image: ${pathA}]\nwhat is this?` }] },
-    ], "/tmp/session.jsonl");
+      { role: "user", content: [{ type: "text", text: `[attached_image: ${imagePath}]\nwhat is this?` }] },
+    ], sessionPath);
     expect(injected.messages[0].content[0].text).not.toContain(VISUAL_PRIMITIVES_START);
   });
 
   it("lets provider defaults choose auxiliary vision temperature and waits up to two minutes", async () => {
+    const { sessionPath, imagePath } = makeSessionPaths();
     const { bridge, callText } = makeBridge(undefined, () => ({
       model: { id: "LongCat-Flash-Omni-2603", provider: "longcat", input: ["text", "image"] },
       api: "openai-completions",
@@ -517,11 +532,11 @@ describe("VisionBridge", () => {
     }));
 
     await bridge.prepare({
-      sessionPath: "/tmp/session.jsonl",
+      sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: `[attached_image: ${pathA}]\nwhat is this?`,
+      text: `[attached_image: ${imagePath}]\nwhat is this?`,
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [imagePath],
     });
 
     expect((callText.mock.calls as any)[0][0]).not.toHaveProperty("temperature");
@@ -529,6 +544,7 @@ describe("VisionBridge", () => {
   });
 
   it("caps auxiliary vision output by the model maxTokens contract", async () => {
+    const { sessionPath, imagePath } = makeSessionPaths();
     const callText = vi.fn(async () => "image_overview: capped");
     const bridge = new VisionBridge({
       resolveVisionConfig: () => ({
@@ -542,25 +558,26 @@ describe("VisionBridge", () => {
     });
 
     await bridge.prepare({
-      sessionPath: "/tmp/session.jsonl",
+      sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: `[attached_image: ${pathA}]\nwhat is this?`,
+      text: `[attached_image: ${imagePath}]\nwhat is this?`,
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [imagePath],
     });
 
     expect((callText.mock.calls as any)[0][0].maxTokens).toBe(2048);
   });
 
   it("does nothing for image-capable target models", async () => {
+    const { sessionPath, imagePath } = makeSessionPaths();
     const { bridge, callText } = makeBridge();
 
     const result = await bridge.prepare({
-      sessionPath: "/tmp/session.jsonl",
+      sessionPath,
       targetModel: { id: "gpt-4o", provider: "openai", input: ["text", "image"] },
       text: "what is this?",
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [imagePath],
     });
 
     expect(callText).not.toHaveBeenCalled();
@@ -568,63 +585,72 @@ describe("VisionBridge", () => {
   });
 
   it("fails closed when a text-only target has images but no vision model", async () => {
+    const { sessionPath, imagePath } = makeSessionPaths();
     const bridge = new VisionBridge({
       resolveVisionConfig: () => null,
       callText: vi.fn(),
     });
 
     await expect(bridge.prepare({
-      sessionPath: "/tmp/session.jsonl",
+      sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
       text: "what is this?",
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [imagePath],
     })).rejects.toThrow(/vision auxiliary model/i);
   });
 
   it("reuses cached analysis for the same image and same user request", async () => {
+    const first = makeSessionPaths("a.jsonl", "upload-a.png");
+    const second = makeSessionPaths("b.jsonl", "other.png");
     const { bridge, callText } = makeBridge();
 
     await bridge.prepare({
-      sessionPath: "/tmp/a.jsonl",
+      sessionPath: first.sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: `[attached_image: ${pathA}]\nwhat is this?`,
+      text: `[attached_image: ${first.imagePath}]\nwhat is this?`,
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [first.imagePath],
     });
     await bridge.prepare({
-      sessionPath: "/tmp/b.jsonl",
+      sessionPath: second.sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: "[attached_image: /tmp/other.png]\nwhat is this?",
+      text: `[attached_image: ${second.imagePath}]\nwhat is this?`,
       images: [image],
-      imageAttachmentPaths: ["/tmp/other.png"],
+      imageAttachmentPaths: [second.imagePath],
     });
 
     expect(callText).toHaveBeenCalledTimes(1);
   });
 
   it("does not reuse cached analysis for a different user request on the same image", async () => {
+    const first = makeSessionPaths("a.jsonl", "upload-a.png");
+    const second = makeSessionPaths("b.jsonl", "other.png");
     const { bridge, callText } = makeBridge();
 
     await bridge.prepare({
-      sessionPath: "/tmp/a.jsonl",
+      sessionPath: first.sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: `[attached_image: ${pathA}]\nhow many kittens are there?`,
+      text: `[attached_image: ${first.imagePath}]\nhow many kittens are there?`,
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [first.imagePath],
     });
     await bridge.prepare({
-      sessionPath: "/tmp/b.jsonl",
+      sessionPath: second.sessionPath,
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: "[attached_image: /tmp/other.png]\nwhat color is the blanket?",
+      text: `[attached_image: ${second.imagePath}]\nwhat color is the blanket?`,
       images: [image],
-      imageAttachmentPaths: ["/tmp/other.png"],
+      imageAttachmentPaths: [second.imagePath],
     });
 
     expect(callText).toHaveBeenCalledTimes(2);
   });
 
   it("does not reuse cached analysis across different auxiliary vision models", async () => {
+    const dir = makeTempDir();
+    const firstSessionPath = path.join(dir, "a.jsonl");
+    const secondSessionPath = path.join(dir, "b.jsonl");
+    const imagePath = path.join(dir, "upload-a.png");
     let model = { id: "kimi-k2.6", provider: "kimi-coding", input: ["text", "image"] };
     const callText = vi.fn()
       .mockResolvedValueOnce("image_overview: note-only analysis")
@@ -645,12 +671,12 @@ describe("VisionBridge", () => {
 
     const payload = {
       targetModel: { id: "deepseek-chat", provider: "deepseek", input: ["text"] },
-      text: `[attached_image: ${pathA}]\nwhat is this?`,
+      text: `[attached_image: ${imagePath}]\nwhat is this?`,
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [imagePath],
     };
 
-    await bridge.prepare({ ...payload, sessionPath: "/tmp/a.jsonl" });
+    await bridge.prepare({ ...payload, sessionPath: firstSessionPath });
     model = {
       id: "qwen3-vl-plus",
       provider: "dashscope",
@@ -663,28 +689,29 @@ describe("VisionBridge", () => {
         boxOrder: "xyxy",
       },
     } as any;
-    await bridge.prepare({ ...payload, sessionPath: "/tmp/b.jsonl" });
+    await bridge.prepare({ ...payload, sessionPath: secondSessionPath });
 
     expect(callText).toHaveBeenCalledTimes(2);
   });
 
   it("injects notes into only the user message that carries an attached image marker", async () => {
+    const { sessionPath, imagePath } = makeSessionPaths();
     const { bridge } = makeBridge();
     const targetModel = { id: "deepseek-chat", provider: "deepseek", input: ["text"] };
 
     await bridge.prepare({
-      sessionPath: "/tmp/session.jsonl",
+      sessionPath,
       targetModel,
-      text: `[attached_image: ${pathA}]\nfirst question`,
+      text: `[attached_image: ${imagePath}]\nfirst question`,
       images: [image],
-      imageAttachmentPaths: [pathA],
+      imageAttachmentPaths: [imagePath],
     });
 
     const result = bridge.injectNotes([
-      { role: "user", content: [{ type: "text", text: `[attached_image: ${pathA}]\nfirst question` }] },
+      { role: "user", content: [{ type: "text", text: `[attached_image: ${imagePath}]\nfirst question` }] },
       { role: "assistant", content: [{ type: "text", text: "reply" }] },
       { role: "user", content: [{ type: "text", text: "follow-up" }] },
-    ], "/tmp/session.jsonl");
+    ], sessionPath);
 
     expect(result.injected).toBe(1);
     expect(result.messages[0].content[0].text).toContain(VISION_CONTEXT_START);

@@ -4,6 +4,7 @@ import {
 } from "./lib/contracts.ts";
 import { createEducationAutomationBridge } from "./lib/education-automation.ts";
 import { EDUCATION_EVENT_TOPICS } from "./lib/event-topics.ts";
+import { createEducationResourcePackConvergence } from "./lib/resource-pack-convergence.ts";
 
 const HEALTH_REQUEST_TYPE = "education-core:health";
 const HANA_BUS_SKIP = Symbol.for("hana.event-bus.skip");
@@ -33,6 +34,7 @@ export default class EducationCorePlugin {
       }));
     }
     this.register(createEducationAutomationBridge(ctx));
+    this.register(createEducationResourcePackConvergence(ctx));
     ctx.log.info("education-core plugin loaded");
   }
 

@@ -1,7 +1,7 @@
 import { createPlaceholderToolResult } from "../lib/contracts.ts";
+import { getEducationDataAccess } from "../lib/education-data-access.ts";
 import { EDUCATION_PROFILE_UPDATED } from "../lib/event-topics.ts";
 import { extractStudentProfile } from "../lib/profile-extractor.ts";
-import { writeStudentProfile } from "../lib/profile-store.ts";
 
 export const name = "analyze-student-profile";
 export const description = "Analyze a student's learning signals and return the stable profile contract.";
@@ -17,13 +17,14 @@ export const parameters = {
 };
 
 export async function execute(input: any = {}, ctx: any = {}) {
+  const dataAccess = getEducationDataAccess(ctx);
   const extracted = extractStudentProfile({
     studentId: input.studentId,
     conversationText: input.conversationText,
     summary: input.summary,
     assessmentResult: input.assessmentResult,
   });
-  writeStudentProfile(ctx.dataDir, extracted.profile);
+  dataAccess.writeProfile(extracted.profile);
 
   const facts = extracted.factSummaries.map((fact) => ({
     fact,

@@ -167,6 +167,33 @@ describe("education-core event-driven automation bridge", () => {
     }
   });
 
+  it("does not duplicate notifications already sent by the resource pack tool", async () => {
+    const bus = new EventBus();
+    const ctx = makeCtx(bus);
+    const notifications: any[] = [];
+    bus.handle("education:notify", async (payload) => {
+      notifications.push(payload);
+      return { ok: true };
+    });
+
+    const dispose = createEducationAutomationBridge(ctx as any);
+    try {
+      bus.emit({
+        type: EDUCATION_RESOURCE_PACK_READY,
+        studentId: "stu-003",
+        notificationHandled: true,
+        resourcePack: {
+          title: "Recursion practice pack",
+        },
+      }, "/agents/hana/sessions/pack.jsonl");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(notifications).toEqual([]);
+    } finally {
+      dispose();
+    }
+  });
+
   it("falls back to a valid notify tool prompt when direct notify handlers are unavailable", async () => {
     const bus = new EventBus();
     const ctx = makeCtx(bus);

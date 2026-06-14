@@ -77,7 +77,7 @@ describe('BridgeTab permission mode', () => {
 
     render(<BridgeTab />);
 
-    expect(screen.queryByText('settings.bridge.receiptEnabled')).toBeNull();
+    expect(screen.getByText('settings.bridge.receiptEnabled')).not.toBeNull();
     expect(screen.queryByText('settings.bridge.readOnly')).toBeNull();
     expect(screen.getByText('settings.bridge.permissionMode')).not.toBeNull();
 
@@ -95,6 +95,20 @@ describe('BridgeTab permission mode', () => {
     });
   });
 
+  it('saves the bridge receipt toggle through global bridge settings', async () => {
+    const saveGlobalSettings = vi.fn();
+    vi.mocked(useBridgeState).mockReturnValue(bridgeState({ saveGlobalSettings }) as never);
+
+    render(<BridgeTab />);
+
+    const receiptToggle = screen.getByRole('switch', { name: /settings\.bridge\.receiptEnabled/ });
+    expect(receiptToggle.getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(receiptToggle);
+
+    expect(saveGlobalSettings).toHaveBeenCalledWith({ receiptEnabled: false });
+  });
+
   it('keeps bridge permission mode in loading state until backend truth arrives', () => {
     vi.mocked(useBridgeState).mockReturnValue(bridgeState({ status: null }) as never);
 
@@ -103,16 +117,5 @@ describe('BridgeTab permission mode', () => {
     const trigger = screen.getByRole('button', { name: /common\.loading/ }) as HTMLButtonElement;
     expect(trigger.disabled).toBe(true);
     expect(screen.queryByRole('button', { name: /settings\.bridge\.permissionModeAuto/ })).toBeNull();
-  });
-
-  it('renders only education default bridge platforms', () => {
-    vi.mocked(useBridgeState).mockReturnValue(bridgeState() as never);
-
-    render(<BridgeTab />);
-
-    expect(screen.getByTestId('platform-wechat')).not.toBeNull();
-    expect(screen.getByTestId('platform-qq')).not.toBeNull();
-    expect(screen.queryByTestId('platform-telegram')).toBeNull();
-    expect(screen.queryByTestId('platform-feishu')).toBeNull();
   });
 });

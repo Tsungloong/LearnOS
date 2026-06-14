@@ -36,18 +36,21 @@ export class MountAwareFileService {
   declare _defaultRoot: string;
   declare _studioId: string;
   declare _createCheckpoint: any;
+  declare _discloseNativeRoot: boolean;
 
   constructor({
     hanakoHome,
     defaultRoot,
     studioId,
     createCheckpoint,
+    discloseNativeRoot,
   }: Record<string, any> = {}) {
     if (!hanakoHome) throw new Error("hanakoHome required");
     this._hanakoHome = hanakoHome;
     this._defaultRoot = defaultRoot || null;
     this._studioId = studioId || null;
     this._createCheckpoint = typeof createCheckpoint === "function" ? createCheckpoint : null;
+    this._discloseNativeRoot = discloseNativeRoot === true;
   }
 
   resolveRoot(rootId = "default") {
@@ -253,7 +256,7 @@ export class MountAwareFileService {
     const id = typeof rootId === "string" && rootId.trim() ? rootId.trim() : "default";
     if (id === "default") {
       if (!this._defaultRoot) throw fileError("no workspace", "no_workspace", 400);
-      fs.mkdirSync(this._defaultRoot, { recursive: true });
+      ensureDirectory(this._defaultRoot);
       return {
         id: "default",
         mountId: "default",
@@ -264,6 +267,7 @@ export class MountAwareFileService {
         capabilities: ["list", "read", "write"],
         sourceKind: "storage",
         provider: "local_fs",
+        ...(this._discloseNativeRoot ? { nativeRootPath: this._defaultRoot } : {}),
       };
     }
     const mount = findLocalFsMount(this._hanakoHome, this._studioId, id);
@@ -272,7 +276,7 @@ export class MountAwareFileService {
     if (typeof rootPath !== "string" || !path.isAbsolute(rootPath)) {
       throw fileError("invalid mount root", "invalid_mount_root", 400);
     }
-    fs.mkdirSync(rootPath, { recursive: true });
+    ensureDirectory(rootPath);
     return {
       id: mount.mountId,
       mountId: mount.mountId,
@@ -283,8 +287,20 @@ export class MountAwareFileService {
       capabilities: mount.capabilities,
       sourceKind: mount.sourceKind,
       provider: mount.provider,
+      ...(this._discloseNativeRoot ? { nativeRootPath: rootPath } : {}),
     };
   }
+}
+
+function ensureDirectory(dir) {
+  try {
+    const stat = fs.statSync(dir);
+    if (stat.isDirectory()) return;
+    throw fileError("workspace root is not a directory", "invalid_workspace_root", 400);
+  } catch (err) {
+    if (err?.code !== "ENOENT") throw err;
+  }
+  fs.mkdirSync(dir, { recursive: true });
 }
 
 function workbenchWriteResult(root, action, extra = {}) {

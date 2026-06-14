@@ -6,6 +6,7 @@
     "img-src": ["'self'", "data:", "file:", "http://127.0.0.1:*"],
     "style-src": ["'self'", "'unsafe-inline'"],
     "script-src": ["'self'"],
+    "worker-src": ["'self'"],
     "font-src": ["'self'", "data:"],
     "frame-src": ["blob:", "data:", "http://127.0.0.1:*", "http://localhost:*"],
   };
@@ -46,6 +47,7 @@
       out["http://" + host] = true;
       out["ws://" + host] = true;
       BASE_CSP["script-src"].push("'unsafe-inline'");
+      if (BASE_CSP["worker-src"].indexOf("blob:") === -1) BASE_CSP["worker-src"].push("blob:");
     } catch {}
   }
 

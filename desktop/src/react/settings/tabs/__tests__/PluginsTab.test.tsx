@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useSettingsStore } from '../../store';
 
 const hanaFetch = vi.fn();
@@ -60,5 +60,56 @@ describe('PluginsTab settings switches', () => {
       expect(item.getAttribute('aria-busy')).toBe('true');
       expect(item.disabled).toBe(true);
     }
+  });
+
+  it('loads visible bundled plugins from the shared plugins endpoint', async () => {
+    hanaFetch.mockImplementation(async (url: string) => {
+      if (url === '/api/plugins') {
+        return jsonResponse([
+          {
+            id: 'education-core',
+            name: 'Education Core',
+            source: 'builtin',
+            trust: 'full-access',
+            status: 'loaded',
+            contributions: ['page'],
+          },
+        ]);
+      }
+      return jsonResponse([]);
+    });
+
+    const { PluginsTab } = await import('../PluginsTab');
+    render(<PluginsTab />);
+
+    await waitFor(() => {
+      expect(hanaFetch).toHaveBeenCalledWith('/api/plugins');
+    });
+    expect(await screen.findByText('Education Core')).toBeTruthy();
+    expect(screen.getByText('builtin')).toBeTruthy();
+  });
+
+  it('does not render a delete action for bundled plugins', async () => {
+    hanaFetch.mockImplementation(async (url: string) => {
+      if (url === '/api/plugins') {
+        return jsonResponse([
+          {
+            id: 'education-core',
+            name: 'Education Core',
+            source: 'builtin',
+            trust: 'full-access',
+            status: 'loaded',
+            contributions: ['page'],
+          },
+        ]);
+      }
+      return jsonResponse([]);
+    });
+
+    const { PluginsTab } = await import('../PluginsTab');
+    render(<PluginsTab />);
+
+    await screen.findByText('Education Core');
+    expect(screen.queryByTitle('settings.plugins.deleteConfirm')).toBeNull();
   });
 });

@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { resolveTerminalShell } from "../lib/terminal/shell-resolver.ts";
 
+function expectWindowsExecutablePath(actual: string, expected: string) {
+  expect(actual.toLowerCase()).toBe(expected.toLowerCase());
+}
+
 describe("resolveTerminalShell", () => {
   it("uses the user shell for macOS one-shot terminal commands", () => {
     expect(resolveTerminalShell("npm run dev", {
@@ -23,11 +27,12 @@ describe("resolveTerminalShell", () => {
       resolveWin32ShellRuntime,
     });
 
-    expect(resolved).toEqual({
-      file: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-      args: ["-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass"],
-      env: { ComSpec: "C:\\Windows\\System32\\cmd.exe" },
-    });
+    expectWindowsExecutablePath(
+      resolved.file,
+      "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    );
+    expect(resolved.args).toEqual(["-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass"]);
+    expect(resolved.env).toEqual({ ComSpec: "C:\\Windows\\System32\\cmd.exe" });
     expect(resolveWin32ShellRuntime).not.toHaveBeenCalled();
   });
 
@@ -40,7 +45,10 @@ describe("resolveTerminalShell", () => {
       resolveWin32ShellRuntime,
     });
 
-    expect(resolved.file).toBe("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
+    expectWindowsExecutablePath(
+      resolved.file,
+      "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    );
     expect(resolved.args).toEqual([
       "-NoLogo",
       "-NoProfile",

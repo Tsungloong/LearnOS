@@ -28,6 +28,28 @@ export function createHostApi(deps) {
   let nodeSeq = 0;
   let currentPhase = null;
 
+  function collectSessionFiles(result) {
+    const files = [];
+    const push = (item) => {
+      if (item && typeof item === "object") files.push(item);
+    };
+    if (Array.isArray(result?.sessionFiles)) {
+      for (const item of result.sessionFiles) push(item);
+    }
+    if (Array.isArray(result?.files)) {
+      for (const item of result.files) push(item);
+    }
+    return files;
+  }
+
+  function withSessionFiles(result, files) {
+    if (!files.length) return result;
+    if (result && typeof result === "object" && !Array.isArray(result)) {
+      return { ...result, files, sessionFiles: files };
+    }
+    return { text: result ?? "", files, sessionFiles: files };
+  }
+
   async function agent(prompt, opts: { label?: string; model?: string; agentType?: string; toolFilter?: any; schema?: any } = {}) {
     // nodeId 在调用入口分配：用纯计数器，不依赖沙箱里被禁用的 Date.now/Math.random。
     const seq = ++nodeSeq;
@@ -98,6 +120,7 @@ export function createHostApi(deps) {
         } else {
           result = res?.replyText ?? "";
         }
+        result = withSessionFiles(result, collectSessionFiles(res));
         onAgentEvent({ phase: "done", nodeId, threadId, threadKind });
         if (journalKey) journal.record(seq, journalKey, result, "ok");
         return result;

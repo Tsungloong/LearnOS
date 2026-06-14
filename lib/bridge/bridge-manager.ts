@@ -25,12 +25,18 @@ import { formatSettingsUpdateText } from "../tools/settings-update-result.ts";
 import { isBridgeOwner, resolveBridgeOwnerDeliveryTarget } from "./owner-policy.ts";
 import { normalizeBridgePlatforms } from "./bridge-context.ts";
 import { createModuleLogger } from "../debug-log.ts";
+import { appendMessage, getChannelMeta } from "../channels/channel-store.ts";
+import { extractMentionedAgentIds } from "../channels/channel-mentions.ts";
 
 const log = createModuleLogger("bridge");
 const blockChunkerLog = createModuleLogger("block-chunker");
 const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
 
 function normalizeIdempotencyKey(value) {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function cleanBridgeText(value) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
@@ -106,9 +112,9 @@ const MAX_INBOUND_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 const STRIP_TAGS = ["mood", "pulse", "reflect", "tool_code", "think", "thinking"];
 
 // 工具协议标签名（含 antml: 命名空间形态）。
-const TOOL_TAGS = ["tool_calls", "function_calls", "invoke", "parameter"];
+const TOOL_TAGS = ["tool_calls", "function_calls", "tool_call", "function_call", "invoke", "parameter"];
 
-const NS = "(?:antml:)?"; // 可选 antml: 命名空间前缀
+const NS = "(?:[a-z][\\w.-]*:)?"; // 可选 antml:/dsml: 等命名空间前缀
 
 // 成对内省标签：<think>…</think> 等，连内容 + 尾随空白一起删。
 const PAIRED_INTERNAL_RE = new RegExp(
@@ -155,6 +161,21 @@ const TIME_TAG_RE = /<t>\s*\d{1,2}-\d{1,2}\s+\d{1,2}:\d{2}\s*<\/t>/gi;
 const CHANNEL_MARKER_RE = /<\|[^|]*\|>/g;
 // backtick 形态的内省块：```mood … ```。
 const BACKTICK_INTERNAL_RE = /```(?:mood|pulse|reflect)[\s\S]*?```\n*/gi;
+
+const FULLWIDTH_TOOL_TAG_RE = new RegExp(
+  `＜(／?)(?:[a-z][\\w.-]*：)?(${TOOL_TAGS.join("|")})\\b([^＞]*)＞`,
+  "gi",
+);
+
+function normalizeFullwidthToolProtocolTags(text) {
+  return text.replace(FULLWIDTH_TOOL_TAG_RE, (_match, slash, tag, attrs) => {
+    const normalizedAttrs = String(attrs || "")
+      .replace(/＝/g, "=")
+      .replace(/[＂“”]/g, '"')
+      .replace(/[＇‘’]/g, "'");
+    return `<${slash ? "/" : ""}${tag}${normalizedAttrs}>`;
+  });
+}
 
 /**
  * 处理 prose 段内的工具协议【开】标签。调用方已先剥掉成对工具块与孤立闭合标签，
@@ -205,7 +226,7 @@ function stripToolOpenTags(text) {
  * 只接受纯正文片段，绝不传 code 片段进来。
  */
 function stripInternalTagsFromProse(text) {
-  let out = text;
+  let out = normalizeFullwidthToolProtocolTags(text);
 
   // 1) 成对内省标签（连内容）。
   out = out.replace(PAIRED_INTERNAL_RE, "");
@@ -1096,6 +1117,26 @@ export class BridgeManager {
 
     // ── 群聊：立即排队，但同一 sessionKey 串行处理 ──
     if (isGroup) {
+      const channelRoute = this._resolveExplicitChannelRoute({
+        agentId,
+        platform,
+        chatId,
+        sessionKey,
+        messageThreadId,
+      });
+      if (channelRoute) {
+        await this._routeGroupMessageToChannel({
+          channelName: channelRoute.channelName,
+          text,
+          senderName,
+          platform,
+          chatId,
+          sessionKey,
+          agentId,
+          messageThreadId,
+        });
+        return;
+      }
       const line = senderName ? `${senderName}: ${text}` : text;
       let pending = this._pending.get(sessionKey);
       if (!pending) {
@@ -1146,6 +1187,73 @@ export class BridgeManager {
   /**
    * 下载附件 Buffer（通用：优先 URL 直接下载，否则走 adapter 平台 API）
    */
+  _resolveExplicitChannelRoute({ agentId, platform, chatId, sessionKey, messageThreadId }: any = {}) {
+    const agent = this.engine.getAgent?.(agentId);
+    const bridgeConfig = agent?.config?.bridge || {};
+    const routeConfig = bridgeConfig.channelRoutes
+      || bridgeConfig.channelRoute
+      || bridgeConfig.educationChannels
+      || bridgeConfig.educationChannel
+      || null;
+    const candidates = Array.isArray(routeConfig) ? routeConfig : routeConfig ? [routeConfig] : [];
+    const normalizedPlatform = cleanBridgeText(platform);
+    const normalizedChatId = cleanBridgeText(chatId);
+    const normalizedSessionKey = cleanBridgeText(sessionKey);
+    const normalizedThreadId = messageThreadId == null ? null : String(messageThreadId);
+
+    for (const raw of candidates) {
+      if (!raw || typeof raw !== "object") continue;
+      const channelName = cleanBridgeText(raw.channelName || raw.channelId || raw.channel);
+      if (!channelName) continue;
+      if (cleanBridgeText(raw.platform) && cleanBridgeText(raw.platform) !== normalizedPlatform) continue;
+      if (cleanBridgeText(raw.chatId) && cleanBridgeText(raw.chatId) !== normalizedChatId) continue;
+      if (cleanBridgeText(raw.sessionKey) && cleanBridgeText(raw.sessionKey) !== normalizedSessionKey) continue;
+      if (raw.messageThreadId != null && String(raw.messageThreadId) !== normalizedThreadId) continue;
+      if (!raw.chatId && !raw.sessionKey) continue;
+      return { channelName };
+    }
+    return null;
+  }
+
+  async _routeGroupMessageToChannel({ channelName, text, senderName, platform, chatId, sessionKey, agentId, messageThreadId }: any = {}) {
+    const channelFile = path.join(this.engine.channelsDir || "", `${channelName}.md`);
+    if (!this.engine.channelsDir || !fs.existsSync(channelFile)) {
+      debugLog()?.warn("bridge", `explicit channel route skipped: missing #${channelName}`);
+      return false;
+    }
+
+    const sender = cleanBridgeText(senderName) || "bridge";
+    const body = cleanBridgeText(text) || "";
+    const { timestamp } = await appendMessage(channelFile, sender, body);
+    const mentionedAgents = extractMentionedAgentIds(body, {
+      channelMembers: this._readChannelMembers(channelFile),
+      agents: typeof this.engine.listAgents === "function" ? this.engine.listAgents() : [],
+    });
+    const trigger = this._hub.triggerChannelDelivery || this._hub.triggerChannelTriage;
+    trigger?.call(this._hub, channelName, mentionedAgents.length > 0 ? { mentionedAgents } : undefined)?.catch(err =>
+      log.error(`education channel delivery failed: ${err.message}`)
+    );
+    this._hub.eventBus?.emit?.({
+      type: "bridge_channel_message",
+      channelName,
+      sender,
+      body,
+      timestamp,
+      bridge: { platform, chatId, sessionKey, agentId, messageThreadId },
+    }, null);
+    debugLog()?.log("bridge", `group routed to #${channelName} (${platform}/${chatId})`);
+    return true;
+  }
+
+  _readChannelMembers(channelFile) {
+    try {
+      const meta: any = getChannelMeta(channelFile);
+      return Array.isArray(meta.members) ? meta.members : [];
+    } catch {
+      return [];
+    }
+  }
+
   async _downloadAttachment(adapter, att) {
     if (att.url) return downloadMedia(att.url);
     if (att.platformRef && adapter?.downloadFileByRef) {
@@ -1836,14 +1944,15 @@ export class BridgeManager {
       }
     } catch (err) {
       if (!isAbortLikeError(err)) {
-        const errMsg = err.message === "session_busy"
+        const rawErrMsg = err?.message || String(err);
+        const userErrMsg = rawErrMsg === "session_busy"
           ? "当前桌面会话仍在回复中，请稍后再发"
-          : err.message;
-        log.error(`rc-attached prompt failed (${platform}, ${desktopSessionPath}): ${errMsg}`);
-        debugLog()?.error("bridge", `rc-attached failed: ${errMsg}`);
+          : "回复生成失败，请稍后重试";
+        log.error(`rc-attached prompt failed (${platform}, ${desktopSessionPath}): ${rawErrMsg}`);
+        debugLog()?.error("bridge", `rc-attached failed: ${rawErrMsg}`);
         if (adapter) {
           // best-effort 错误提示：提示本身发送失败时无法再通知用户，吞掉即可。
-          try { await this._sendAdapterReply(adapter, chatId, `[Error] ${errMsg}`, replyContext); } catch {}
+          try { await this._sendAdapterReply(adapter, chatId, userErrMsg, replyContext); } catch {}
         }
       }
     } finally {

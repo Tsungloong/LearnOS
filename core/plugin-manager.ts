@@ -1,6 +1,10 @@
 import fs from "fs";
 import path from "path";
 import { createPluginContext } from "./plugin-context.ts";
+import {
+  createPluginRouteRequestContext,
+  isPluginBusCapabilityError,
+} from "./plugin-route-request-context.ts";
 import { freshImport } from "./fresh-import.ts";
 import { normalizePluginConfigSchema } from "./plugin-config.ts";
 import { semverGte } from "../lib/plugin-versioning.ts";
@@ -108,6 +112,7 @@ function normalizeActivationEvents(raw, hasLifecycle) {
 }
 
 function normalizeCapabilityList(raw) {
+  if (raw == null) return null;
   if (!Array.isArray(raw)) return [];
   return [...new Set(raw
     .map((item) => typeof item === "string" ? item.trim() : "")
@@ -266,6 +271,10 @@ export class PluginManager {
     if (options.source) return this.findPluginEntry({ id: pluginId, source: options.source });
     if (this._plugins.has(pluginId)) return this._plugins.get(pluginId);
     return this._getRuntimeEntryForId(pluginId) || this._getPreferredEntryForId(pluginId);
+  }
+
+  _isBuiltinPluginToggleAllowed(entry) {
+    return entry?.source === "builtin" && entry?.manifest?.hidden === false;
   }
 
   _getPreferredEntryForId(pluginId) {
@@ -479,8 +488,8 @@ export class PluginManager {
     for (const desc of descriptors) {
       const entry = this._entryFromDescriptor(desc, { status: "loading", activationState: "inactive", activationReason: null, instance: null, _disposables: [] });
 
-      // builtin 插件不受 disabled 列表和全权开关约束，始终加载
-      if (entry.source === "community" && disabledList.includes(entry.id)) {
+      // hidden builtin 插件不受 disabled 列表约束，显式可见的 builtin 插件允许像普通插件一样启停
+      if ((entry.source === "community" || this._isBuiltinPluginToggleAllowed(entry)) && disabledList.includes(entry.id)) {
         entry.status = "disabled";
         this._setPluginEntry(entry);
         continue;
@@ -948,15 +957,42 @@ export class PluginManager {
 
     // Error isolation: Hono's onError is the correct hook for handler throws
     app.onError((err, c) => {
+      if (isPluginBusCapabilityError(err)) {
+        ctx.log.warn(`route bus capability denied: ${err.message}`);
+        return c.json({
+          error: (err as any).code,
+          detail: err.message,
+          capability: (err as any).capability,
+          permission: (err as any).permission,
+          pluginId: (err as any).pluginId,
+          declared: (err as any).declared,
+          granted: (err as any).granted,
+        }, 403);
+      }
       ctx.log.error("route error:", err.message);
       return c.json({ error: "Plugin internal error", plugin: entry.id }, 500);
     });
 
-    // Middleware: inject ctx + agentId (from proxy header)
+    const injectRequestContext = (c: any) => {
+      c.set("pluginCtx", ctx);
+      const request = c.env?.pluginRouteRequest || null;
+      const agentId = (typeof request?.agentId === "string" && request.agentId)
+        ? request.agentId
+        : (c.req.header("X-Hana-Agent-Id") || null);
+      c.set("agentId", agentId);
+      c.set("pluginRequestContext", createPluginRouteRequestContext({
+        pluginCtx: ctx,
+        accessLevel: entry.accessLevel,
+        capabilities: entry.capabilities,
+        sensitiveCapabilities: entry.sensitiveCapabilities,
+        principal: request?.principal || null,
+        agentId,
+      }));
+    };
+
+    // Middleware: inject ctx + agentId + request-level plugin context.
     app.use("*", async (c, next) => {
-      (c as any).set("pluginCtx", ctx);
-      const agentId = c.req.header("X-Hana-Agent-Id") || null;
-      (c as any).set("agentId", agentId);
+      injectRequestContext(c);
       await next();
     });
 
@@ -968,11 +1004,9 @@ export class PluginManager {
         if (typeof mod.default === "function") {
           const sub = mod.default;
           if (sub && typeof sub.fetch === "function") {
-            // Static Hono app — inject ctx + agentId middleware onto sub-app too
+            // Static Hono app — inject the same request-context middleware onto sub-app too
             sub.use("*", async (c, next) => {
-              c.set("pluginCtx", ctx);
-              const agentId = c.req.header("X-Hana-Agent-Id") || null;
-              c.set("agentId", agentId);
+              injectRequestContext(c);
               await next();
             });
             const prefix = "/" + stripPluginSourceExt(file);
@@ -1320,7 +1354,9 @@ export class PluginManager {
     return this._enqueue(async () => {
       const entry = this._resolvePluginEntry(pluginId, options);
       if (!entry) throw new Error(`Plugin "${pluginId}" not found`);
-      if (entry.source === "builtin") throw new Error(`Builtin plugin "${pluginId}" cannot be disabled`);
+      if (entry.source === "builtin" && !this._isBuiltinPluginToggleAllowed(entry)) {
+        throw new Error(`Builtin plugin "${pluginId}" cannot be disabled`);
+      }
       if (entry.status === "loaded") {
         await this.unloadPlugin(entry.id, { pluginKey: entry.pluginKey });
       }
@@ -1345,8 +1381,8 @@ export class PluginManager {
     return this._enqueue(async () => {
       const entry = this._resolvePluginEntry(pluginId, options);
       if (!entry) throw new Error(`Plugin "${pluginId}" not found`);
-      // builtin 插件始终 loaded，跳过偏好写入
-      if (entry.source === "builtin") return;
+      // hidden builtin 插件始终 loaded；显式可见 builtin 插件允许像普通插件一样恢复
+      if (entry.source === "builtin" && !this._isBuiltinPluginToggleAllowed(entry)) return;
       if (entry.source === "dev" || options.persist === false) {
         // Dev plugin enablement is scoped to the dev slot and must not pollute
         // the user's persisted disabled community plugin list.
@@ -1389,7 +1425,7 @@ export class PluginManager {
         log.warn("setFullAccess: preferencesManager unavailable, preference not persisted");
       }
       for (const entry of this._plugins.values()) {
-        if (entry.source !== "community" || entry.trust !== "full-access") continue;
+        if ((entry.source !== "community" && !this._isBuiltinPluginToggleAllowed(entry)) || entry.trust !== "full-access") continue;
         const disabledList = this._preferencesManager?.getDisabledPlugins() || [];
         if (disabledList.includes(entry.id)) continue;
 

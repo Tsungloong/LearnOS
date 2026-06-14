@@ -41,7 +41,6 @@ import { splitByScope, injectGlobalFields } from '../../shared/config-scope.ts';
 import { validateId, agentExists } from "../utils/validation.ts";
 import {
   OPTIONAL_TOOL_NAMES,
-  computeProductAvailableToolNames,
   computeSettingsAvailableToolNames,
 } from "../../shared/tool-categories.ts";
 import {
@@ -58,16 +57,14 @@ import {
 } from "../../shared/secret-custody.ts";
 import { denySecretMutationWithoutScope, denyWithoutScope } from "../http/capability-guard.ts";
 import { recordSecurityAuditEvent } from "../http/security-audit.ts";
-import { assertAgentConfigPatchYuan } from "../../core/yuan-registry.ts";
-import { createModuleLogger } from "../../lib/debug-log.ts";
 
 function hideDisabledGlobalToolsForSettings(toolNames, engine) {
   const computerUseEnabled = engine?.getComputerUseSettings?.()?.enabled === true;
-  const globallyAvailable = computerUseEnabled
-    ? toolNames
-    : (toolNames || []).filter((name) => name !== "computer");
-  return computeProductAvailableToolNames(globallyAvailable);
+  if (computerUseEnabled) return toolNames;
+  return (toolNames || []).filter((name) => name !== "computer");
 }
+import { assertAgentConfigPatchYuan } from "../../core/yuan-registry.ts";
+import { createModuleLogger } from "../../lib/debug-log.ts";
 
 const log = createModuleLogger("agents");
 

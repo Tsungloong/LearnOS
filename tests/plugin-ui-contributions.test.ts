@@ -223,6 +223,31 @@ describe('Plugin UI Contributions', () => {
     }
   });
 
+  it('loads page contribution from the built-in education-core plugin manifest', async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hana-education-plugin-ui-'));
+    try {
+      pm = new PluginManager({
+        pluginsDirs: [path.resolve('plugins')],
+        dataDir,
+        bus: { emit() {}, subscribe() { return () => {}; } },
+        preferencesManager: {
+          getAllowFullAccessPlugins: () => true,
+          getDisabledPlugins: () => [],
+        },
+      } as any);
+      await pm.loadAll();
+
+      expect(pm.getPages()).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          pluginId: 'education-core',
+          route: '/page',
+        }),
+      ]));
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
   it('ignores native settings tab contributions from community plugins', async () => {
     const pluginDir = path.join(tmpDir, 'community-settings');
     fs.mkdirSync(pluginDir, { recursive: true });

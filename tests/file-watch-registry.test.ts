@@ -96,6 +96,33 @@ describe("file-watch-registry", () => {
     expect(registry.unwatchFile(path.resolve("/tmp/a.txt"), 1)).toBe(true);
   });
 
+  it("stable watcher forwards raw target-file events as a change fallback", async () => {
+    vi.useRealTimers();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-file-watch-raw-"));
+    const filePath = path.join(dir, "note.md");
+    fs.writeFileSync(filePath, "one\n", "utf-8");
+    const rawNotified = [];
+    const watcher = createStableFileWatcher(filePath, { persistent: false }, (eventType, changedPath) => {
+      rawNotified.push({ eventType, changedPath });
+    });
+
+    try {
+      watcher.emit("raw", "rename", path.basename(filePath), { watchedPath: dir });
+      expect(rawNotified).toEqual([{ eventType: "change", changedPath: path.resolve(filePath) }]);
+
+      watcher.emit("raw", "rename", `${path.basename(filePath)}.tmp`, { watchedPath: dir });
+      expect(rawNotified).toHaveLength(1);
+
+      const otherDir = path.join(dir, "other");
+      fs.mkdirSync(otherDir);
+      watcher.emit("raw", "rename", path.basename(filePath), { watchedPath: otherDir });
+      expect(rawNotified).toHaveLength(1);
+    } finally {
+      await watcher.close?.();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("用稳定文件 watcher 监听时，atomic replace 后仍继续通知同一路径的后续改动", async () => {
     vi.useRealTimers();
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-file-watch-"));

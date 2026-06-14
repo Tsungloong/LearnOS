@@ -29,8 +29,16 @@ import {
   createPluginAssetSessionCookie,
   issuePluginAssetSession,
 } from "../../core/plugin-asset-session-service.ts";
+import { issuePluginSurfaceSession } from "../../core/plugin-surface-session-service.ts";
 import { servePluginAsset } from "../http/plugin-assets.ts";
-import { isLocalOwnerPrincipal } from "../http/route-security.ts";
+import {
+  PLUGIN_SURFACE_SESSION_HEADER,
+  PLUGIN_SURFACE_SESSION_QUERY,
+} from "../http/plugin-surface-session.ts";
+import {
+  PLUGIN_HOST_ROUTE_PLUGIN_IDS,
+  isLocalOwnerPrincipal,
+} from "../http/route-security.ts";
 
 const log = createModuleLogger("plugin-install");
 
@@ -38,6 +46,7 @@ const MAX_PLUGIN_RELEASE_PACKAGE_SIZE = 50 * 1024 * 1024;
 const PLUGIN_IFRAME_TICKET_QUERY = "pluginIframeTicket";
 const PLUGIN_IFRAME_HOST_QUERY_PARAMS = new Set([
   PLUGIN_IFRAME_TICKET_QUERY,
+  PLUGIN_SURFACE_SESSION_QUERY,
   "agentId",
   "hana-theme",
   "hana-css",
@@ -50,7 +59,7 @@ const PLUGIN_IFRAME_HOST_QUERY_PARAMS = new Set([
  * @param {string} pluginId
  * @param {string} [agentId] - 当前 agent id，注入到子请求的 X-Hana-Agent-Id header
  */
-async function proxyToPlugin(c: any, pluginApp: any, pluginId: string, agentId?: string) {
+async function proxyToPlugin(c: any, pluginApp: any, pluginId: string, agentId?: string, requestPrincipal: any = null) {
   const url = new URL(c.req.url);
   const prefix = `/plugins/${pluginId}`;
   const prefixIndex = url.pathname.indexOf(prefix);
@@ -59,8 +68,10 @@ async function proxyToPlugin(c: any, pluginApp: any, pluginId: string, agentId?:
     : "/";
   url.pathname = subPath;
   url.searchParams.delete(PLUGIN_IFRAME_TICKET_QUERY);
+  url.searchParams.delete(PLUGIN_SURFACE_SESSION_QUERY);
 
   const headers = new Headers(c.req.raw.headers);
+  headers.delete(PLUGIN_SURFACE_SESSION_HEADER);
   if (agentId) headers.set("X-Hana-Agent-Id", agentId);
 
   const hasBody = c.req.method !== "GET" && c.req.method !== "HEAD";
@@ -70,7 +81,13 @@ async function proxyToPlugin(c: any, pluginApp: any, pluginId: string, agentId?:
     body: hasBody ? c.req.raw.body : undefined,
     ...(hasBody ? { duplex: "half" } : {}),
   });
-  return pluginApp.fetch(subReq);
+  return pluginApp.fetch(subReq, {
+    pluginRouteRequest: {
+      pluginId,
+      agentId: agentId || null,
+      principal: requestPrincipal,
+    },
+  });
 }
 
 /**
@@ -168,6 +185,7 @@ function appendPluginAssetSessionCookie(c: any, engine: any, pluginId: string, r
   if (!responseNeedsPluginAssetSession(c, response, iframeTicket)) return response;
   if (!engine?.hanakoHome) return response;
   const principal = readAuthPrincipal(c);
+  if (!iframeTicket && principal?.credentialKind === "plugin_surface_session") return response;
   const principalId = iframeTicket?.principalId || principal?.principalId;
   if (!principalId) return response;
   const issued = issuePluginAssetSession({
@@ -227,26 +245,34 @@ function assertPluginIframeSurfaceAllowed(surface: any) {
   }
 }
 
-const PLUGIN_HOST_ROUTE_PLUGIN_IDS = new Set([
-  "config-schemas",
-  "event-bus",
-  "diagnostics",
-  "dev",
-  "marketplace",
-  "install",
-  "settings",
-  "pages",
-  "widgets",
-  "ui-host-capabilities",
-  "settings-tabs",
-  "iframe-ticket",
-  "theme.css",
-]);
-
 const PLUGIN_HOST_ROUTE_SURFACE_PATHS = new Set([
   "/config",
   "/config-schema",
 ]);
+
+function pluginRouteRequestPrincipal(authPrincipal: any, iframeTicket: any, pluginId: string) {
+  if (authPrincipal && typeof authPrincipal === "object") {
+    return {
+      kind: authPrincipal.kind ?? null,
+      principalId: authPrincipal.principalId ?? null,
+      pluginId: authPrincipal.pluginId ?? null,
+      credentialId: authPrincipal.credentialId ?? null,
+      credentialKind: authPrincipal.credentialKind ?? null,
+      connectionKind: authPrincipal.connectionKind ?? null,
+    };
+  }
+  if (iframeTicket && typeof iframeTicket === "object") {
+    return {
+      kind: "plugin",
+      principalId: iframeTicket.principalId ?? null,
+      pluginId,
+      credentialId: iframeTicket.ticketId ?? null,
+      credentialKind: "plugin_iframe_ticket",
+      connectionKind: null,
+    };
+  }
+  return null;
+}
 
 function assertInsideDir(childPath: string, parentDir: string) {
   const child = path.resolve(childPath);
@@ -1144,10 +1170,12 @@ export function createPluginsRoute(engine: any) {
     const id = c.req.param("id");
     const { enabled } = await c.req.json();
     try {
+      const entry = pm.getPlugin?.(id);
+      const source = entry?.source || "community";
       if (enabled) {
-        await pm.enablePlugin(id, { source: "community" });
+        await pm.enablePlugin(id, { source });
       } else {
-        await pm.disablePlugin(id, { source: "community" });
+        await pm.disablePlugin(id, { source });
       }
       await engine.syncPluginExtensions();
       return c.json({ ok: true });
@@ -1180,7 +1208,7 @@ export function createPluginsRoute(engine: any) {
     if (typeof plugin_dev_tools_enabled === "boolean" && typeof engine.setPluginDevToolsEnabled === "function") {
       engine.setPluginDevToolsEnabled(plugin_dev_tools_enabled);
     }
-    return c.json(visiblePlugins(pm, { source: "community" }));
+    return c.json(visiblePlugins(pm));
   });
 
   // ── Plugin UI panel endpoints ──
@@ -1241,11 +1269,17 @@ export function createPluginsRoute(engine: any) {
         return c.json({ error: `Plugin "${pluginId}" not found` }, 404);
       }
       const principal = (c as any).get("authPrincipal");
+      const principalId = principal?.principalId || "principal_unknown";
       const issued = issuePluginIframeTicket({
         hanakoHome: engine.hanakoHome,
         pluginId,
         surfacePath,
-        principalId: principal?.principalId || "principal_unknown",
+        principalId,
+      } as any);
+      const surfaceSession = issuePluginSurfaceSession({
+        hanakoHome: engine.hanakoHome,
+        pluginId,
+        principalId,
       } as any);
       return c.json({
         ticket: issued.ticket,
@@ -1253,6 +1287,10 @@ export function createPluginsRoute(engine: any) {
         pluginId,
         surfacePath,
         expiresAt: issued.expiresAt,
+        surfaceSession: {
+          token: surfaceSession.token,
+          expiresAt: surfaceSession.expiresAt,
+        },
       });
     } catch (err) {
       return c.json({
@@ -1312,7 +1350,8 @@ export function createPluginsRoute(engine: any) {
     await engine.pluginManager?.activatePluginRoute?.(pluginId, subPath);
     const agent = resolveAgent(engine, c);
     const agentId = agent?.id || null;
-    const response = await proxyToPlugin(c, pluginApp, pluginId, agentId);
+    const requestPrincipal = pluginRouteRequestPrincipal(readAuthPrincipal(c), iframeTicket, pluginId);
+    const response = await proxyToPlugin(c, pluginApp, pluginId, agentId, requestPrincipal);
     return appendPluginAssetSessionCookie(c, engine, pluginId, response, iframeTicket);
   });
 

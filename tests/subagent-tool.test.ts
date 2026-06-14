@@ -284,6 +284,40 @@ describe("subagent-tool (executeIsolated 原子模式)", () => {
     expect(mockStore.fail).not.toHaveBeenCalled();
   });
 
+  it("preserves produced sessionFiles in deferred result payloads", async () => {
+    const sessionFile = {
+      fileId: "sf_report",
+      filePath: "/workspace/report.md",
+      label: "report.md",
+      sessionPath: "/test/child.jsonl",
+    };
+    const fileExecute = makeExecuteIsolated({
+      replyText: "report ready",
+      error: null,
+      sessionPath: "/test/child.jsonl",
+      stopReason: "stop",
+      sessionFiles: [sessionFile],
+    } as any);
+    const tool = createSubagentTool(makeDeps({
+      executeIsolated: fileExecute,
+      getDeferredStore: () => mockStore,
+    }));
+
+    await tool.execute("call_1", { task: "produce a report file" }, null, null, mockCtx());
+
+    await vi.waitFor(() => {
+      expect(mockStore.resolve).toHaveBeenCalledWith(
+        expect.stringMatching(/^subagent-/),
+        {
+          text: "report ready",
+          files: [sessionFile],
+          sessionFiles: [sessionFile],
+        },
+      );
+    });
+    expect(mockStore.fail).not.toHaveBeenCalled();
+  });
+
   it("inherits cwd and parent session identity from the tool execution ctx", async () => {
     const captureExecute = makeExecuteIsolated({ replyText: "done", error: null, sessionPath: "/test/child.jsonl" });
     const tool = createSubagentTool(makeDeps({
@@ -376,7 +410,11 @@ describe("subagent-tool (executeIsolated 原子模式)", () => {
     await vi.waitFor(() => {
       expect(mockStore.resolve).toHaveBeenCalledWith(
         expect.stringMatching(/^subagent-/),
-        expect.stringContaining("/workspace/report.md"),
+        expect.objectContaining({
+          text: expect.stringContaining("/workspace/report.md"),
+          files: [{ filePath: "/workspace/report.md", label: "report.md" }],
+          sessionFiles: [{ filePath: "/workspace/report.md", label: "report.md" }],
+        }),
       );
     });
     expect(mockStore.fail).not.toHaveBeenCalled();

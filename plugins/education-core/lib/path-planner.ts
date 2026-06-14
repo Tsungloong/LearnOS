@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readStudentProfile } from "./profile-store.ts";
+import type { EducationDataAccess } from "./education-data-access.ts";
 
 function compact(value: unknown) {
   return String(value ?? "").replace(/\s+/g, " ").trim();
@@ -22,11 +22,11 @@ function todoItem(step: any) {
   };
 }
 
-export function planLearningPath(dataDir: string, input: any = {}) {
+export function planLearningPath(dataAccess: EducationDataAccess, input: any = {}) {
   const studentId = compact(input.studentId);
   if (!studentId) throw new Error("studentId is required");
 
-  const stored = readStudentProfile(dataDir, studentId);
+  const stored = dataAccess.readProfile(studentId);
   const profile = input.profile || stored.current || { dimensions: [] };
   const courseGoal = compact(input.courseGoal || input.goal || dimensionValues(profile, "goals")[0] || "Continue learning progress");
   const weakTopics = unique([
@@ -75,8 +75,8 @@ export function planLearningPath(dataDir: string, input: any = {}) {
     updatedAt: now,
     profileVersion: stored.version || 1,
     dependencies: {
-      profile: "students/<studentId>/profile.json",
-      assessments: "students/<studentId>/assessments/*.json",
+      profile: { kind: "student_profile", studentId },
+      assessments: { kind: "student_assessments", studentId },
     },
     steps,
     todoItems: steps.map(todoItem),

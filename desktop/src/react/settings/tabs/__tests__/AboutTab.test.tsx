@@ -3,8 +3,10 @@
  */
 
 import React from 'react';
+import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import appIconUrl from '../../../../icon.png';
 
 vi.mock('../../../hooks/use-auto-update-state', () => ({
   useAutoUpdateState: () => ({ status: 'idle' }),
@@ -80,6 +82,7 @@ describe('AboutTab', () => {
 
     render(<AboutTab />);
 
+    expect(screen.getByAltText('HanaAgent')).toHaveAttribute('src', appIconUrl);
     expect(screen.getByText('settings.about.autoCheckUpdates')).toBeTruthy();
     expect(screen.getByText('settings.about.betaUpdates')).toBeTruthy();
     expect(screen.queryByText('settings.general.launchAtLogin')).toBeNull();

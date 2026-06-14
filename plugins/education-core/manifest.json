@@ -1,11 +1,11 @@
 {
   "manifestVersion": 1,
   "id": "education-core",
-  "name": "Education Core",
+  "name": "教育核心",
   "version": "0.1.0",
-  "description": "Education edition core contracts for student profiles, learning paths, assessments, and resource orchestration.",
+  "description": "教育版核心能力：学习画像、学习路径、评估和资源编排。",
   "trust": "full-access",
-  "hidden": true,
+  "hidden": false,
   "activationEvents": ["onStartup"],
   "capabilities": [
     "session",
@@ -13,5 +13,14 @@
     "model.sample",
     "usage.read",
     "bridge.send"
-  ]
+  ],
+  "contributes": {
+    "page": {
+      "title": {
+        "zh": "教育工作台",
+        "en": "Education Workspace"
+      },
+      "route": "/page"
+    }
+  }
 }

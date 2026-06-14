@@ -36,6 +36,7 @@ import { addPinnedMemoryItem } from "../lib/memory/pinned-memory-store.ts";
 import { scrubPII } from "../lib/pii-guard.ts";
 
 const log = createModuleLogger("hub");
+const EDUCATION_BRIDGE_SYNC_REQUEST = "education:bridge-sync";
 
 export class Hub {
   declare _agentPhoneAbortHandlers: any;
@@ -182,8 +183,9 @@ export class Hub {
       uiContext,
       displayMessage,
       sessionFileRefs,
+      clientMessageId,
     } = opts;
-    const o = { sessionKey, role, ephemeral, meta, isGroup, cwd, model, persist, from, to, onDelta, images, imageAttachmentPaths, videos, videoAttachmentPaths, audios, audioAttachmentPaths, inboundFiles, sessionPath, agentId, uiContext, displayMessage, sessionFileRefs };
+    const o = { sessionKey, role, ephemeral, meta, isGroup, cwd, model, persist, from, to, onDelta, images, imageAttachmentPaths, videos, videoAttachmentPaths, audios, audioAttachmentPaths, inboundFiles, sessionPath, agentId, uiContext, displayMessage, sessionFileRefs, clientMessageId };
 
     // ── 图片预处理：持久化到磁盘 + 插入 [attached_image] 标记 ──
     // 在路由之前统一处理，所有消息路径（WS / Bridge DM / Bridge Group）共享
@@ -256,6 +258,7 @@ export class Hub {
             uiContext: o.uiContext,
             displayMessage: o.displayMessage,
             sessionFileRefs: o.sessionFileRefs,
+            clientMessageId: o.clientMessageId,
           })
           : this._engine.prompt(text, { images: o.images, videos: o.videos, audios: o.audios }),
       },
@@ -421,6 +424,57 @@ export class Hub {
       };
       bus.emit({ type: "session_created", session: response }, sessionPath);
       return response;
+    }));
+
+    this._sessionHandlerCleanups.push(bus.handle(EDUCATION_BRIDGE_SYNC_REQUEST, async (payload: any = {}) => {
+      const manager = this.bridgeManager;
+      if (!manager || typeof manager.sendMediaItem !== "function") {
+        return {
+          ok: false,
+          skipped: true,
+          reason: "bridge_manager_unavailable",
+          deliveries: [],
+        };
+      }
+
+      const targets = normalizeEducationBridgeTargets(payload.targets);
+      const files = normalizeEducationStageFiles(payload.stageFiles, payload.sessionPath);
+      if (!targets.length) {
+        return { ok: true, skipped: true, reason: "no_bridge_targets", deliveries: [] };
+      }
+      if (!files.length) {
+        return { ok: true, skipped: true, reason: "no_stage_files", deliveries: [] };
+      }
+
+      const deliveries = [];
+      for (const target of targets) {
+        for (const file of files) {
+          try {
+            await manager.sendMediaItem(target.platform, target.chatId, file, target.agentId || payload.agentId || null);
+            deliveries.push({
+              status: "sent",
+              platform: target.platform,
+              chatId: target.chatId,
+              sessionKey: target.sessionKey || null,
+              fileId: file.fileId,
+            });
+          } catch (err) {
+            deliveries.push({
+              status: "failed",
+              platform: target.platform,
+              chatId: target.chatId,
+              sessionKey: target.sessionKey || null,
+              fileId: file.fileId,
+              error: err?.message || String(err),
+            });
+          }
+        }
+      }
+
+      return {
+        ok: deliveries.some((delivery) => delivery.status === "sent"),
+        deliveries,
+      };
     }));
 
     // ── session:get ──
@@ -891,6 +945,44 @@ function matchesAgentPhoneAbortFilter( meta: any = {}, filter = null) {
 
 function textOrNull(value) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function normalizeEducationBridgeTargets(values) {
+  if (!Array.isArray(values)) return [];
+  return values
+    .map((target) => {
+      if (!target || typeof target !== "object") return null;
+      const platform = textOrNull(target.platform);
+      const chatId = textOrNull(target.chatId);
+      if (!platform || !chatId) return null;
+      return {
+        platform,
+        chatId,
+        sessionKey: textOrNull(target.sessionKey),
+        agentId: textOrNull(target.agentId),
+      };
+    })
+    .filter(Boolean);
+}
+
+function normalizeEducationStageFiles(values, fallbackSessionPath = null) {
+  if (!Array.isArray(values)) return [];
+  return values
+    .map((file) => {
+      if (!file || typeof file !== "object") return null;
+      const fileId = textOrNull(file.fileId || file.id);
+      if (!fileId) return null;
+      return {
+        type: "session_file",
+        fileId,
+        sessionPath: textOrNull(file.sessionPath) || textOrNull(fallbackSessionPath) || null,
+        ...(textOrNull(file.filePath) ? { filePath: textOrNull(file.filePath) } : {}),
+        ...(textOrNull(file.label) ? { label: textOrNull(file.label) } : {}),
+        ...(textOrNull(file.mime) ? { mime: textOrNull(file.mime) } : {}),
+        ...(textOrNull(file.kind) ? { kind: textOrNull(file.kind) } : {}),
+      };
+    })
+    .filter(Boolean);
 }
 
 function resolveRequestedModel(engine, raw) {

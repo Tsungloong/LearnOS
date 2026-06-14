@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import vm from 'node:vm';
+import { loadConfigFromFile, type Plugin, type PluginOption } from 'vite';
 
 /**
  * CSP 双源同步检查：
@@ -37,6 +39,61 @@ function normalizeCsp(csp: string): string {
     .filter(Boolean)
     .sort()
     .join('; ');
+}
+
+function renderRuntimeConnectionCsp(hostname: string, host: string): string {
+  const src = fs.readFileSync(
+    path.resolve(__dirname, '..', 'desktop', 'src', 'modules', 'connection-csp.js'),
+    'utf-8',
+  );
+  let written = '';
+  const context = {
+    URL,
+    document: {
+      write(value: string) {
+        written += value;
+      },
+    },
+    localStorage: {
+      getItem() {
+        return null;
+      },
+    },
+    window: {
+      location: { hostname, host },
+    },
+  };
+  vm.runInNewContext(src, context);
+  const match = written.match(/content="([^"]+)"/);
+  if (!match) throw new Error(`runtime CSP meta tag was not written: ${written}`);
+  return match[1].replace(/&quot;/g, '"');
+}
+
+function extractCspFromHtml(html: string): string {
+  const match = html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/s);
+  if (!match) throw new Error(`CSP meta tag was not found: ${html.slice(0, 500)}`);
+  return match[1];
+}
+
+function isPlugin(candidate: PluginOption | null | undefined): candidate is Plugin {
+  return Boolean(
+    candidate &&
+      typeof candidate === 'object' &&
+      !Array.isArray(candidate) &&
+      'name' in candidate,
+  );
+}
+
+function flattenPlugins(options: readonly PluginOption[] | undefined): Plugin[] {
+  const plugins: Plugin[] = [];
+  for (const option of options || []) {
+    if (Array.isArray(option)) {
+      plugins.push(...flattenPlugins(option));
+    } else if (isPlugin(option)) {
+      plugins.push(option);
+    }
+  }
+  return plugins;
 }
 
 describe('CSP sync', () => {
@@ -89,5 +146,90 @@ describe('CSP sync', () => {
     expect(runtimeCsp).not.toMatch(/connect-src[^;]*\shttps:(?:\s|;|$)/);
     expect(runtimeCsp).not.toMatch(/connect-src[^;]*\sws:(?:\s|;|$)/);
     expect(runtimeCsp).not.toMatch(/connect-src[^;]*\swss:(?:\s|;|$)/);
+  });
+
+  it('desktop dev runtime CSP allows Vite blob workers without widening script-src', () => {
+    const csp = renderRuntimeConnectionCsp('localhost', 'localhost:5173');
+
+    expect(csp).toContain("worker-src 'self' blob:");
+    expect(csp).toMatch(/script-src[^;]*'unsafe-inline'/);
+    expect(csp).not.toMatch(/script-src[^;]*blob:/);
+  });
+
+  it('Vite dev CSP profiles allow Vite blob workers without widening script-src', async () => {
+    const root = path.resolve(__dirname, '..');
+    const loaded = await loadConfigFromFile(
+      { command: 'serve', mode: 'development' },
+      path.join(root, 'vite.config.ts'),
+    );
+    const plugin = flattenPlugins(loaded?.config.plugins).find(
+      candidate => candidate.name === 'hana-inject-csp',
+    );
+    const transformIndexHtml = plugin?.transformIndexHtml;
+    if (
+      !transformIndexHtml ||
+      typeof transformIndexHtml !== 'object' ||
+      typeof transformIndexHtml.handler !== 'function'
+    ) {
+      throw new Error('hana-inject-csp plugin was not loaded');
+    }
+
+    const htmlPath = path.join(htmlDir, 'quick-chat.html');
+    const html = fs.readFileSync(htmlPath, 'utf-8');
+    const transformed = await transformIndexHtml.handler.call({} as any, html, {
+      filename: htmlPath,
+      path: '/quick-chat.html',
+      server: undefined,
+      bundle: undefined,
+      chunk: undefined,
+      originalUrl: '/quick-chat.html',
+    });
+    const csp = extractCspFromHtml(String(transformed));
+
+    expect(csp).toContain("worker-src 'self' blob:");
+    expect(csp).toMatch(/script-src[^;]*'unsafe-inline'/);
+    expect(csp).not.toMatch(/script-src[^;]*blob:/);
+  });
+
+  it('Vite dev PWA static middleware does not shadow asset module imports', async () => {
+    const root = path.resolve(__dirname, '..');
+    const loaded = await loadConfigFromFile(
+      { command: 'serve', mode: 'development' },
+      path.join(root, 'vite.config.ts'),
+    );
+    const plugin = flattenPlugins(loaded?.config.plugins).find(
+      candidate => candidate.name === 'hana-serve-mobile-pwa-static-files',
+    );
+    if (!plugin || typeof plugin.configureServer !== 'function') {
+      throw new Error('hana-serve-mobile-pwa-static-files plugin was not loaded');
+    }
+
+    const middlewares: Array<(
+      req: { url?: string },
+      res: { statusCode?: number; setHeader: (name: string, value: string) => void; end: (data?: unknown) => void },
+      next: (error?: unknown) => void,
+    ) => void> = [];
+    plugin.configureServer.call(plugin, {
+      middlewares: {
+        use(handler: typeof middlewares[number]) {
+          middlewares.push(handler);
+        },
+      },
+    } as any);
+
+    const result = await new Promise<'next' | 'served' | 'error'>((resolve) => {
+      middlewares[0](
+        { url: '/icon.png?import' },
+        {
+          setHeader() {},
+          end() {
+            resolve('served');
+          },
+        },
+        (error) => resolve(error ? 'error' : 'next'),
+      );
+    });
+
+    expect(result).toBe('next');
   });
 });

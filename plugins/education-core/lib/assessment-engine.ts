@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { readStudentProfile, writeStudentProfile } from "./profile-store.ts";
-import { assertSafePathId, readLearningPath, writeLearningPath } from "./path-store.ts";
+import type { EducationDataAccess } from "./education-data-access.ts";
+import { assertSafePathId } from "./education-ids.ts";
 
 function compact(value: unknown) {
   return String(value ?? "").replace(/\s+/g, " ").trim();
@@ -51,9 +51,9 @@ function upsertDimension(profile: any, key: string, values: string[]) {
   return { ...profile, dimensions, updatedAt: now };
 }
 
-function updatePathFromAssessment(dataDir: string, studentId: string, pathId: string | null, assessment: any) {
+function updatePathFromAssessment(dataAccess: EducationDataAccess, studentId: string, pathId: string | null, assessment: any) {
   if (!pathId) return null;
-  const wrapper = readLearningPath(dataDir, studentId, pathId);
+  const wrapper = dataAccess.readLearningPath(studentId, pathId);
   if (!wrapper?.current) return null;
   const completedTopics = new Set(assessment.masteryUpdates.filter((item) => item.mastery >= 0.6).map((item) => item.topic));
   const steps = wrapper.current.steps.map((step) => {
@@ -74,11 +74,11 @@ function updatePathFromAssessment(dataDir: string, studentId: string, pathId: st
       status: step.status,
     })),
   };
-  writeLearningPath(dataDir, next);
+  dataAccess.writeLearningPath(next);
   return next;
 }
 
-export function assessLearning(dataDir: string, input: any = {}) {
+export function assessLearning(dataAccess: EducationDataAccess, input: any = {}) {
   const studentId = compact(input.studentId);
   if (!studentId) throw new Error("studentId is required");
   const evidence = Array.isArray(input.evidence) ? input.evidence : [];
@@ -114,7 +114,7 @@ export function assessLearning(dataDir: string, input: any = {}) {
     errorPatterns: [...new Set(errorPatterns)],
   };
 
-  const profileWrapper = readStudentProfile(dataDir, studentId);
+  const profileWrapper = dataAccess.readProfile(studentId);
   let profile = profileWrapper.current || {
     schemaVersion: 1,
     studentId,
@@ -127,8 +127,8 @@ export function assessLearning(dataDir: string, input: any = {}) {
   if (assessment.errorPatterns.length > 0) {
     profile = upsertDimension(profile, "weaknesses", assessment.errorPatterns);
   }
-  writeStudentProfile(dataDir, profile);
+  dataAccess.writeProfile(profile);
 
-  const learningPath = updatePathFromAssessment(dataDir, studentId, assessment.pathId, assessment);
+  const learningPath = updatePathFromAssessment(dataAccess, studentId, assessment.pathId, assessment);
   return { assessment, learningPath };
 }

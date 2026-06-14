@@ -345,4 +345,41 @@ return "done";`;
     expect(stepEntries.some((e) => e.stepKind === "log")).toBe(true);
     expect(stepEntries.some((e) => e.stepKind === "parallel")).toBe(true);
   });
+
+  it("preserves workflow child sessionFiles in deferred result payloads", async () => {
+    const store = makeStore();
+    const sessionFile = {
+      fileId: "sf_workflow_report",
+      filePath: "/workspace/workflow-report.md",
+      label: "workflow-report.md",
+      sessionPath: "/child.jsonl",
+    };
+    const exec = vi.fn(async () => ({
+      replyText: "report ready",
+      error: null,
+      sessionFiles: [sessionFile],
+    }));
+    const tool = createWorkflowTool({
+      executeIsolated: exec,
+      getAgentId: () => "a1",
+      emitEvent: () => {},
+      getDeferredStore: () => store,
+      getSubagentRunStore: () => makeRunStore(),
+    });
+
+    const res = await tool.execute(
+      "c1",
+      { script: META + `return await agent('x')` },
+      undefined,
+      undefined,
+      makeCtx(),
+    ) as any;
+    await flush();
+
+    expect(store.resolve).toHaveBeenCalledWith(res.details.taskId, {
+      text: "report ready",
+      files: [sessionFile],
+      sessionFiles: [sessionFile],
+    });
+  });
 });

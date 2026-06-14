@@ -183,6 +183,9 @@ async function pushTodo(ctx: any, event: Record<string, any>, scopedSessionPath?
 }
 
 async function notifyReadyResourcePack(ctx: any, event: Record<string, any>, scopedSessionPath?: string | null) {
+  if (event.notificationHandled === true) {
+    return { skipped: true, reason: "notification_already_handled" };
+  }
   const resourcePack = asRecord(event.resourcePack);
   const title = firstText(resourcePack.title, resourcePack.name, resourcePack.packId, "Learning resource pack");
   const studentId = firstText(event.studentId) || "student";

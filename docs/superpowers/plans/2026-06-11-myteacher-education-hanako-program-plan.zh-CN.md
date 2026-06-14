@@ -17,6 +17,8 @@
 - [ ] **锁定工程形态**：不新建“核心层 / 教育层”双仓或双入口，不把教育版做成二次框架；保持原版单体骨架，教育逻辑仅通过插件扩展。
 - [ ] **锁定功能矩阵**：保留 35 个工具，产品层移除 `computer`；`automation` 保持启用，`beautify` / `dm` / `workflow` 继续默认关闭策略，必要时仅通过产品配置调整，不先重写工具治理系统。
 - [ ] **锁定迭代顺序**：先完成“可运行基线 + 教育插件骨架 + 数据 / 事件契约”，再做教育算法，再做 Bridge 深化，最后做 UI 重塑；不要反过来先做 UI。
+- [ ] **UI 位置备忘**：当前 HanaAgent/shadcn 预览里的 workflow 卡片、右侧小侧栏、设置抽屉和模块摆放只作为“复用原版结构”的阶段性验证位，不是最终 IA。后续学生画像、学习路径、评估、资源包、Bridge 状态等功能卡片补齐后，再统一重排主界面、侧栏、widget 与设置入口。
+- [ ] **锁定插件承载边界**：education-core 的 UI/routes 只作为插件承载与数据出入口，画像、路径、评估、编排规则统一留在 lib/* 等领域实现内；当前阶段按单用户模型推进，学生通常就是当前用户本人。
 
 ## 1. 目标代码结构
 
@@ -162,6 +164,7 @@ Commit: `feat: scaffold education-core full-access plugin`
 
 - [ ] 约定画像持久化格式：结构化画像 JSON 放插件 `dataDir`，可检索画像摘要和关键特征同步写入 `facts.db` / pinned memory，不新增 `education.db`。
 - [ ] 实现 `profile-store.ts`，负责读写 `students/<studentId>/profile.json` 与版本化快照。
+- [ ] 若未来统一到数据库或统一业务存储，替换点限定在 `profile-store.ts`、`path-store.ts`、`assessment-store.ts` 等数据访问层；不得通过把业务逻辑挪进 `routes/*`、页面组件或 `core/*` 来完成统一。
 - [ ] 实现 `profile-extractor.ts`，从会话文本、滚动摘要、测评结果中抽取至少 6 个稳定维度。
 - [ ] 让 `analyze-student-profile` 工具返回“结构化画像 + 可写入事实摘要 + 需要 pin 的关键点”，由插件统一落盘。
 - [ ] 在 `core/agent.ts` 只增加必要的回调桥，让插件能安全访问 `FactStore` / Session 上下文，不把业务规则写回 Agent 本体。
@@ -225,6 +228,7 @@ Commit: `feat: add education event-driven automation bridge`
 - [ ] 输出物统一走 `stage_files`，不要让每个子 agent 自己决定交付协议。
 - [ ] Bridge 路由保持“原版方案优先”：默认主 agent 直通，只有明确进入教育频道群聊时才转 `channel`。
 - [ ] 用 `notify` 做主动交付提醒，用 `Bridge` 做外部同步，不把外部平台适配逻辑写进教育业务函数。
+- [ ] **后续收敛备忘**：当前 Task 7 已把“未拿到 staged SessionFile 的后台 subagent/workflow 运行”标为 `pending_artifacts`，避免误报 ready。下一轮需要接入后台任务完成事件 / deferred result，收集真实产物后再二次 stage、notify、bridgeSync。
 
 - [ ] 运行 Bridge / Channel / Workflow 联调测试。
 Run: `npm test -- tests/bridge-handle-message.test.ts tests/bridge-route-sessions.test.ts tests/channel-router-trigger.test.ts tests/workflow-tool.test.ts`
@@ -242,8 +246,9 @@ Commit: `feat: add education orchestration and bridge delivery`
 - Test: `tests/plugin-ui-contributions.test.ts`, `desktop/src/react/__tests__/components/PluginPageView.test.tsx`, `desktop/src/react/__tests__/stores/bridge-slice.test.ts`
 
 - [ ] 先用插件页面承载“学生画像 / 路径 / 评估”界面，避免第一轮就侵入主聊天页。
-- [ ] 将 UI 数据全部从插件路由拉取，前端只做展示，不直接碰插件数据目录。
+- [ ] 将 UI 数据全部从插件路由拉取，前端只做展示与交互分发，不直接碰插件数据目录，也不在 routes / 页面内承载画像、路径、评估规则。
 - [ ] 如果教育版最终需要常驻卡片或侧栏入口，再在第二轮把页面能力下沉到 `widget` 或主界面组件。
+- [ ] 不把当前预览中的卡片/模块位置当作定稿；它们只是 workflow 复用与原版主题迁移的审核样例。等其他功能卡片进入后，再基于完整信息架构统一调整布局、优先级和视觉密度。
 
 - [ ] 跑前端插件贡献测试。
 Run: `npm test -- tests/plugin-ui-contributions.test.ts desktop/src/react/__tests__/components/PluginPageView.test.tsx desktop/src/react/__tests__/stores/bridge-slice.test.ts`

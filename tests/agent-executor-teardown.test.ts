@@ -526,7 +526,9 @@ describe("runAgentSession teardown", () => {
     abortHandler?.("phone-disabled");
     expect(session.abort).toHaveBeenCalledOnce();
 
-    resolvePrompt?.();
+    await vi.waitFor(() => expect(session.prompt).toHaveBeenCalledOnce());
+    expect(resolvePrompt).toBeTruthy();
+    resolvePrompt();
     await running;
     expect(unregister).toHaveBeenCalledOnce();
   });

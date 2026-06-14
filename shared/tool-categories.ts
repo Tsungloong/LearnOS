@@ -19,8 +19,6 @@
 // product feature may expose a synthetic OPTIONAL category when it needs a
 // per-agent switch; concrete plugin tools then implement runtime availability.
 
-import { ACTIVE_PRODUCT_PROFILE, type ProductProfile } from "./product-profile.ts";
-
 export const CORE_TOOL_NAMES = [
   "read", "bash", "edit", "write", "grep", "find", "ls",
   "search_memory", "pin_memory", "unpin_memory",
@@ -40,6 +38,7 @@ export const STANDARD_TOOL_NAMES = [
   "record_experience",
   "recall_experience",
   "check_pending_tasks",
+  "create_artifact",
   "current_status",
   "session_folders",
   "stop_task",
@@ -118,15 +117,6 @@ export function computeSettingsAvailableToolNames(runtimeToolNames, options: { p
     result.add(name);
   }
   return [...result];
-}
-
-export function computeProductAvailableToolNames(
-  toolNames,
-  productProfile: ProductProfile = ACTIVE_PRODUCT_PROFILE,
-) {
-  const result = uniqueToolNames(toolNames);
-  if (productProfile.exposesComputerUse) return result;
-  return result.filter((name) => name !== "computer");
 }
 
 /**

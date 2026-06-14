@@ -94,6 +94,44 @@ function resolveChannelsEnabledForToolAvailability(engine) {
   return undefined;
 }
 
+const EDUCATION_CORE_PLUGIN_ID = "education-core";
+const EDUCATION_BRIDGE_SYNC_REQUEST = "education:bridge-sync";
+
+function unavailableEducationHostTool(toolName, payload, reason = "tool_unavailable") {
+  return {
+    skipped: true,
+    reason,
+    tool: toolName,
+    payload,
+  };
+}
+
+function jsonForWorkflowScript(value) {
+  return JSON.stringify(value ?? null).replace(/</g, "\\u003c");
+}
+
+function educationWorkflowScript(payload: any = {}) {
+  const name = typeof payload.name === "string" && payload.name.trim()
+    ? payload.name.trim()
+    : "education resource pack";
+  const subtasks = Array.isArray(payload.subtasks) ? payload.subtasks : [];
+  return `export const meta = {
+  name: ${jsonForWorkflowScript(name)},
+  description: "Coordinate education resource subtasks and return artifacts for parent stage_files delivery."
+}
+
+const subtasks = ${jsonForWorkflowScript(subtasks)};
+phase("Education resource pack");
+const childResults = await parallel(subtasks.map((subtask) => async () => {
+  return await agent(subtask.prompt, {
+    label: subtask.label || subtask.kind || "education resource",
+    toolFilter: { include: ["read", "write", "edit", "grep", "find", "ls", "web_search", "web_fetch"] },
+  });
+}));
+return { childResults, deliveryProtocol: "stage_files" };
+`;
+}
+
 import { PreferencesManager } from "./preferences-manager.ts";
 import { ModelManager } from "./model-manager.ts";
 import { SessionProjectCatalogStore } from "./session-project-catalog-store.ts";
@@ -1813,6 +1851,38 @@ export class HanaEngine {
     const executionScope = executionBoundary
       ? { serverNodeId: executionBoundary.serverNodeId, executionBoundary }
       : {};
+    const educationHostToolLookup = { tools: [] as any[] };
+    let educationHostToolCallSeq = 0;
+    const findEducationHostTool = (name) =>
+      educationHostToolLookup.tools.find((tool) => tool?.name === name && typeof tool.execute === "function") || null;
+    const callEducationHostTool = async (toolName, params, runtimeCtx, signalOrRuntimeCtx, onUpdate) => {
+      const hostTool = findEducationHostTool(toolName);
+      if (!hostTool) return unavailableEducationHostTool(toolName, params);
+      educationHostToolCallSeq += 1;
+      return hostTool.execute(
+        `education-orchestration-${toolName}-${educationHostToolCallSeq}`,
+        params,
+        signalOrRuntimeCtx,
+        onUpdate,
+        runtimeCtx,
+      );
+    };
+    const createEducationOrchestrationAdapters = (runtimeCtx, signalOrRuntimeCtx, onUpdate) => ({
+      subagent: (payload) => callEducationHostTool("subagent", payload, runtimeCtx, signalOrRuntimeCtx, onUpdate),
+      workflow: (payload) => callEducationHostTool("workflow", {
+        script: educationWorkflowScript(payload),
+        args: { education: payload },
+      }, runtimeCtx, signalOrRuntimeCtx, onUpdate),
+      stageFiles: (payload) => callEducationHostTool("stage_files", payload, runtimeCtx, signalOrRuntimeCtx, onUpdate),
+      notify: (payload) => callEducationHostTool("notify", payload, runtimeCtx, signalOrRuntimeCtx, onUpdate),
+      bridgeSync: (payload) => {
+        const bus = this._eventBus || this._hubCallbacks?.eventBus || null;
+        if (typeof bus?.hasHandler !== "function" || !bus.hasHandler(EDUCATION_BRIDGE_SYNC_REQUEST)) {
+          return unavailableEducationHostTool("bridge.sync", payload, "handler_unavailable");
+        }
+        return bus.request(EDUCATION_BRIDGE_SYNC_REQUEST, payload);
+      },
+    });
     const withRuntimeContext = (tool) => {
       if (!tool?.execute) return tool;
       return {
@@ -1850,6 +1920,13 @@ export class HanaEngine {
           agentId,
           ...executionScope,
         };
+        if (t._pluginId === EDUCATION_CORE_PLUGIN_ID && !mergedCtx.educationOrchestrationAdapters) {
+          mergedCtx.educationOrchestrationAdapters = createEducationOrchestrationAdapters(
+            mergedCtx,
+            signalOrRuntimeCtx,
+            onUpdate,
+          );
+        }
         return t.execute(toolCallId, params, signalOrRuntimeCtx, onUpdate, mergedCtx);
       },
     }));
@@ -1967,6 +2044,10 @@ export class HanaEngine {
         emitEvent: (event, sessionPath) => this._emitEvent(event, sessionPath),
       }),
     };
+    educationHostToolLookup.tools = [
+      ...(Array.isArray(result.tools) ? result.tools : []),
+      ...(Array.isArray(result.customTools) ? result.customTools : []),
+    ];
 
     // Startup assertion: every built-in tool must be categorized in
     // shared/tool-categories.js. All session-creation paths route through

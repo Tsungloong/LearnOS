@@ -1,4 +1,4 @@
-import { scrubPII } from "../../../lib/pii-guard.ts";
+import { scrubPII } from "./pii.ts";
 
 const DIMENSION_KEYS = ["goals", "subjects", "preferences", "strengths", "weaknesses", "mastery"] as const;
 

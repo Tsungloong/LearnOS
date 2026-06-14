@@ -9,6 +9,8 @@ interface DevWebClientConfig {
   apiBaseUrl: string;
 }
 
+const DEV_WORKER_CSP = "worker-src 'self' blob:";
+
 /**
  * CSP 集中管理：
  * 所有窗口的 CSP 策略统一定义在此，Vite 构建/开发时注入。
@@ -51,7 +53,8 @@ function injectCsp(): Plugin {
         if (!profile) return html;
 
         let csp = profile;
-        // Dev 模式放宽：React Refresh 需要 unsafe-inline，Vite HMR 需要 ws
+        // Dev 模式放宽：React Refresh 需要 unsafe-inline，Vite HMR 需要 ws，
+        // Vite client 还会创建 blob: worker。
         if (process.env.NODE_ENV !== 'production') {
           csp = csp.replace(
             /script-src 'self'/,
@@ -62,6 +65,11 @@ function injectCsp(): Plugin {
               /connect-src 'self'/,
               "connect-src 'self' ws://localhost:5173",
             );
+          }
+          if (!/worker-src\s/.test(csp)) {
+            csp = `${csp}; ${DEV_WORKER_CSP}`;
+          } else if (!/worker-src[^;]*\sblob:(?:\s|;|$)/.test(csp)) {
+            csp = csp.replace(/worker-src([^;]*)/, `worker-src$1 blob:`);
           }
         }
 
@@ -197,7 +205,11 @@ function serveMobilePwaStaticFiles(): Plugin {
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const pathname = req.url?.split('?')[0] || '';
+        const [pathname, search = ''] = req.url?.split('?') || [''];
+        if (search) {
+          next();
+          return;
+        }
         const asset = filesByUrl.get(pathname);
         if (!asset) {
           next();

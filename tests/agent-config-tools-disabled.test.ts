@@ -176,14 +176,14 @@ describe("agents route: tools.disabled", () => {
     expect(engine.getAgent).toHaveBeenCalledWith(agentId);
   });
 
-  it("GET response keeps Computer Use hidden for education profile even when the global gate is enabled", async () => {
+  it("GET response exposes Computer Use when the global gate is enabled", async () => {
     engine.getComputerUseSettings.mockReturnValue({ enabled: true });
 
     const res = await app.request(`/api/agents/${agentId}/config`);
     expect(res.status).toBe(200);
     const body = await res.json();
 
-    expect(body.availableTools).not.toContain("computer");
+    expect(body.availableTools).toContain("computer");
   });
 
   it("GET response exposes settings tool surface for config-only agents", async () => {

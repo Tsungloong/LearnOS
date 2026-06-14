@@ -63,4 +63,20 @@ describe("workflow sandbox", () => {
     ac.abort();
     await expect(p).rejects.toThrow(/中止/);
   });
+  it("normalizes synchronous VM timeout to the workflow timeout error", async () => {
+    await expect(runWorkflowScript(META + `while (true) {}`, {}, { deadlineMs: 30 }))
+      .rejects.toThrow(/\u8d85\u65f6/);
+  });
+
+  it("does not normalize user-thrown timeout-like script errors", async () => {
+    let error;
+    try {
+      await runWorkflowScript(META + `throw new Error('Script execution timed out after 30ms')`, {}, { deadlineMs: 1000 });
+    } catch (err) {
+      error = err;
+    }
+    expect(error).toBeTruthy();
+    expect(String(error.message || error)).toBe("Script execution timed out after 30ms");
+    expect(String(error.message || error)).not.toMatch(/\u8d85\u65f6/);
+  });
 });

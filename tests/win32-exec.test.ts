@@ -8,6 +8,11 @@ const mkdirSync = vi.fn();
 const spawnSync = vi.fn<(...args: any[]) => { status: number; stdout: string; stderr: string }>(() => ({ status: 1, stdout: "", stderr: "" }));
 const systemCmdExe = "C:\\Windows\\System32\\cmd.exe";
 
+function caseInsensitiveWindowsPath(path: string) {
+  const escapedPath = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return expect.stringMatching(new RegExp(`^${escapedPath}$`, "i"));
+}
+
 vi.mock("../lib/sandbox/exec-helper.js", () => ({
   spawnAndStream,
 }));
@@ -57,7 +62,7 @@ describe("createWin32Exec", () => {
     });
 
     expect(spawnAndStream).toHaveBeenCalledWith(
-      systemCmdExe,
+      caseInsensitiveWindowsPath(systemCmdExe),
       ["/d", "/s", "/c", "chcp 65001 >NUL & ipconfig /all"],
       expect.objectContaining({
         cwd: "C:\\work",
@@ -85,7 +90,7 @@ describe("createWin32Exec", () => {
     });
 
     expect(spawnAndStream).toHaveBeenCalledWith(
-      systemCmdExe,
+      caseInsensitiveWindowsPath(systemCmdExe),
       ["/d", "/s", "/c", "chcp 65001 >NUL & type sample.txt"],
       expect.objectContaining({
         env: expect.objectContaining({
@@ -121,7 +126,7 @@ describe("createWin32Exec", () => {
     const helperArgs = spawnAndStream.mock.calls[0][1];
     expect(helperArgs).toEqual(expect.arrayContaining([
       "--",
-      systemCmdExe,
+      caseInsensitiveWindowsPath(systemCmdExe),
       "/d",
       "/s",
       "/c",
@@ -242,7 +247,7 @@ describe("createWin32Exec", () => {
     });
 
     expect(spawnAndStream).toHaveBeenCalledWith(
-      systemCmdExe,
+      caseInsensitiveWindowsPath(systemCmdExe),
       ["/d", "/s", "/c", "chcp 65001 >NUL & call C:\\work\\run-tests.bat --fast"],
       expect.objectContaining({ cwd: "C:\\work" })
     );
