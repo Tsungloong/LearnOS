@@ -440,19 +440,23 @@
   "yuan": {
     "types": {
       "hanako": {
-        "label": "균형 잡힌 어시스턴트",
+        "name": "문답형 교사",
+        "label": "지식 구조를 세우도록 균형 있게 이끄는 역할",
         "avatar": "Hanako.png"
       },
       "butter": {
-        "label": "더 풍부한 감성",
+        "name": "동행 교사",
+        "label": "입문과 막힌 순간에 따뜻하게 돕는 역할",
         "avatar": "Butter.png"
       },
       "ming": {
-        "label": "더 믿음직한 성격",
+        "name": "엄밀 교사",
+        "label": "어려운 문제와 논리 훈련을 차분히 분해",
         "avatar": "Ming.png"
       },
       "kong": {
-        "label": "기본형",
+        "name": "Yuan",
+        "label": "추가 교사 역할 없이 모델 본래의 모습",
         "avatar": "Kong.png"
       }
     },

@@ -431,19 +431,23 @@
   "yuan": {
     "types": {
       "hanako": {
-        "label": "均衡的助手",
+        "name": "启发教师",
+        "label": "均衡引导，帮你建立知识结构",
         "avatar": "Hanako.png"
       },
       "butter": {
-        "label": "更富有感情",
+        "name": "陪伴教师",
+        "label": "温柔共情，适合入门和卡住时",
         "avatar": "Butter.png"
       },
       "ming": {
-        "label": "更理性冷静",
+        "name": "严谨教师",
+        "label": "冷静拆解，适合难题和逻辑训练",
         "avatar": "Ming.png"
       },
       "kong": {
-        "label": "模型原本的样子",
+        "name": "元",
+        "label": "模型原本的样子，不额外扮演教师",
         "avatar": "Kong.png"
       }
     },

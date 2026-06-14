@@ -21,6 +21,12 @@ describe("yuan visuals", () => {
       accent: "#8BA4B4",
       avatar: "Ming.png",
     });
+    expect(getYuanVisual("kong")).toMatchObject({
+      symbol: "○",
+      moodLabel: "YUAN",
+      accent: "#6B6F73",
+      avatar: "Kong.png",
+    });
   });
 
   it("falls back to hanako for unknown yuan values", () => {

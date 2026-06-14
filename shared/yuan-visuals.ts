@@ -30,6 +30,13 @@ export const YUAN_VISUALS: Readonly<Record<string, Readonly<YuanVisual>>> = Obje
     accent: "#8BA4B4",
     avatar: "Ming.png",
   }),
+  kong: Object.freeze({
+    yuan: "kong",
+    symbol: "○",
+    moodLabel: "YUAN",
+    accent: "#6B6F73",
+    avatar: "Kong.png",
+  }),
 });
 
 export function normalizeYuan(yuan?: string | null): string {

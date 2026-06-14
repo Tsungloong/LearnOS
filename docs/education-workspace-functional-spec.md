@@ -484,6 +484,8 @@ assessment 当前按单次记录写入，也保留 assessment snapshot。这样�
 
 教育版不是独立产品骨架。它复用 HanaAgent 原有桌面、插件系统、Agent、memory、workflow、Bridge 和打包链路。教育能力集中在 `plugins/education-core/`。
 
+默认助手面板也复用原版角色牌机制，不新增独立多智能体壳。`hanako / butter / ming` 在教育版分别显示为启发教师、陪伴教师、严谨教师；`kong` 作为兼容 key 保留，用户可见名为“元”，表示模型本来的样子，不额外扮演教师。
+
 ### 13.3 发布门禁
 
 教育版发布前应执行：

@@ -476,19 +476,23 @@
   "yuan": {
     "types": {
       "hanako": {
-        "label": "Balanced assistant",
+        "name": "Socratic Teacher",
+        "label": "Balanced guidance for building knowledge structure",
         "avatar": "Hanako.png"
       },
       "butter": {
-        "label": "More expressive",
+        "name": "Companion Teacher",
+        "label": "Warm support for starting out or getting unstuck",
         "avatar": "Butter.png"
       },
       "ming": {
-        "label": "More dependable",
+        "name": "Rigorous Teacher",
+        "label": "Precise analysis for hard problems and logic training",
         "avatar": "Ming.png"
       },
       "kong": {
-        "label": "Vanilla",
+        "name": "Yuan",
+        "label": "The model in its original form, without an added teacher role",
         "avatar": "Kong.png"
       }
     },

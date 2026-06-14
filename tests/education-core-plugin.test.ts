@@ -336,6 +336,66 @@ describe("education-core builtin plugin", () => {
         studentId: "self",
       });
 
+      const bootstrapRes = await routeApp.request(new Request("http://plugin/actions/bootstrap", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          studentId: "self",
+          learningSignal: "我是一名计算机专业大学生，想入门 TypeScript，希望边做项目边学。",
+          courseGoal: "TypeScript 入门",
+          topic: "TypeScript 基础",
+          evidence: [{ topic: "TypeScript 基础", score: 0.5, maxScore: 1 }],
+          resourceTitle: "TypeScript 入门资源包",
+        }),
+      }));
+      expect(bootstrapRes.status).toBe(200);
+      await expect(bootstrapRes.json()).resolves.toMatchObject({
+        ok: true,
+        studentId: "self",
+        results: {
+          profile: expect.objectContaining({ status: "profile_analyzed" }),
+          path: expect.objectContaining({ status: "path_planned" }),
+          assessment: expect.objectContaining({ status: "learning_assessed" }),
+          resourcePack: expect.objectContaining({
+            status: "resource_pack_orchestrated",
+            resourcePack: expect.objectContaining({
+              title: "TypeScript 入门资源包",
+              status: "ready",
+            }),
+          }),
+        },
+      });
+
+      const bootstrappedProfileRes = await routeApp.request(new Request("http://plugin/profile?studentId=self"));
+      expect(bootstrappedProfileRes.status).toBe(200);
+      await expect(bootstrappedProfileRes.json()).resolves.toMatchObject({
+        profile: expect.objectContaining({
+          current: expect.objectContaining({
+            studentId: "self",
+            dimensions: expect.any(Array),
+          }),
+        }),
+      });
+
+      const bootstrappedPacksRes = await routeApp.request(new Request("http://plugin/resource-packs?studentId=self"));
+      expect(bootstrappedPacksRes.status).toBe(200);
+      await expect(bootstrappedPacksRes.json()).resolves.toMatchObject({
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            current: expect.objectContaining({
+              title: "TypeScript 入门资源包",
+              status: "ready",
+              delivery: expect.objectContaining({
+                ready: true,
+                stageFiles: expect.arrayContaining([
+                  expect.objectContaining({ label: "TypeScript 入门资源包" }),
+                ]),
+              }),
+            }),
+          }),
+        ]),
+      });
+
       await expect(bus.request("education-core:health", { pluginId: "education-core" })).resolves.toMatchObject({
         ok: true,
         plugin: "education-core",

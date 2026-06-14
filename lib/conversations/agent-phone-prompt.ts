@@ -18,6 +18,7 @@ export const AGENT_PHONE_REFLECTION_GUIDES = Object.freeze({
   hanako: { zhName: "MOOD", enName: "MOOD", tag: "mood" },
   butter: { zhName: "PULSE", enName: "PULSE", tag: "pulse" },
   ming: { zhName: "沉思", enName: "Reflect", tag: "reflect" },
+  kong: { zhName: "元", enName: "Yuan", tag: null },
 });
 
 export function positiveIntegerOrNull(value) {
@@ -88,10 +89,14 @@ export function formatAgentPhonePromptGuidance({
 }: { agentId?: any; agent?: any; agentsDir?: any; settings?: any; isZh?: boolean; zhConversationName?: string; enConversationName?: string } = {}) {
   const guide = resolveAgentPhoneReflectionGuide({ agentId, agent, agentsDir });
   const lines = [];
-  if (guide) {
+  if (guide?.tag) {
     lines.push(isZh
       ? `- 你的系统提示词已加载 ${guide.zhName}（${guide.enName}）内省模板；本轮请遵循 ${guide.zhName} / ${guide.enName}，并使用 <${guide.tag}>...</${guide.tag}>。这段只显示在手机动态里，不会发到${zhConversationName}`
       : `- Your system prompt has loaded the ${guide.enName} (${guide.zhName}) reflection template. For this turn, follow ${guide.enName} / ${guide.zhName} and use <${guide.tag}>...</${guide.tag}>. It appears only in phone activity and is not posted to the ${enConversationName}`);
+  } else if (guide) {
+    lines.push(isZh
+      ? `- 当前源模板是${guide.zhName}（${guide.enName}）：使用模型原本的回答方式，本轮不需要额外的内省标签。`
+      : `- The current Yuan template is ${guide.enName} (${guide.zhName}): use the model's original response style with no additional reflection tag for this turn.`);
   } else {
     lines.push(isZh
       ? `- 你的系统提示词已加载当前 Agent 的内省模板；本轮请遵循系统提示词里的内省区块与标签要求。这段只显示在手机动态里，不会发到${zhConversationName}`

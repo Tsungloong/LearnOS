@@ -22,7 +22,6 @@ export default function registerEducationPage(app: any, ctx: any) {
     const token = c.req.query("token") || "";
     const pluginSurfaceSession = c.req.query("pluginSurfaceSession") || "";
     const base = `/api/plugins/${ctx.pluginId}`;
-    const sampleStudentId = c.req.query("studentId") || "self";
     const assetQuery = { token, pluginSurfaceSession };
     const cssUrl = withQueryParams(`${base}/assets/education-page.css`, assetQuery);
     const jsUrl = withQueryParams(`${base}/assets/education-page.js`, assetQuery);
@@ -37,109 +36,141 @@ export default function registerEducationPage(app: any, ctx: any) {
   <link rel="stylesheet" href="${escapeAttr(cssUrl)}">
 </head>
 <body data-hana-theme="${escapeAttr(theme)}">
-  <div class="education-app">
-    <section class="education-hero">
-      <article class="education-card education-card--hero">
-        <div class="education-meta">教育工作台</div>
-        <h1 class="education-title">把学习画像、路径、评估和资源包放在同一个工作流里。</h1>
-        <p class="education-copy">
-          这里汇总当前学习者的长期画像、可执行路径、评估反馈和资源包交付状态。界面只读取教育插件路由，方便后续替换存储或扩展教学流程。
-        </p>
-        <div class="education-stats">
-          <div class="education-stat">
-            <div class="education-stat__label">画像维度</div>
-            <div class="education-stat__value" id="education-stat-profile">-</div>
-          </div>
-          <div class="education-stat">
-            <div class="education-stat__label">学习路径</div>
-            <div class="education-stat__value" id="education-stat-paths">-</div>
-          </div>
-          <div class="education-stat">
-            <div class="education-stat__label">评估记录</div>
-            <div class="education-stat__value" id="education-stat-assessments">-</div>
-          </div>
+  <main class="education-app">
+    <header class="education-header">
+      <div class="education-header__copy">
+        <div class="education-kicker">Hana 教育工作台</div>
+        <h1 class="education-title">我的学习工作台</h1>
+        <p class="education-status-line" id="education-status-line">正在读取我的学习画像、路径、评估和资源包。</p>
+      </div>
+      <div class="education-header__meta" aria-label="当前学习状态">
+        <div class="education-meta-item">
+          <span class="education-meta-item__label">最近更新</span>
+          <strong id="education-summary-updated">-</strong>
         </div>
-      </article>
-      <aside class="education-card education-card--summary">
-        <div class="education-summary-list">
-          <div class="education-summary-item">
-            <div class="education-stat__label">学习者</div>
-            <div class="education-stat__value" id="education-summary-student">${escapeAttr(sampleStudentId)}</div>
-          </div>
-          <div class="education-summary-item education-summary-item--warm">
-            <div class="education-stat__label">最新资源包状态</div>
-            <div id="education-pack-state" class="education-status education-status--pending">等待资源</div>
-          </div>
-          <div class="education-summary-item">
-            <div class="education-stat__label">资源包</div>
-            <div class="education-stat__value" id="education-stat-packs">-</div>
-          </div>
-          <div class="education-summary-item">
-            <div class="education-stat__label">画像更新</div>
-            <div class="education-stat__value" id="education-summary-updated">-</div>
-          </div>
+        <div class="education-meta-item">
+          <span class="education-meta-item__label">资源包</span>
+          <span id="education-pack-state" class="education-status education-status--pending">等待资源</span>
         </div>
-      </aside>
+      </div>
+    </header>
+
+    <section class="education-action-strip" aria-labelledby="education-action-title">
+      <div class="education-action-strip__header">
+        <div>
+          <h2 id="education-action-title">学习信号</h2>
+          <p>把新的观察、卡点或练习结果整理成自我理解、下一步和资源支持。</p>
+        </div>
+        <div class="education-action-status" id="education-action-status" role="status" aria-live="polite">准备接收信号</div>
+      </div>
+
+      <form id="education-action-form" class="education-action-form">
+        <label class="education-field education-field--wide" for="education-learning-signal">
+          <span>学习信号</span>
+          <textarea id="education-learning-signal" name="learningSignal" rows="3" placeholder="例如：今天我在 TypeScript 类型收窄上卡住了，想用小项目练习。"></textarea>
+        </label>
+        <label class="education-field" for="education-course-goal">
+          <span>当前学习目标</span>
+          <input id="education-course-goal" name="courseGoal" type="text" placeholder="TypeScript 入门">
+        </label>
+        <label class="education-field" for="education-topic">
+          <span>当前主题</span>
+          <input id="education-topic" name="topic" type="text" placeholder="类型收窄">
+        </label>
+        <label class="education-field" for="education-evidence">
+          <span>证据</span>
+          <input id="education-evidence" name="evidence" type="text" placeholder="练习、错题、笔记或一句观察">
+        </label>
+        <label class="education-field" for="education-resource-title">
+          <span>资源包标题</span>
+          <input id="education-resource-title" name="resourceTitle" type="text" placeholder="本周学习资源包">
+        </label>
+        <fieldset class="education-artifacts" aria-label="资源包产物">
+          <legend>资源包产物</legend>
+          <label><input type="checkbox" name="requestedArtifacts" value="lesson_plan" checked> 学习计划</label>
+          <label><input type="checkbox" name="requestedArtifacts" value="practice_set" checked> 练习</label>
+          <label><input type="checkbox" name="requestedArtifacts" value="resource_links"> 资料</label>
+        </fieldset>
+        <div class="education-actions" aria-label="学习工作台动作">
+          <button type="button" class="education-button education-button--primary" data-education-action="bootstrap">一键更新</button>
+          <button type="button" class="education-button" data-education-action="profile">更新画像</button>
+          <button type="button" class="education-button" data-education-action="path">生成路径</button>
+          <button type="button" class="education-button" data-education-action="assessment">记录评估</button>
+          <button type="button" class="education-button" data-education-action="resource-pack">编排资源包</button>
+        </div>
+      </form>
     </section>
 
-    <div class="education-layout">
-      <nav class="education-card education-nav">
-        <div class="education-nav__title">工作区</div>
-        <div class="education-nav__list">
-          <button class="education-nav__button" data-education-nav="education-panel-profile" aria-current="true">学习画像</button>
-          <button class="education-nav__button" data-education-nav="education-panel-paths" aria-current="false">学习路径</button>
-          <button class="education-nav__button" data-education-nav="education-panel-assessments" aria-current="false">学习评估</button>
-          <button class="education-nav__button" data-education-nav="education-panel-resource-packs" aria-current="false">资源包</button>
-        </div>
+    <section class="education-metrics" aria-label="学习工作台摘要">
+      <div class="education-metric">
+        <span>画像维度</span>
+        <strong id="education-stat-profile">-</strong>
+      </div>
+      <div class="education-metric">
+        <span>学习路径</span>
+        <strong id="education-stat-paths">-</strong>
+      </div>
+      <div class="education-metric">
+        <span>评估记录</span>
+        <strong id="education-stat-assessments">-</strong>
+      </div>
+      <div class="education-metric">
+        <span>资源包</span>
+        <strong id="education-stat-packs">-</strong>
+      </div>
+    </section>
+
+    <div class="education-workspace">
+      <nav class="education-tabs" aria-label="学习工作区">
+        <button class="education-tab" data-education-nav="education-panel-profile" aria-current="true">我的学习画像</button>
+        <button class="education-tab" data-education-nav="education-panel-paths" aria-current="false">我的路径</button>
+        <button class="education-tab" data-education-nav="education-panel-assessments" aria-current="false">学习评估</button>
+        <button class="education-tab" data-education-nav="education-panel-resource-packs" aria-current="false">资源包</button>
       </nav>
 
       <section class="education-panels">
-        <article id="education-panel-profile" class="education-card education-panel">
+        <article id="education-panel-profile" class="education-panel" data-education-endpoint="${escapeAttr(base + "/profile")}">
           <div class="education-panel__header">
             <div>
-              <h2 class="education-panel__title">学习画像</h2>
-              <p class="education-panel__hint">长期信号、稳定薄弱点、学习偏好和掌握度痕迹。</p>
+              <h2 class="education-panel__title">我的学习画像</h2>
+              <p class="education-panel__hint">长期信号、优势、薄弱点和学习偏好。</p>
             </div>
-            <span class="education-badge">${escapeAttr(base + "/profile?studentId=" + sampleStudentId)}</span>
           </div>
           <div id="education-profile-section" class="education-loading">正在加载学习画像...</div>
         </article>
 
-        <article id="education-panel-paths" class="education-card education-panel">
+        <article id="education-panel-paths" class="education-panel" data-education-endpoint="${escapeAttr(base + "/paths")}">
           <div class="education-panel__header">
             <div>
-              <h2 class="education-panel__title">学习路径</h2>
-              <p class="education-panel__hint">面向当前学习者的可执行步骤、完成状态和下一步动作。</p>
+              <h2 class="education-panel__title">我的路径</h2>
+              <p class="education-panel__hint">面向当前学习目标的步骤、状态和下一步动作。</p>
             </div>
-            <span class="education-badge">${escapeAttr(base + "/paths?studentId=" + sampleStudentId)}</span>
           </div>
           <div id="education-paths-section" class="education-loading">正在加载学习路径...</div>
         </article>
 
-        <article id="education-panel-assessments" class="education-card education-panel">
+        <article id="education-panel-assessments" class="education-panel" data-education-endpoint="${escapeAttr(base + "/assessments")}">
           <div class="education-panel__header">
             <div>
-              <h2 class="education-panel__title">学习评估</h2>
-              <p class="education-panel__hint">掌握度变化、错误模式和评估历史。</p>
+              <h2 class="education-panel__title">评估与反思</h2>
+              <p class="education-panel__hint">掌握度变化、错误模式和下一次调整。</p>
             </div>
-            <span class="education-badge">${escapeAttr(base + "/assessments?studentId=" + sampleStudentId)}</span>
           </div>
           <div id="education-assessments-section" class="education-loading">正在加载评估记录...</div>
         </article>
 
-        <article id="education-panel-resource-packs" class="education-card education-panel">
+        <article id="education-panel-resource-packs" class="education-panel" data-education-endpoint="${escapeAttr(base + "/resource-packs")}">
           <div class="education-panel__header">
             <div>
-              <h2 class="education-panel__title">资源包编排</h2>
-              <p class="education-panel__hint">资源包是否可交付、交付协议、暂存文件数量和最近生成记录。</p>
+              <h2 class="education-panel__title">资源包</h2>
+              <p class="education-panel__hint">支持当前目标的计划、练习和资料。</p>
             </div>
-            <span class="education-badge">${escapeAttr(base + "/resource-packs?studentId=" + sampleStudentId)}</span>
           </div>
           <div id="education-resource-packs-section" class="education-loading">正在加载资源包...</div>
         </article>
       </section>
     </div>
-  </div>
+  </main>
   <script type="module" src="${escapeAttr(jsUrl)}"></script>
 </body>
 </html>`);

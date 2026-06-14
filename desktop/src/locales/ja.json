@@ -440,19 +440,23 @@
   "yuan": {
     "types": {
       "hanako": {
-        "label": "バランス型アシスタント",
+        "name": "対話型教師",
+        "label": "知識構造を作るためのバランスのよい導き",
         "avatar": "Hanako.png"
       },
       "butter": {
-        "label": "より感情豊か",
+        "name": "伴走教師",
+        "label": "入門時や詰まった時に寄り添う支援",
         "avatar": "Butter.png"
       },
       "ming": {
-        "label": "より堅実",
+        "name": "厳密教師",
+        "label": "難問と論理訓練に向いた冷静な分解",
         "avatar": "Ming.png"
       },
       "kong": {
-        "label": "素のまま",
+        "name": "元",
+        "label": "教師役を加えない、モデル本来の姿",
         "avatar": "Kong.png"
       }
     },

@@ -3,9 +3,11 @@ import { t } from '../../helpers';
 
 import kongBannerUrl from '../../../../assets/kong-banner.jpg';
 
+type YuanTypeMeta = { name?: string; label?: string; avatar?: string };
+
 export function YuanSelector({ currentYuan, onChange }: { currentYuan: string; onChange: (key: string) => void }) {
   const types = t('yuan.types') || {};
-  const entries = Object.entries(types) as [string, { label?: string; avatar?: string }][];
+  const entries = Object.entries(types) as [string, YuanTypeMeta][];
   const hIdx = entries.findIndex(([k]) => k === 'hanako');
   if (hIdx >= 0 && entries.length >= 3) {
     const [h] = entries.splice(hIdx, 1);
@@ -13,7 +15,7 @@ export function YuanSelector({ currentYuan, onChange }: { currentYuan: string; o
   }
 
   const chips = entries.filter(([k]) => k !== 'kong');
-  const kongMeta = (types as Record<string, { label?: string }>).kong;
+  const kongMeta = (types as Record<string, YuanTypeMeta>).kong;
 
   return (
     <div className="yuan-selector">
@@ -31,7 +33,7 @@ export function YuanSelector({ currentYuan, onChange }: { currentYuan: string; o
               draggable={false}
             />
             <div className="yuan-chip-info">
-              <span className="yuan-chip-name">{key}</span>
+              <span className="yuan-chip-name">{meta.name || key}</span>
               <span className="yuan-chip-desc">{meta.label || ''}</span>
             </div>
           </button>
@@ -44,7 +46,7 @@ export function YuanSelector({ currentYuan, onChange }: { currentYuan: string; o
           style={{ backgroundImage: `url(${kongBannerUrl})` }}
           onClick={() => { if (currentYuan !== 'kong') onChange('kong'); }}
         >
-          <span className="yuan-kong-name">{'\u7A7A'}</span>
+          <span className="yuan-kong-name">{kongMeta.name || '元'}</span>
           <span className="yuan-kong-desc">{kongMeta.label || ''}</span>
         </button>
       )}

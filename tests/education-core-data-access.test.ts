@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { EventBus } from "../hub/event-bus.ts";
 import { createEducationResourcePackConvergence } from "../plugins/education-core/lib/resource-pack-convergence.ts";
 import registerEducationAssessmentRoutes from "../plugins/education-core/routes/assessments.ts";
+import registerEducationActionRoutes from "../plugins/education-core/routes/actions.ts";
 import registerEducationPathRoutes from "../plugins/education-core/routes/paths.ts";
 import registerEducationProfileRoutes from "../plugins/education-core/routes/profile.ts";
 import registerEducationResourcePackRoutes from "../plugins/education-core/routes/resource-packs.ts";
@@ -262,6 +263,99 @@ describe("education-core injected data access", () => {
     const packsRes = await app.request("http://plugin/resource-packs");
     expect(packsRes.status).toBe(200);
     await expect(packsRes.json()).resolves.toMatchObject({ studentId: "self" });
+  });
+
+  it("bootstraps the education workspace from an action route and populates all read panels", async () => {
+    const educationDataAccess = createMemoryEducationDataAccess();
+    const bus = new EventBus();
+    bus.handle("agent:memory-write", async () => ({ ok: true, factsAdded: 2, pinsAdded: 1 }));
+
+    const app = new Hono();
+    const ctx = {
+      pluginId: "education-core",
+      educationDataAccess,
+      bus,
+      agentId: "hana",
+      sessionPath: "/agents/hana/sessions/bootstrap.jsonl",
+      educationOrchestrationAdapters: {
+        subagent: vi.fn(async () => ({
+          sessionFiles: [{ fileId: "lesson-ts", sessionPath: "/agents/hana/sessions/bootstrap.jsonl" }],
+        })),
+        stageFiles: vi.fn(async (payload) => ({
+          files: (payload.fileIds || []).map((fileId: string) => ({
+            fileId,
+            label: "TypeScript 入门资源",
+            sessionPath: "/agents/hana/sessions/bootstrap.jsonl",
+          })),
+        })),
+        notify: vi.fn(async () => ({ ok: true })),
+      },
+    };
+    registerEducationActionRoutes(app, ctx);
+    registerEducationProfileRoutes(app, ctx);
+    registerEducationPathRoutes(app, ctx);
+    registerEducationAssessmentRoutes(app, ctx);
+    registerEducationResourcePackRoutes(app, ctx);
+
+    const actionRes = await app.request("http://plugin/actions/bootstrap", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        studentId: "self",
+        learningSignal: "我是一名计算机专业的大学生，现在想学习 TypeScript，希望用项目练习入门。",
+        courseGoal: "TypeScript 入门",
+        topic: "TypeScript 基础",
+        evidence: [
+          { topic: "TypeScript 基础", score: 0.4, maxScore: 1, errorPattern: "不熟悉类型标注和接口" },
+        ],
+        resourceTitle: "TypeScript 入门资源包",
+        requestedArtifacts: ["lesson_plan"],
+      }),
+    });
+
+    expect(actionRes.status).toBe(200);
+    await expect(actionRes.json()).resolves.toMatchObject({
+      ok: true,
+      studentId: "self",
+      results: {
+        profile: expect.objectContaining({ status: "profile_analyzed" }),
+        path: expect.objectContaining({ status: "path_planned" }),
+        assessment: expect.objectContaining({ status: "learning_assessed" }),
+        resourcePack: expect.objectContaining({ status: "resource_pack_orchestrated" }),
+      },
+    });
+
+    await expect((await app.request("http://plugin/profile?studentId=self")).json()).resolves.toMatchObject({
+      profile: expect.objectContaining({
+        current: expect.objectContaining({
+          studentId: "self",
+          dimensions: expect.arrayContaining([
+            expect.objectContaining({ key: "subjects", values: expect.arrayContaining(["TypeScript"]) }),
+          ]),
+        }),
+      }),
+    });
+    await expect((await app.request("http://plugin/paths?studentId=self")).json()).resolves.toMatchObject({
+      items: [expect.objectContaining({
+        current: expect.objectContaining({ courseGoal: "TypeScript 入门" }),
+      })],
+    });
+    await expect((await app.request("http://plugin/assessments?studentId=self")).json()).resolves.toMatchObject({
+      items: [expect.objectContaining({
+        current: expect.objectContaining({
+          studentId: "self",
+          errorPatterns: expect.arrayContaining(["不熟悉类型标注和接口"]),
+        }),
+      })],
+    });
+    await expect((await app.request("http://plugin/resource-packs?studentId=self")).json()).resolves.toMatchObject({
+      items: [expect.objectContaining({
+        current: expect.objectContaining({
+          title: "TypeScript 入门资源包",
+          status: "ready",
+        }),
+      })],
+    });
   });
 
   it("persists resource-pack state through injected data access during orchestration and deferred convergence", async () => {

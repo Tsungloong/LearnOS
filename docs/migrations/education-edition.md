@@ -31,6 +31,7 @@
 ## 必补配置
 
 - 插件配置：确保 `plugins/education-core/manifest.json` 能被原版插件系统扫描并加载，能力声明与 `PLUGINS_EN.md`、`core/plugin-manager.ts`、`server/routes/plugins.ts` 对齐。
+- 默认教师角色：助手面板继续复用原有 yuan key 与角色牌资产，但面向教育版显示为 `启发教师 / 陪伴教师 / 严谨教师 / 元`。其中 `kong` 仍作为兼容 key 存在，用户可见名改为“元”，表示模型原本的样子，不额外扮演教师。
 - 测试入口：打包前运行教育版分层矩阵，覆盖 `memory / plugin / bridge / workflow / desktop settings`。
 - 手工验收入口：先运行 `npm run dev:renderer`，再运行 `npm run start:vite`，围绕教育版 smoke checklist 做人工验收。
 - 打包入口：教育版发布继续复用现有 `dist:win` 等打包链，只在前面增加教育版 smoke / RC 收口，不改 electron-builder 主结构。
