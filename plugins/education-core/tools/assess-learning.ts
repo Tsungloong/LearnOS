@@ -1,5 +1,6 @@
 import { createPlaceholderToolResult } from "../lib/contracts.ts";
 import { getEducationDataAccess } from "../lib/education-data-access.ts";
+import { assertSafeStudentId } from "../lib/education-ids.ts";
 import { assessLearning } from "../lib/assessment-engine.ts";
 import { EDUCATION_ASSESSMENT_DONE } from "../lib/event-topics.ts";
 
@@ -16,12 +17,17 @@ export const parameters = {
       items: { type: "object" },
     },
   },
-  required: ["studentId"],
+  required: [],
 };
+
+function withDefaultStudentId(input: any = {}) {
+  const studentId = String(input.studentId ?? "").replace(/\s+/g, " ").trim() || "self";
+  return { ...input, studentId: assertSafeStudentId(studentId) };
+}
 
 export async function execute(input: any = {}, ctx: any = {}) {
   const dataAccess = getEducationDataAccess(ctx);
-  const { assessment, learningPath } = assessLearning(dataAccess, input);
+  const { assessment, learningPath } = assessLearning(dataAccess, withDefaultStudentId(input));
   dataAccess.writeAssessment(assessment);
   ctx.bus?.emit?.({
     type: EDUCATION_ASSESSMENT_DONE,

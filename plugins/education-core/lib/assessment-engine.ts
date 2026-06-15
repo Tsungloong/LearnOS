@@ -25,6 +25,28 @@ function masteryTopic(value: string) {
   return index > 0 ? compact(value.slice(0, index)) : null;
 }
 
+const DIMENSION_LABELS: Record<string, string> = {
+  goals: "学习目标",
+  subjects: "学习主题",
+  knowledge_base: "知识基础",
+  mastery: "掌握程度",
+  weaknesses: "知识短板",
+  error_patterns: "易错模式",
+  cognitive_style: "认知风格",
+  preferences: "学习偏好",
+};
+
+const DIMENSION_KEYS = [
+  "goals",
+  "subjects",
+  "knowledge_base",
+  "mastery",
+  "weaknesses",
+  "error_patterns",
+  "cognitive_style",
+  "preferences",
+];
+
 function mergeDimensionValues(key: string, currentValues: string[], nextValues: string[]) {
   if (key !== "mastery") {
     return [...new Set([...currentValues, ...nextValues].map(compact).filter(Boolean))];
@@ -43,12 +65,78 @@ function upsertDimension(profile: any, key: string, values: string[]) {
   const dimensions = Array.isArray(profile.dimensions) ? [...profile.dimensions] : [];
   const index = dimensions.findIndex((item) => item.key === key);
   const now = new Date().toISOString();
-  const current = index >= 0 ? dimensions[index] : { key, values: [], evidence: [], updatedAt: now };
+  const current = index >= 0
+    ? dimensions[index]
+    : {
+      key,
+      label: DIMENSION_LABELS[key] || key,
+      values: [],
+      evidence: [],
+      confidence: 0.58,
+      sourceRefs: [{ kind: "assessment", source: "assess-learning" }],
+      status: "observed",
+      updatedAt: now,
+    };
   const merged = mergeDimensionValues(key, Array.isArray(current.values) ? current.values : [], values);
-  const next = { ...current, values: merged, updatedAt: now };
+  const evidence = [...new Set([
+    ...(Array.isArray(current.evidence) ? current.evidence : []),
+    ...values.map(compact).filter(Boolean),
+  ])].slice(0, 3);
+  const sourceRefs = Array.isArray(current.sourceRefs) && current.sourceRefs.length > 0
+    ? current.sourceRefs
+    : [{ kind: "assessment", source: "assess-learning" }];
+  const next = {
+    ...current,
+    label: current.label || DIMENSION_LABELS[key] || key,
+    values: merged,
+    evidence,
+    confidence: typeof current.confidence === "number" ? current.confidence : 0.58,
+    sourceRefs,
+    status: current.status || "observed",
+    updatedAt: now,
+  };
   if (index >= 0) dimensions[index] = next;
   else dimensions.push(next);
   return { ...profile, dimensions, updatedAt: now };
+}
+
+function makeDimension(key: string, now: string, current: any = {}) {
+  const sourceRefs = Array.isArray(current.sourceRefs) && current.sourceRefs.length > 0
+    ? current.sourceRefs
+    : [{ kind: "assessment", source: "assess-learning" }];
+  return {
+    key,
+    label: current.label || DIMENSION_LABELS[key] || key,
+    values: Array.isArray(current.values) ? current.values : [],
+    evidence: Array.isArray(current.evidence) ? current.evidence : [],
+    confidence: typeof current.confidence === "number" ? current.confidence : 0.32,
+    sourceRefs,
+    status: current.status || "needs_review",
+    updatedAt: current.updatedAt || now,
+  };
+}
+
+function normalizeProfileProjection(rawProfile: any, studentId: string, now: string) {
+  const existing = Array.isArray(rawProfile?.dimensions) ? rawProfile.dimensions : [];
+  const byKey = new Map(existing.map((item) => [item?.key, item]));
+  const dimensions = DIMENSION_KEYS.map((key) => makeDimension(key, now, byKey.get(key)));
+  return {
+    ...(rawProfile || {}),
+    schemaVersion: 2,
+    studentId,
+    updatedAt: rawProfile?.updatedAt || now,
+    projection: rawProfile?.projection || {
+      kind: "education_profile_projection",
+      source: "hana_memory",
+      factStore: "facts.db",
+      structuredStore: "profile.json",
+    },
+    confidence: typeof rawProfile?.confidence === "number" ? rawProfile.confidence : 0.32,
+    sourceRefs: Array.isArray(rawProfile?.sourceRefs) && rawProfile.sourceRefs.length > 0
+      ? rawProfile.sourceRefs
+      : [{ kind: "assessment", source: "assess-learning" }],
+    dimensions,
+  };
 }
 
 function updatePathFromAssessment(dataAccess: EducationDataAccess, studentId: string, pathId: string | null, assessment: any) {
@@ -115,17 +203,13 @@ export function assessLearning(dataAccess: EducationDataAccess, input: any = {})
   };
 
   const profileWrapper = dataAccess.readProfile(studentId);
-  let profile = profileWrapper.current || {
-    schemaVersion: 1,
-    studentId,
-    updatedAt: now,
-    dimensions: [],
-  };
+  let profile = normalizeProfileProjection(profileWrapper.current, studentId, now);
   if (masteryUpdates.length > 0) {
     profile = upsertDimension(profile, "mastery", masteryUpdates.map((item) => `${item.topic}: ${item.mastery}`));
   }
   if (assessment.errorPatterns.length > 0) {
     profile = upsertDimension(profile, "weaknesses", assessment.errorPatterns);
+    profile = upsertDimension(profile, "error_patterns", assessment.errorPatterns);
   }
   dataAccess.writeProfile(profile);
 

@@ -135,7 +135,7 @@ async function finalizeRecord(record: any) {
   const stagePayload = {
     ...(fileIds.length > 0 ? { fileIds } : {}),
     ...(filepaths.length > 0 ? { filepaths } : {}),
-    label: resourcePack.title || "Learning resource pack",
+    label: resourcePack.title || "Learning resource suggestion",
   };
   const stageResult = await invokeAdapter(record.adapters, "stageFiles", stagePayload);
   const stageFiles = normalizeStageFilesResult(stageResult);

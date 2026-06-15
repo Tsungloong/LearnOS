@@ -11,7 +11,7 @@ import { EDUCATION_PROFILE_UPDATED } from "../plugins/education-core/lib/event-t
 import { execute as analyzeStudentProfile } from "../plugins/education-core/tools/analyze-student-profile.ts";
 
 describe("education-core student profile analysis", () => {
-  it("extracts six stable dimensions, persists profile JSON, and requests memory sync", async () => {
+  it("extracts the audited eight profile dimensions, persists projection JSON, and requests tagged memory sync", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-profile-"));
     const bus = new EventBus();
     const memoryWrite = vi.fn(async () => ({ ok: true, factsAdded: 2, pinsAdded: 1 }));
@@ -43,16 +43,50 @@ describe("education-core student profile analysis", () => {
 
       const profile = (result.details as any).education.profile;
       expect(profile.studentId).toBe("stu-001");
+      expect(profile.projection).toMatchObject({
+        kind: "education_profile_projection",
+        source: "hana_memory",
+      });
+      expect(profile.confidence).toEqual(expect.any(Number));
+      expect(profile.sourceRefs).toEqual(expect.arrayContaining([
+        expect.objectContaining({ kind: "conversation" }),
+        expect.objectContaining({ kind: "summary" }),
+        expect.objectContaining({ kind: "assessment" }),
+      ]));
       expect(profile.dimensions.map((item) => item.key)).toEqual([
         "goals",
         "subjects",
-        "preferences",
-        "strengths",
-        "weaknesses",
+        "knowledge_base",
         "mastery",
+        "weaknesses",
+        "error_patterns",
+        "cognitive_style",
+        "preferences",
       ]);
+      for (const item of profile.dimensions) {
+        expect(item).toMatchObject({
+          key: expect.any(String),
+          values: expect.any(Array),
+          evidence: expect.any(Array),
+          confidence: expect.any(Number),
+          sourceRefs: expect.any(Array),
+          status: expect.stringMatching(/^(observed|stable|needs_review)$/),
+          updatedAt: expect.any(String),
+        });
+      }
       expect((result.details as any).education.factSummaries.length).toBeGreaterThanOrEqual(2);
       expect((result.details as any).education.pinCandidates.length).toBeGreaterThanOrEqual(1);
+      expect((result.details as any).education.memoryFacts).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          fact: expect.stringContaining("stu-001"),
+          tags: expect.arrayContaining([
+            "education",
+            "education.profile",
+            "student:stu-001",
+            "dimension:weaknesses",
+          ]),
+        }),
+      ]));
 
       const profilePath = path.join(dataDir, "students", "stu-001", "profile.json");
       const saved = JSON.parse(fs.readFileSync(profilePath, "utf-8"));
@@ -63,7 +97,10 @@ describe("education-core student profile analysis", () => {
         agentId: "hana",
         sessionPath: "/agents/hana/sessions/demo.jsonl",
         facts: expect.arrayContaining([
-          expect.objectContaining({ fact: expect.stringContaining("stu-001") }),
+          expect.objectContaining({
+            fact: expect.stringContaining("stu-001"),
+            tags: expect.arrayContaining(["education.profile", "dimension:weaknesses"]),
+          }),
         ]),
         pins: expect.arrayContaining([expect.stringContaining("stu-001")]),
       }));
@@ -75,6 +112,7 @@ describe("education-core student profile analysis", () => {
           agentId: "hana",
           profile: expect.objectContaining({ studentId: "stu-001" }),
           pinCandidates: expect.any(Array),
+          memoryFacts: expect.any(Array),
         }),
       }]);
     } finally {

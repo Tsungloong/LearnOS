@@ -21,7 +21,7 @@ describe("education-core learning path and assessment", () => {
           { key: "goals", values: ["pass data structures"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
           { key: "subjects", values: ["TypeScript", "recursion"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
           { key: "preferences", values: ["examples first"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
-          { key: "strengths", values: ["syntax practice"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
+          { key: "cognitive_style", values: ["example-driven practice"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
           { key: "weaknesses", values: ["base cases"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
           { key: "mastery", values: ["recursion: 0.35"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
         ],
@@ -70,7 +70,7 @@ describe("education-core learning path and assessment", () => {
           { key: "goals", values: ["pass data structures"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
           { key: "subjects", values: ["recursion"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
           { key: "preferences", values: ["examples first"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
-          { key: "strengths", values: ["syntax practice"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
+          { key: "cognitive_style", values: ["example-driven practice"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
           { key: "weaknesses", values: ["base cases"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
           { key: "mastery", values: ["recursion: 0.35"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
         ],
@@ -114,9 +114,11 @@ describe("education-core learning path and assessment", () => {
       const savedProfile = readStudentProfile(dataDir, "stu-102").current;
       const mastery = savedProfile.dimensions.find((dimension) => dimension.key === "mastery");
       const weaknesses = savedProfile.dimensions.find((dimension) => dimension.key === "weaknesses");
+      const errorPatterns = savedProfile.dimensions.find((dimension) => dimension.key === "error_patterns");
       expect(mastery.values.some((value) => value.startsWith("recursion:"))).toBe(true);
       expect(mastery.values).not.toContain("recursion: 0.35");
       expect(weaknesses.values).toContain("missing base case");
+      expect(errorPatterns.values).toContain("missing base case");
 
       const savedPath = JSON.parse(fs.readFileSync(path.join(dataDir, "students", "stu-102", "paths", `${plannedPath.pathId}.json`), "utf-8"));
       expect(savedPath.current.status).toBe("in_progress");
@@ -131,6 +133,45 @@ describe("education-core learning path and assessment", () => {
           path: expect.objectContaining({ pathId: plannedPath.pathId }),
         }),
       }]);
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("creates an audited v2 profile projection when assessment is the first education signal", async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-learning-"));
+
+    try {
+      await assessLearning({
+        studentId: "self",
+        evidence: [
+          { type: "practice", topic: "TypeScript", score: 0.4, maxScore: 1, errorPattern: "confuses interface and type alias" },
+        ],
+      }, { dataDir } as any);
+
+      const savedProfile = readStudentProfile(dataDir, "self").current;
+      expect(savedProfile).toMatchObject({
+        schemaVersion: 2,
+        studentId: "self",
+        projection: expect.objectContaining({
+          kind: "education_profile_projection",
+          source: "hana_memory",
+        }),
+      });
+      expect(savedProfile.dimensions.map((dimension) => dimension.key)).toEqual([
+        "goals",
+        "subjects",
+        "knowledge_base",
+        "mastery",
+        "weaknesses",
+        "error_patterns",
+        "cognitive_style",
+        "preferences",
+      ]);
+      expect(savedProfile.dimensions.find((dimension) => dimension.key === "weaknesses").values)
+        .toContain("confuses interface and type alias");
+      expect(savedProfile.dimensions.find((dimension) => dimension.key === "error_patterns").values)
+        .toContain("confuses interface and type alias");
     } finally {
       fs.rmSync(dataDir, { recursive: true, force: true });
     }

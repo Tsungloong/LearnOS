@@ -87,7 +87,7 @@ describe("education-core builtin plugin", () => {
           summary: { type: "string" },
           assessmentResult: { type: "object" },
         },
-        required: ["studentId"],
+        required: [],
       });
       await expect(
         analysisTool.execute("call-1", { studentId: "stu-001" }, {
@@ -112,7 +112,7 @@ describe("education-core builtin plugin", () => {
           courseGoal: { type: "string" },
           currentProgress: { type: "object" },
         },
-        required: ["studentId"],
+        required: [],
       });
       const pathResult = await pathTool.execute("call-1", {
         studentId: "stu-001",
@@ -139,7 +139,7 @@ describe("education-core builtin plugin", () => {
           pathId: { type: "string" },
           evidence: { type: "array" },
         },
-        required: ["studentId"],
+        required: [],
       });
       await expect(
         assessTool.execute("call-1", {
@@ -247,7 +247,8 @@ describe("education-core builtin plugin", () => {
       expect(pageHtml).toContain("教育工作台");
       expect(pageHtml).toContain("学习画像");
       expect(pageHtml).toContain("学习路径");
-      expect(pageHtml).toContain("资源包");
+      expect(pageHtml).toContain("资源建议");
+      expect(pageHtml).not.toContain("资源包标题");
       expect(pageHtml).not.toContain("Education Workspace");
       expect(pageHtml).not.toContain("Your learning profile");
       expect(pageHtml).not.toContain("/api/plugins/education-core/students");
@@ -345,7 +346,7 @@ describe("education-core builtin plugin", () => {
           courseGoal: "TypeScript 入门",
           topic: "TypeScript 基础",
           evidence: [{ topic: "TypeScript 基础", score: 0.5, maxScore: 1 }],
-          resourceTitle: "TypeScript 入门资源包",
+          resourceTitle: "TypeScript 入门资源建议",
         }),
       }));
       expect(bootstrapRes.status).toBe(200);
@@ -359,7 +360,7 @@ describe("education-core builtin plugin", () => {
           resourcePack: expect.objectContaining({
             status: "resource_pack_orchestrated",
             resourcePack: expect.objectContaining({
-              title: "TypeScript 入门资源包",
+              title: "TypeScript 入门资源建议",
               status: "ready",
             }),
           }),
@@ -383,12 +384,12 @@ describe("education-core builtin plugin", () => {
         items: expect.arrayContaining([
           expect.objectContaining({
             current: expect.objectContaining({
-              title: "TypeScript 入门资源包",
+              title: "TypeScript 入门资源建议",
               status: "ready",
               delivery: expect.objectContaining({
                 ready: true,
                 stageFiles: expect.arrayContaining([
-                  expect.objectContaining({ label: "TypeScript 入门资源包" }),
+                  expect.objectContaining({ label: "TypeScript 入门资源建议" }),
                 ]),
               }),
             }),

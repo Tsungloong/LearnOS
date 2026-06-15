@@ -41,7 +41,7 @@ export default function registerEducationPage(app: any, ctx: any) {
       <div class="education-header__copy">
         <div class="education-kicker">Hana 教育工作台</div>
         <h1 class="education-title">我的学习工作台</h1>
-        <p class="education-status-line" id="education-status-line">正在读取我的学习画像、路径、评估和资源包。</p>
+        <p class="education-status-line" id="education-status-line">正在读取我的学习画像、路径、评估和资源建议。</p>
       </div>
       <div class="education-header__meta" aria-label="当前学习状态">
         <div class="education-meta-item">
@@ -49,8 +49,8 @@ export default function registerEducationPage(app: any, ctx: any) {
           <strong id="education-summary-updated">-</strong>
         </div>
         <div class="education-meta-item">
-          <span class="education-meta-item__label">资源包</span>
-          <span id="education-pack-state" class="education-status education-status--pending">等待资源</span>
+          <span class="education-meta-item__label">资源建议</span>
+          <span id="education-pack-state" class="education-status education-status--pending">等待建议</span>
         </div>
       </div>
     </header>
@@ -82,21 +82,23 @@ export default function registerEducationPage(app: any, ctx: any) {
           <input id="education-evidence" name="evidence" type="text" placeholder="练习、错题、笔记或一句观察">
         </label>
         <label class="education-field" for="education-resource-title">
-          <span>资源包标题</span>
-          <input id="education-resource-title" name="resourceTitle" type="text" placeholder="本周学习资源包">
+          <span>资源建议标题</span>
+          <input id="education-resource-title" name="resourceTitle" type="text" placeholder="本周学习建议">
         </label>
-        <fieldset class="education-artifacts" aria-label="资源包产物">
-          <legend>资源包产物</legend>
-          <label><input type="checkbox" name="requestedArtifacts" value="lesson_plan" checked> 学习计划</label>
-          <label><input type="checkbox" name="requestedArtifacts" value="practice_set" checked> 练习</label>
-          <label><input type="checkbox" name="requestedArtifacts" value="resource_links"> 资料</label>
+        <fieldset class="education-artifacts" aria-label="资源建议产物">
+          <legend>资源建议产物</legend>
+          <label><input type="checkbox" name="requestedArtifacts" value="lesson_doc" checked> 讲解文档</label>
+          <label><input type="checkbox" name="requestedArtifacts" value="concept_map" checked> 概念图</label>
+          <label><input type="checkbox" name="requestedArtifacts" value="exercise_set" checked> 练习题</label>
+          <label><input type="checkbox" name="requestedArtifacts" value="reading_list" checked> 拓展阅读</label>
+          <label><input type="checkbox" name="requestedArtifacts" value="coding_case" checked> 代码实操</label>
         </fieldset>
         <div class="education-actions" aria-label="学习工作台动作">
           <button type="button" class="education-button education-button--primary" data-education-action="bootstrap">一键更新</button>
           <button type="button" class="education-button" data-education-action="profile">更新画像</button>
           <button type="button" class="education-button" data-education-action="path">生成路径</button>
           <button type="button" class="education-button" data-education-action="assessment">记录评估</button>
-          <button type="button" class="education-button" data-education-action="resource-pack">编排资源包</button>
+          <button type="button" class="education-button" data-education-action="resource-pack">生成资源建议</button>
         </div>
       </form>
     </section>
@@ -115,7 +117,7 @@ export default function registerEducationPage(app: any, ctx: any) {
         <strong id="education-stat-assessments">-</strong>
       </div>
       <div class="education-metric">
-        <span>资源包</span>
+        <span>资源建议</span>
         <strong id="education-stat-packs">-</strong>
       </div>
     </section>
@@ -125,7 +127,7 @@ export default function registerEducationPage(app: any, ctx: any) {
         <button class="education-tab" data-education-nav="education-panel-profile" aria-current="true">我的学习画像</button>
         <button class="education-tab" data-education-nav="education-panel-paths" aria-current="false">我的路径</button>
         <button class="education-tab" data-education-nav="education-panel-assessments" aria-current="false">学习评估</button>
-        <button class="education-tab" data-education-nav="education-panel-resource-packs" aria-current="false">资源包</button>
+        <button class="education-tab" data-education-nav="education-panel-resource-packs" aria-current="false">资源建议</button>
       </nav>
 
       <section class="education-panels">
@@ -162,11 +164,11 @@ export default function registerEducationPage(app: any, ctx: any) {
         <article id="education-panel-resource-packs" class="education-panel" data-education-endpoint="${escapeAttr(base + "/resource-packs")}">
           <div class="education-panel__header">
             <div>
-              <h2 class="education-panel__title">资源包</h2>
-              <p class="education-panel__hint">支持当前目标的计划、练习和资料。</p>
+              <h2 class="education-panel__title">资源建议</h2>
+              <p class="education-panel__hint">支持当前目标的讲解、练习、阅读和实操建议。</p>
             </div>
           </div>
-          <div id="education-resource-packs-section" class="education-loading">正在加载资源包...</div>
+          <div id="education-resource-packs-section" class="education-loading">正在加载资源建议...</div>
         </article>
       </section>
     </div>

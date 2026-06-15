@@ -5,15 +5,15 @@
     courseGoal: "当前学习目标",
     topic: "当前主题",
     evidence: "一次学习反思",
-    resourceTitle: "个人学习资源包",
-    requestedArtifacts: ["lesson_plan", "practice_set"],
+    resourceTitle: "个人学习建议",
+    requestedArtifacts: ["lesson_doc", "concept_map", "exercise_set", "reading_list", "coding_case"],
   };
   const ACTION_LABELS = {
     bootstrap: "一键更新",
     profile: "更新画像",
     path: "生成路径",
     assessment: "记录评估",
-    "resource-pack": "编排资源包",
+    "resource-pack": "生成资源建议",
   };
 
   function byId(id) {
@@ -106,7 +106,7 @@
       profile_analyzed: "画像已更新",
       path_planned: "路径已生成",
       learning_assessed: "评估已记录",
-      resource_pack_orchestrated: "资源包已编排",
+      resource_pack_orchestrated: "资源建议已生成",
     };
     return map[value] || value || "等待中";
   }
@@ -212,7 +212,7 @@
   function renderResourcePacks(data) {
     const items = Array.isArray(data && data.items) ? data.items : [];
     if (items.length === 0) {
-      return renderEmpty("还没有资源包。", "编排资源包后，这里会显示计划、练习和资料支持。");
+      return renderEmpty("还没有资源建议。", "生成资源建议后，这里会显示讲解、练习、阅读和实操支持。");
     }
 
     return '<div class="education-grid">' + items.map((item) => {
@@ -229,7 +229,7 @@
         current.packId ? '<span class="education-badge">' + escapeHtml(current.packId) + "</span>" : "",
         delivery.protocol ? '<span class="education-badge">' + escapeHtml(delivery.protocol) + "</span>" : "",
         "</div>",
-        '<div class="education-item__title">' + escapeHtml(current.title || "学习资源包") + "</div>",
+        '<div class="education-item__title">' + escapeHtml(current.title || "学习资源建议") + "</div>",
         '<div class="education-kv">',
         '<strong>可使用</strong><span>' + escapeHtml(delivery.ready === true ? "是" : "否") + "</span>",
         '<strong>产物</strong><span>' + escapeHtml(String(stageFiles.length)) + "</span>",

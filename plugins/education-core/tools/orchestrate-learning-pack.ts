@@ -1,11 +1,12 @@
 import { createPlaceholderToolResult } from "../lib/contracts.ts";
 import { maybeGetEducationDataAccess } from "../lib/education-data-access.ts";
+import { assertSafeStudentId } from "../lib/education-ids.ts";
 import { EDUCATION_RESOURCE_PACK_READY } from "../lib/event-topics.ts";
 import { orchestrateLearningPack } from "../lib/orchestration.ts";
 import { registerPendingResourcePack } from "../lib/resource-pack-convergence.ts";
 
 export const name = "orchestrate-learning-pack";
-export const description = "Orchestrate a learning resource pack through subagents/workflow and normalize delivery through stage_files.";
+export const description = "Orchestrate personalized learning resource suggestions through subagents/workflow and normalize delivery through stage_files.";
 export const parameters = {
   type: "object",
   properties: {
@@ -36,8 +37,13 @@ function notificationHandled(result: any) {
   return true;
 }
 
+function withDefaultStudentId(input: any = {}) {
+  const studentId = String(input.studentId ?? "").replace(/\s+/g, " ").trim() || "self";
+  return { ...input, studentId: assertSafeStudentId(studentId) };
+}
+
 export async function execute(input: any = {}, ctx: any = {}) {
-  const orchestration = await orchestrateLearningPack(input, {
+  const orchestration = await orchestrateLearningPack(withDefaultStudentId(input), {
     agentId: ctx.agentId || null,
     sessionPath: ctx.sessionPath || null,
     adapters: ctx.educationOrchestrationAdapters || ctx.orchestrationAdapters || {},

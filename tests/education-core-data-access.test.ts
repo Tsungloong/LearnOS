@@ -72,6 +72,93 @@ function createMemoryEducationDataAccess() {
 }
 
 describe("education-core injected data access", () => {
+  it("defaults direct tool calls without a studentId to the single-learner self id", async () => {
+    const educationDataAccess = createMemoryEducationDataAccess();
+    const bus = new EventBus();
+    bus.handle("agent:memory-write", async () => ({ ok: true, factsAdded: 1, pinsAdded: 1 }));
+
+    const analysis = await analyzeStudentProfile({
+      conversationText: "I want example-first TypeScript practice.",
+      summary: "Goal is TypeScript practice.",
+    }, {
+      educationDataAccess,
+      bus,
+      agentId: "hana",
+      sessionPath: "/agents/hana/sessions/self.jsonl",
+    } as any);
+
+    expect((analysis.details as any).education.profile).toMatchObject({
+      studentId: "self",
+    });
+    expect(educationDataAccess.writeProfile).toHaveBeenCalledWith(expect.objectContaining({
+      studentId: "self",
+    }));
+
+    const pathResult = await planLearningPathTool({
+      courseGoal: "Practice TypeScript",
+    }, {
+      educationDataAccess,
+    } as any);
+    const learningPath = (pathResult.details as any).education.path;
+    expect(learningPath).toMatchObject({
+      studentId: "self",
+      courseGoal: "Practice TypeScript",
+    });
+    expect(educationDataAccess.readProfile).toHaveBeenCalledWith("self");
+    expect(educationDataAccess.writeLearningPath).toHaveBeenCalledWith(expect.objectContaining({
+      studentId: "self",
+      pathId: learningPath.pathId,
+    }));
+
+    const assessmentResult = await assessLearningTool({
+      studentId: "",
+      pathId: learningPath.pathId,
+      evidence: [{ topic: "TypeScript", score: 1, maxScore: 1 }],
+    }, {
+      educationDataAccess,
+      bus,
+      agentId: "hana",
+      sessionPath: "/agents/hana/sessions/self.jsonl",
+    } as any);
+    expect((assessmentResult.details as any).education.assessment).toMatchObject({
+      studentId: "self",
+      pathId: learningPath.pathId,
+    });
+    expect(educationDataAccess.readLearningPath).toHaveBeenCalledWith("self", learningPath.pathId);
+    expect(educationDataAccess.writeAssessment).toHaveBeenCalledWith(expect.objectContaining({
+      studentId: "self",
+      pathId: learningPath.pathId,
+    }));
+
+    const resourcePackResult = await orchestrateLearningPackTool({
+      studentId: "   ",
+      title: "Self pack",
+      artifacts: [{ kind: "lesson_plan", fileId: "self-lesson" }],
+    }, {
+      educationDataAccess,
+      bus,
+      agentId: "hana",
+      sessionPath: "/agents/hana/sessions/self.jsonl",
+      educationOrchestrationAdapters: {
+        subagent: vi.fn(async () => ({ sessionFiles: [] })),
+        stageFiles: vi.fn(async (payload) => ({
+          files: payload.fileIds.map((fileId: string) => ({ fileId })),
+        })),
+        notify: vi.fn(async () => ({ ok: true })),
+      },
+    } as any);
+
+    expect((resourcePackResult.details as any).education.resourcePack).toMatchObject({
+      studentId: "self",
+      title: "Self pack",
+      status: "ready",
+    });
+    expect(educationDataAccess.writeResourcePack).toHaveBeenCalledWith(expect.objectContaining({
+      studentId: "self",
+      title: "Self pack",
+    }));
+  });
+
   it("uses injected data access for profile, path, and assessment tools without plugin dataDir", async () => {
     const educationDataAccess = createMemoryEducationDataAccess();
     const bus = new EventBus();
@@ -308,8 +395,8 @@ describe("education-core injected data access", () => {
         evidence: [
           { topic: "TypeScript 基础", score: 0.4, maxScore: 1, errorPattern: "不熟悉类型标注和接口" },
         ],
-        resourceTitle: "TypeScript 入门资源包",
-        requestedArtifacts: ["lesson_plan"],
+        resourceTitle: "TypeScript 入门资源建议",
+        requestedArtifacts: ["lesson_doc"],
       }),
     });
 
@@ -331,6 +418,7 @@ describe("education-core injected data access", () => {
           studentId: "self",
           dimensions: expect.arrayContaining([
             expect.objectContaining({ key: "subjects", values: expect.arrayContaining(["TypeScript"]) }),
+            expect.objectContaining({ key: "error_patterns", values: expect.arrayContaining(["不熟悉类型标注和接口"]) }),
           ]),
         }),
       }),
@@ -351,7 +439,7 @@ describe("education-core injected data access", () => {
     await expect((await app.request("http://plugin/resource-packs?studentId=self")).json()).resolves.toMatchObject({
       items: [expect.objectContaining({
         current: expect.objectContaining({
-          title: "TypeScript 入门资源包",
+          title: "TypeScript 入门资源建议",
           status: "ready",
         }),
       })],

@@ -26,7 +26,7 @@ async function readBody(c: any) {
 }
 
 function localStageFiles(payload: any = {}) {
-  const label = compact(payload.label, "Learning resource pack");
+  const label = compact(payload.label, "Learning resource suggestion");
   const fileIds = Array.isArray(payload.fileIds) ? payload.fileIds : [];
   const filepaths = Array.isArray(payload.filepaths) ? payload.filepaths : [];
   const files = [
@@ -50,7 +50,7 @@ function localNotify(payload: any = {}) {
     details: {
       sent: true,
       local: true,
-      title: compact(payload.title, "Learning resource pack is ready"),
+      title: compact(payload.title, "Learning resource suggestion is ready"),
     },
   };
 }
@@ -107,8 +107,8 @@ function defaultEvidence(body: Record<string, any>) {
 function defaultArtifacts(body: Record<string, any>, studentId: string) {
   if (Array.isArray(body.artifacts) && body.artifacts.length > 0) return body.artifacts;
   return [{
-    kind: "lesson_plan",
-    title: compact(body.resourceTitle || body.title, "学习资源包"),
+    kind: "lesson_doc",
+    title: compact(body.resourceTitle || body.title, "学习资源建议"),
     fileId: `education-${studentId}-${Date.now()}`,
   }];
 }
@@ -151,11 +151,13 @@ async function runResourcePack(c: any, ctx: any, body: Record<string, any>) {
   const studentId = studentIdFromBody(body);
   const result = await orchestrateLearningPack({
     studentId,
-    title: compact(body.resourceTitle || body.title, `${topicFromBody(body)}资源包`),
+    title: compact(body.resourceTitle || body.title, `${topicFromBody(body)}资源建议`),
     topic: topicFromBody(body),
     courseGoal: compact(body.courseGoal || body.goal),
     complexity: compact(body.complexity, "simple"),
-    requestedArtifacts: Array.isArray(body.requestedArtifacts) ? body.requestedArtifacts : ["lesson_plan"],
+    requestedArtifacts: Array.isArray(body.requestedArtifacts)
+      ? body.requestedArtifacts
+      : ["lesson_doc", "concept_map", "exercise_set", "reading_list", "coding_case"],
     artifacts: defaultArtifacts(body, studentId),
     bridgeTargets: Array.isArray(body.bridgeTargets) ? body.bridgeTargets : [],
   }, actionCtx(c, ctx, body));

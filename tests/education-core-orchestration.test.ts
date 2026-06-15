@@ -26,7 +26,7 @@ describe("education-core resource orchestration", () => {
 
     const result = await orchestrateLearningPack({
       studentId: "stu-201",
-      title: "Graph traversal pack",
+      title: "Graph traversal suggestion",
       topic: "BFS and DFS",
       artifacts: [
         { kind: "lesson_plan", fileId: "sf_lesson" },
@@ -41,26 +41,28 @@ describe("education-core resource orchestration", () => {
     expect(adapters.workflow).not.toHaveBeenCalled();
     expect(adapters.subagent).toHaveBeenCalledTimes(5);
     expect(adapters.subagent.mock.calls.map(([payload]) => payload.label)).toEqual([
-      "lesson plan",
-      "exercises",
-      "cases",
+      "lesson document",
       "concept map",
-      "video script",
+      "exercises",
+      "reading list",
+      "coding case",
     ]);
     expect(adapters.subagent.mock.calls[0][0]).toMatchObject({
       access: "write",
       task: expect.stringContaining("BFS and DFS"),
     });
+    expect(adapters.subagent.mock.calls[0][0].task).toContain("self-study guidance");
+    expect(adapters.subagent.mock.calls[0][0].task).not.toContain("teacher-ready");
     expect(adapters.subagent.mock.calls[0][0]).not.toHaveProperty("agent");
     expect(adapters.stageFiles).toHaveBeenCalledWith({
       fileIds: ["sf_lesson", "sf_exercises"],
-      label: "Graph traversal pack",
+      label: "Graph traversal suggestion",
     });
     expect(result.resourcePack).toMatchObject({
       schemaVersion: 1,
       status: "ready",
       studentId: "stu-201",
-      title: "Graph traversal pack",
+      title: "Graph traversal suggestion",
       delivery: {
         status: "ready",
         ready: true,
@@ -83,15 +85,15 @@ describe("education-core resource orchestration", () => {
       "notify",
     ]);
     expect(adapters.notify).toHaveBeenCalledWith(expect.objectContaining({
-      title: "Graph traversal pack is ready",
-      body: expect.stringContaining("stu-201"),
+      title: "Graph traversal suggestion is ready",
+      body: expect.stringContaining("Learning resource suggestion for stu-201"),
       audience: "owner",
       contextPolicy: "record_when_delivered",
     }));
     expect(adapters.bridgeSync).not.toHaveBeenCalled();
   });
 
-  it("does not mark a resource pack ready while background child runs have no staged files yet", async () => {
+  it("does not mark a resource suggestion ready while background child runs have no staged files yet", async () => {
     const adapters = {
       subagent: vi.fn(async () => ({ taskId: "sub-1", threadId: "thread-1", streamStatus: "running" })),
       stageFiles: vi.fn(),
@@ -101,7 +103,7 @@ describe("education-core resource orchestration", () => {
 
     const result = await orchestrateLearningPack({
       studentId: "stu-pending",
-      title: "Pending resource pack",
+      title: "Pending resource suggestion",
       bridgeTargets: [
         { platform: "telegram", chatId: "teacher-chat", sessionKey: "tg_dm_teacher@hana" },
         { sessionKey: "tg_dm_missing_platform@hana" },
@@ -138,7 +140,7 @@ describe("education-core resource orchestration", () => {
     });
   });
 
-  it("uses workflow only for explicitly complex resource pack orchestration and keeps Bridge sync separate", async () => {
+  it("uses workflow only for explicitly complex resource suggestion orchestration and keeps Bridge sync separate", async () => {
     const adapters = {
       subagent: vi.fn(),
       workflow: vi.fn(async (payload) => ({
@@ -161,7 +163,7 @@ describe("education-core resource orchestration", () => {
 
     const result = await orchestrateLearningPack({
       studentId: "stu-202",
-      title: "Exam review pack",
+      title: "Exam review suggestion",
       complexity: "complex",
       requestedArtifacts: ["lesson_plan", "exercise_set", "concept_map", "video_script", "case_study", "rubric"],
       artifacts: [{ kind: "rubric", fileId: "sf_rubric" }],
@@ -175,7 +177,8 @@ describe("education-core resource orchestration", () => {
     expect(adapters.subagent).not.toHaveBeenCalled();
     expect(adapters.workflow).toHaveBeenCalledOnce();
     expect(adapters.workflow.mock.calls[0][0]).toMatchObject({
-      name: "education resource pack: Exam review pack",
+      name: "education resource suggestion: Exam review suggestion",
+      description: expect.stringContaining("resource suggestion"),
       subtasks: expect.arrayContaining([
         expect.objectContaining({ kind: "rubric" }),
       ]),
@@ -183,12 +186,12 @@ describe("education-core resource orchestration", () => {
     expect(result.plan.engine).toBe("workflow");
     expect(adapters.stageFiles).toHaveBeenCalledWith({
       fileIds: ["sf_rubric", "sf_workflow_lesson"],
-      label: "Exam review pack",
+      label: "Exam review suggestion",
     });
     expect(result.delivery.bridgeSync).toMatchObject({ ok: true, targetCount: 1 });
     expect(adapters.bridgeSync).toHaveBeenCalledWith(expect.objectContaining({
       sessionPath: "/sessions/complex.jsonl",
-      resourcePack: expect.objectContaining({ title: "Exam review pack" }),
+      resourcePack: expect.objectContaining({ title: "Exam review suggestion" }),
       targets: [{ platform: "telegram", chatId: "teacher-chat", sessionKey: "tg_dm_teacher@hana" }],
       stageFiles: [
         { fileId: "sf_rubric" },
@@ -197,7 +200,7 @@ describe("education-core resource orchestration", () => {
     }));
   });
 
-  it("tool wrapper emits resource-pack-ready events with a StageFile-compatible payload", async () => {
+  it("tool wrapper emits resource suggestion ready events with a StageFile-compatible payload", async () => {
     const bus = new EventBus();
     const events: any[] = [];
     bus.subscribe((event, sessionPath) => events.push({ event, sessionPath }), {
@@ -206,7 +209,7 @@ describe("education-core resource orchestration", () => {
 
     const result = await orchestrateLearningPackTool({
       studentId: "stu-203",
-      title: "Algebra pack",
+      title: "Algebra suggestion",
       artifacts: [{ kind: "lesson_plan", fileId: "sf_alg_lesson" }],
     }, {
       bus,
@@ -243,7 +246,7 @@ describe("education-core resource orchestration", () => {
     }]);
   });
 
-  it("converges a pending resource pack to ready when deferred child files arrive", async () => {
+  it("converges a pending resource suggestion to ready when deferred child files arrive", async () => {
     const bus = new EventBus();
     const events: any[] = [];
     const dispose = createEducationResourcePackConvergence({
@@ -268,7 +271,7 @@ describe("education-core resource orchestration", () => {
 
     const result = await orchestrateLearningPackTool({
       studentId: "stu-deferred",
-      title: "Deferred lesson pack",
+      title: "Deferred lesson suggestion",
       requestedArtifacts: ["lesson_plan"],
       bridgeTargets: [{ platform: "telegram", chatId: "teacher-chat", sessionKey: "tg_teacher@hana" }],
     }, {
@@ -299,10 +302,10 @@ describe("education-core resource orchestration", () => {
     await vi.waitFor(() => {
       expect(adapters.stageFiles).toHaveBeenCalledWith({
         fileIds: ["sf_deferred_lesson"],
-        label: "Deferred lesson pack",
+        label: "Deferred lesson suggestion",
       });
       expect(adapters.notify).toHaveBeenCalledWith(expect.objectContaining({
-        title: "Deferred lesson pack is ready",
+        title: "Deferred lesson suggestion is ready",
       }));
       expect(adapters.bridgeSync).toHaveBeenCalledWith(expect.objectContaining({
         targets: [{ platform: "telegram", chatId: "teacher-chat", sessionKey: "tg_teacher@hana" }],

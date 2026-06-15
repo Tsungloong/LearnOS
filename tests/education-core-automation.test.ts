@@ -129,7 +129,7 @@ describe("education-core event-driven automation bridge", () => {
     }
   });
 
-  it("turns resource pack events into explicit notification requests", async () => {
+  it("turns resource suggestion events into explicit notification requests", async () => {
     const bus = new EventBus();
     const ctx = makeCtx(bus);
     const notifications: any[] = [];
@@ -148,7 +148,7 @@ describe("education-core event-driven automation bridge", () => {
         sessionPath: "/agents/hana/sessions/pack.jsonl",
         resourcePack: {
           packId: "pack-1",
-          title: "Recursion practice pack",
+          title: "Recursion practice suggestion",
           files: [{ path: "/packs/recursion.pdf" }],
         },
       }, "/agents/hana/sessions/pack.jsonl");
@@ -158,7 +158,7 @@ describe("education-core event-driven automation bridge", () => {
         sourceEventType: EDUCATION_RESOURCE_PACK_READY,
         studentId: "stu-003",
         sessionPath: "/agents/hana/sessions/pack.jsonl",
-        title: expect.stringContaining("Recursion practice pack"),
+        title: expect.stringContaining("Recursion practice suggestion"),
         body: expect.stringContaining("stu-003"),
         resourcePack: expect.objectContaining({ packId: "pack-1" }),
       })]);
@@ -167,7 +167,7 @@ describe("education-core event-driven automation bridge", () => {
     }
   });
 
-  it("does not duplicate notifications already sent by the resource pack tool", async () => {
+  it("does not duplicate notifications already sent by the resource suggestion tool", async () => {
     const bus = new EventBus();
     const ctx = makeCtx(bus);
     const notifications: any[] = [];
@@ -183,7 +183,7 @@ describe("education-core event-driven automation bridge", () => {
         studentId: "stu-003",
         notificationHandled: true,
         resourcePack: {
-          title: "Recursion practice pack",
+          title: "Recursion practice suggestion",
         },
       }, "/agents/hana/sessions/pack.jsonl");
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -217,7 +217,7 @@ describe("education-core event-driven automation bridge", () => {
         studentId: "stu-notify",
         resourcePack: {
           packId: "pack-notify",
-          title: "Valid notify pack",
+          title: "Valid notify suggestion",
         },
       }, "/agents/hana/sessions/pack.jsonl");
       await sent.promise;
@@ -281,7 +281,7 @@ describe("education-core event-driven automation bridge", () => {
     }
   });
 
-  it("emits resource pack ready events from the resource pack tool", async () => {
+  it("emits resource suggestion ready events from the resource suggestion tool", async () => {
     const bus = new EventBus();
     const events: any[] = [];
     bus.subscribe((event, sessionPath) => events.push({ event, sessionPath }), {
@@ -290,7 +290,7 @@ describe("education-core event-driven automation bridge", () => {
 
     const result = await orchestrateLearningPack({
       studentId: "stu-005",
-      title: "Graph traversal pack",
+      title: "Graph traversal suggestion",
     }, {
       bus,
       agentId: "hana",
@@ -299,7 +299,7 @@ describe("education-core event-driven automation bridge", () => {
 
     expect((result.details as any).education.resourcePack).toMatchObject({
       studentId: "stu-005",
-      title: "Graph traversal pack",
+      title: "Graph traversal suggestion",
     });
     expect(events).toEqual([{
       sessionPath: "/agents/hana/sessions/pack-tool.jsonl",
@@ -309,7 +309,7 @@ describe("education-core event-driven automation bridge", () => {
         agentId: "hana",
         resourcePack: expect.objectContaining({
           studentId: "stu-005",
-          title: "Graph traversal pack",
+          title: "Graph traversal suggestion",
         }),
       }),
     }]);

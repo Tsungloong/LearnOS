@@ -1,5 +1,6 @@
 import { createPlaceholderToolResult } from "../lib/contracts.ts";
 import { getEducationDataAccess } from "../lib/education-data-access.ts";
+import { assertSafeStudentId } from "../lib/education-ids.ts";
 import { EDUCATION_PROFILE_UPDATED } from "../lib/event-topics.ts";
 import { extractStudentProfile } from "../lib/profile-extractor.ts";
 
@@ -13,23 +14,30 @@ export const parameters = {
     summary: { type: "string" },
     assessmentResult: { type: "object" },
   },
-  required: ["studentId"],
+  required: [],
 };
+
+function studentIdFromInput(value: unknown) {
+  const studentId = String(value ?? "").replace(/\s+/g, " ").trim() || "self";
+  return assertSafeStudentId(studentId);
+}
 
 export async function execute(input: any = {}, ctx: any = {}) {
   const dataAccess = getEducationDataAccess(ctx);
   const extracted = extractStudentProfile({
-    studentId: input.studentId,
+    studentId: studentIdFromInput(input.studentId),
     conversationText: input.conversationText,
     summary: input.summary,
     assessmentResult: input.assessmentResult,
   });
   dataAccess.writeProfile(extracted.profile);
 
-  const facts = extracted.factSummaries.map((fact) => ({
-    fact,
-    tags: ["education", `student:${extracted.profile.studentId}`, "student-profile"],
-  }));
+  const facts = Array.isArray(extracted.memoryFacts)
+    ? extracted.memoryFacts
+    : extracted.factSummaries.map((fact) => ({
+      fact,
+      tags: ["education", "education.profile", `student:${extracted.profile.studentId}`],
+    }));
   const syncResult = await ctx.bus?.request?.("agent:memory-write", {
     agentId: ctx.agentId,
     sessionPath: ctx.sessionPath || null,
@@ -43,6 +51,7 @@ export async function execute(input: any = {}, ctx: any = {}) {
     sessionPath: ctx.sessionPath || null,
     profile: extracted.profile,
     factSummaries: extracted.factSummaries,
+    memoryFacts: facts,
     pinCandidates: extracted.pinCandidates,
     memorySync: syncResult || null,
   }, ctx.sessionPath || null);
@@ -51,6 +60,7 @@ export async function execute(input: any = {}, ctx: any = {}) {
     status: "profile_analyzed",
     profile: extracted.profile,
     factSummaries: extracted.factSummaries,
+    memoryFacts: facts,
     pinCandidates: extracted.pinCandidates,
     memorySync: syncResult || null,
   });

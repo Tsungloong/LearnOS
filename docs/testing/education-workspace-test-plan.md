@@ -2,11 +2,11 @@
 
 ## 1. 测试目标
 
-本文档用于验证 MyTeacher 教育工作台在真实教育场景中的主链路质量。测试对象包括教育核心插件 `education-core`、教育工作台页面、四个教育工具、文件型教育数据访问层、事件自动化、资源包交付、Bridge 同步，以及教育版发布验收门禁。
+本文档用于验证 MyTeacher 教育工作台在真实自学场景中的主链路质量。测试对象包括教育核心插件 `education-core`、教育工作台页面、四个教育工具、文件型教育数据访问层、事件自动化、资源建议交付、Bridge 同步，以及教育版发布验收门禁。
 
 本计划关注三类结果：
 
-- 教师能围绕学生画像、学习路径、学习评估和资源包完成一条闭环教学工作流。
+- 当前用户能围绕学习画像、学习路径、学习评估和资源建议完成一条自学与反思工作流。
 - 后端能稳定保存和读取教育数据，并正确处理不安全 ID、隐私内容、异步资源产物和事件。
 - 教育版发布前的自动化测试、手工冒烟和验收记录可追踪。
 
@@ -15,10 +15,10 @@
 ### 2.1 范围内
 
 - 教育工作台页面 `/api/plugins/education-core/page` 的展示、导航、数据加载和空状态。
-- 学生画像分析工具 `analyze-student-profile`。
+- 学习画像分析工具 `analyze-student-profile`。
 - 学习路径规划工具 `plan-learning-path`。
 - 学习评估工具 `assess-learning`。
-- 学习资源包编排工具 `orchestrate-learning-pack`。
+- 学习资源建议编排工具 `orchestrate-learning-pack`。
 - 教育数据接口：`/profile`、`/paths`、`/assessments`、`/resource-packs`、`/health`。
 - 教育数据持久化目录：`students/{studentId}/profile.json`、`paths/*.json`、`assessments/*.json`、`resources/*.json`。
 - 教育事件：`education.profile.updated`、`education.assessment.done`、`education.resource_pack.ready`。
@@ -59,12 +59,12 @@
 
 ## 5. 测试数据设计
 
-| 学生 | 教育背景 | 画像信号 | 测试用途 |
+| 学习者 | 教育背景 | 画像信号 | 测试用途 |
 | --- | --- | --- | --- |
-| `stu-001` | 高中信息技术 / TypeScript 入门 | 喜欢中文讲解和例题，递归和复杂度薄弱 | 学生画像、路径规划、评估闭环 |
-| `stu-201` | 大学算法课 / 图遍历 | 学习 BFS/DFS，需要教案、练习和概念图 | 标准资源包编排 |
-| `stu-202` | 期末复习 / 综合专题 | 需要复杂资源包、评分量规和 Bridge 发送 | workflow 编排和 Bridge 同步 |
-| `stu-pending` | 课后辅导 / 待生成材料 | 子任务尚未返回文件 | 资源包 pending 状态和异步收敛 |
+| `self` | TypeScript 入门 | 喜欢中文讲解和例题，递归和复杂度薄弱 | 学习画像、路径规划、评估闭环 |
+| `stu-201` | 大学算法课 / 图遍历 | 学习 BFS/DFS，需要讲解文档、练习和概念图 | 标准资源建议编排 |
+| `stu-202` | 期末复习 / 综合专题 | 需要复杂资源建议、评分量规和 Bridge 发送 | workflow 编排和 Bridge 同步 |
+| `stu-pending` | 待生成材料 | 子任务尚未返回文件 | 资源建议 pending 状态和异步收敛 |
 | `stu-secret` | 隐私保护样例 | 学生输入中包含密码或敏感片段 | PII 脱敏与存储安全 |
 | `../escape` | 非法输入 | 路径穿越 ID | 安全拒绝与无落盘 |
 
@@ -82,10 +82,10 @@ npm run test:education
 
 | 层级 | 覆盖来源 | 通过标准 |
 | --- | --- | --- |
-| bridge | `tests/bridge-*.test.ts` | 教育消息或资源包不会破坏既有 Bridge 发送、会话关联和回执策略 |
+| bridge | `tests/bridge-*.test.ts` | 教育消息或资源建议不会破坏既有 Bridge 发送、会话关联和回执策略 |
 | plugin | `tests/plugin-*.test.ts(x)` | `education-core` 可被插件系统发现、加载、授权和展示 |
-| memory | `tests/memory-*.test.ts` | 学生画像事实、pin 候选和会话归属写入正确 |
-| workflow | `tests/workflow-*.test.ts` | 复杂资源包可走 workflow，且文件交付仍由父流程统一处理 |
+| memory | `tests/memory-*.test.ts` | 学习画像事实、pin 候选和会话归属写入正确 |
+| workflow | `tests/workflow-*.test.ts` | 复杂资源建议可走 workflow，且文件交付仍由父流程统一处理 |
 | desktop-settings | `PluginsTab.test.tsx` | 教育插件在桌面设置和插件页不破坏原有插件管理行为 |
 
 ### 6.2 教育核心专项
@@ -103,7 +103,7 @@ npm run test:education
 通过标准：
 
 - 所有测试通过。
-- 不出现写入仓库外路径、跨 Agent 会话归属、未脱敏敏感内容、资源包误标记 ready 的问题。
+- 不出现写入仓库外路径、跨 Agent 会话归属、未脱敏敏感内容、资源建议误标记 ready 的问题。
 - `education-release-contract` 能约束 RC 所需文档和命令入口。
 
 ## 7. 手工冒烟测试计划
@@ -121,18 +121,18 @@ npm run test:education
 
 | 步骤 | 操作 | 教育样例 | 期望结果 |
 | --- | --- | --- | --- |
-| 新建 Agent | 创建用于学习辅导的 Agent 并进入会话 | “高二信息技术辅导老师” | Agent 可进入会话，后续工具有 `agentId` 和 `sessionPath` |
-| 开启记忆 | 在会话中记录学生长期学习信号 | `stu-001` 喜欢例题，递归薄弱 | memory 可写入事实和 pin，教育画像事件可被触发 |
-| 分析画像 | 调用画像分析 | 输入 TypeScript、递归、复杂度、中文讲解偏好 | 生成 goals、subjects、preferences、strengths、weaknesses、mastery 六类维度 |
+| 新建 Agent | 创建用于学习辅导的 Agent 并进入会话 | “我想整理 TypeScript 自学状态” | Agent 可进入会话，后续工具有 `agentId` 和 `sessionPath` |
+| 开启记忆 | 在会话中记录当前用户长期学习信号 | `self` 喜欢例题，递归薄弱 | memory 可写入事实和 pin，教育画像事件可被触发 |
+| 分析画像 | 调用画像分析 | 输入 TypeScript、递归、复杂度、中文讲解偏好 | 生成 goals、subjects、knowledge_base、mastery、weaknesses、error_patterns、cognitive_style、preferences 八类维度 |
 | 生成路径 | 调用路径规划 | 目标：“掌握递归基础并能分析时间复杂度” | 生成 review、practice、assessment 三段式路径，状态为 `planned` |
-| 完成评估 | 调用学习评估 | 递归题 6/10，base case missing | 写入评估记录，画像 mastery 和 weaknesses 更新，路径部分步骤完成 |
+| 完成评估 | 调用学习评估 | 递归题 6/10，base case missing | 写入评估记录，画像 mastery、weaknesses 和 error_patterns 更新，路径部分步骤完成 |
 | 触发自动化 | 观察教育事件后的后续动作 | 画像更新或评估完成 | todo 或跟进提示被请求，不破坏原 automation |
-| 交付资源包 | 编排学习资源包 | BFS/DFS 教案、练习、概念图 | 资源包进入 `ready` 或 `pending_artifacts`，stage files 信息正确 |
-| Bridge 发送 | 配置 Bridge 目标并同步资源包 | 发给教师群或家长会话 | 仅当资源包 ready 且有目标时触发 Bridge 同步 |
+| 交付资源建议 | 编排学习资源建议 | BFS/DFS 讲解文档、练习、概念图、阅读、代码实操 | 资源建议进入 `ready` 或 `pending_artifacts`，stage files 信息正确 |
+| Bridge 发送 | 配置 Bridge 目标并同步资源建议 | 发给目标会话 | 仅当资源建议 ready 且有目标时触发 Bridge 同步 |
 
 ## 8. 功能级测试样例
 
-### 8.1 学生画像分析
+### 8.1 学习画像分析
 
 样例输入：
 
@@ -152,10 +152,10 @@ npm run test:education
 检查点：
 
 - 返回 `status=profile_analyzed`。
-- 画像包含六个稳定维度。
+- 画像包含八个已审核维度：goals、subjects、knowledge_base、mastery、weaknesses、error_patterns、cognitive_style、preferences。
 - 本地写入 `students/stu-001/profile.json`。
 - `snapshots` 增加一条记录。
-- 触发 `agent:memory-write`，事实标签包含 `education` 和 `student:stu-001`。
+- 触发 `agent:memory-write`，事实标签包含 `education.profile`、`student:stu-001` 和 `dimension:<key>`。
 - 触发 `education.profile.updated`。
 - 包含敏感内容时，落盘 evidence 不应保留原始密码、token 等敏感片段。
 - `studentId="../escape"` 时应抛错且不落盘。
@@ -208,14 +208,14 @@ npm run test:education
 - 触发 `education.assessment.done`。
 - 非法 `pathId` 应被拒绝。
 
-### 8.4 资源包编排
+### 8.4 资源建议编排
 
-标准资源包样例：
+标准资源建议样例：
 
 ```json
 {
   "studentId": "stu-201",
-  "title": "Graph traversal pack",
+  "title": "Graph traversal suggestion",
   "topic": "BFS and DFS",
   "artifacts": [
     { "kind": "lesson_plan", "fileId": "sf_lesson" },
@@ -226,18 +226,18 @@ npm run test:education
 
 检查点：
 
-- 默认拆分 lesson plan、exercises、cases、concept map、video script。
+- 默认拆分 lesson_doc、concept_map、exercise_set、reading_list、coding_case 五类建议；video_script 仅在显式请求时出现。
 - 简单或标准场景走 subagent。
 - 文件统一通过 `stage_files` 交付。
-- 有 staged files 时资源包状态为 `ready`。
+- 有 staged files 时资源建议状态为 `ready`。
 - 通知 payload 包含标题、学生和 `contextPolicy=record_when_delivered`。
 
-复杂资源包样例：
+复杂资源建议样例：
 
 ```json
 {
   "studentId": "stu-202",
-  "title": "Exam review pack",
+  "title": "Exam review suggestion",
   "complexity": "complex",
   "requestedArtifacts": ["lesson_plan", "exercise_set", "concept_map", "video_script", "case_study", "rubric"],
   "bridgeTargets": [
@@ -251,7 +251,7 @@ npm run test:education
 - `complexity=complex` 或 `workflow` 时走 workflow。
 - Bridge 同步保持为父流程职责，子任务不能直接发外部平台。
 - 没有 staged files 时不得标记 ready。
-- 异步子任务返回文件后，pending 资源包可收敛为 ready。
+- 异步子任务返回文件后，pending 资源建议可收敛为 ready。
 - `education.resource_pack.ready` 包含 `resourcePack`、`delivery` 和 `notificationHandled`。
 
 ### 8.5 教育工作台页面
@@ -265,8 +265,8 @@ npm run test:education
 检查点：
 
 - 页面加载 CSS 和 JS，不出现白屏。
-- 顶部指标能显示画像维度数、路径数、评估数、资源包数。
-- 左侧或导航按钮能定位到画像、路径、评估、资源包区域。
+- 顶部指标能显示画像维度数、路径数、评估数、资源建议数。
+- 左侧或导航按钮能定位到画像、路径、评估、资源建议区域。
 - 空数据时展示空状态，不抛前端错误。
 - 接口 400 或 500 时展示数据加载失败信息。
 - 主题、token、pluginSurfaceSession 参数能透传到资源请求和 API 请求。
@@ -281,7 +281,7 @@ npm run test:education
 | `GET /profile?studentId=stu-001` | 已有画像 | 返回 profile、links、meta |
 | `GET /paths?studentId=stu-001` | 已有路径 | 返回 items 和 count |
 | `GET /assessments?studentId=stu-001` | 已有评估 | 返回 assessments 和 resourcePackCount |
-| `GET /resource-packs?studentId=stu-001` | 已有资源包 | 返回 resource pack views |
+| `GET /resource-packs?studentId=self` | 已有资源建议 | 返回资源建议 views；`resource-packs` 是兼容接口名 |
 | `GET /profile?studentId=../escape` | 非法 ID | 返回 400 |
 
 ## 9. 非功能测试
@@ -296,8 +296,8 @@ npm run test:education
 ### 9.2 可靠性
 
 - 文件写入使用原子写入，避免半写状态。
-- 每次 profile、path、resource pack 更新保留 snapshots。
-- 资源包异步子任务失败时，不应误发通知或 Bridge。
+- 每次 profile、path、资源建议记录更新保留 snapshots。
+- 资源建议异步子任务失败时，不应误发通知或 Bridge。
 - 数据目录不存在时应自动创建。
 
 ### 9.3 兼容性
@@ -320,8 +320,8 @@ npm run test:education
 - `npm run smoke:education` 已生成验收模板。
 - `npm run dev:renderer` 与 `npm run start:vite` 可支撑手工主链路。
 - 7 个主链路步骤完成一次人工验收并记录证据。
-- 教育工作台能读取并展示画像、路径、评估、资源包。
-- 资源包不会在无文件时误标记 ready。
+- 教育工作台能读取并展示画像、路径、评估、资源建议。
+- 资源建议不会在无文件时误标记 ready。
 - 不安全 studentId、pathId、packId 被拒绝。
 - 敏感信息不会原样写入画像 evidence 或 pinned memory。
 
@@ -332,6 +332,5 @@ npm run test:education
 | 当前为文件型数据存储 | 大规模学生数据下性能和并发能力有限 | 构造 1000 个学生目录，测试列表读取和页面加载 |
 | 前端文案和编码问题 | 中文显示可能受文件编码或构建影响 | 在 Electron 实机截图确认中文可读 |
 | Bridge 依赖外部配置 | 本地无真实平台凭据时无法完整验收 | 使用 mock adapter 验证 payload，再做一轮真实平台抽样 |
-| 异步子任务延迟 | 资源包长时间 pending | 模拟 success、failed、aborted 三种 deferred event |
+| 异步子任务延迟 | 资源建议长时间 pending | 模拟 success、failed、aborted 三种 deferred event |
 | 画像抽取规则仍偏启发式 | 教育语义覆盖有限 | 加入数学、英语、编程以外学科样例扩展回归 |
-

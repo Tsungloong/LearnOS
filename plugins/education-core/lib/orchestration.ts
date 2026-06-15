@@ -1,17 +1,21 @@
 const DEFAULT_RESOURCE_KINDS = [
-  "lesson_plan",
-  "exercise_set",
-  "case_study",
+  "lesson_doc",
   "concept_map",
-  "video_script",
+  "exercise_set",
+  "reading_list",
+  "coding_case",
 ];
 
 const RESOURCE_KIND_LABELS = {
+  lesson_doc: "lesson document",
   lesson_plan: "lesson plan",
-  exercise_set: "exercises",
-  case_study: "cases",
   concept_map: "concept map",
+  exercise_set: "exercises",
+  reading_list: "reading list",
+  coding_case: "coding case",
+  case_study: "cases",
   video_script: "video script",
+  animation_storyboard: "animation storyboard",
 };
 
 function asRecord(value: unknown): Record<string, any> {
@@ -38,10 +42,19 @@ export function uniqueStrings(values: unknown[]) {
 function normalizeKind(value: unknown) {
   const text = textOrNull(value);
   if (!text) return null;
-  return text
+  const normalized = text
     .toLowerCase()
     .replace(/[\s-]+/g, "_")
     .replace(/[^a-z0-9_]/g, "");
+  const aliases: Record<string, string> = {
+    lesson_plan: "lesson_doc",
+    lesson: "lesson_doc",
+    practice_set: "exercise_set",
+    exercises: "exercise_set",
+    case_study: "coding_case",
+    code_case: "coding_case",
+  };
+  return aliases[normalized] || normalized;
 }
 
 function normalizeArtifact(raw: unknown) {
@@ -101,16 +114,16 @@ function buildSubtasks(input: Record<string, any>) {
 }
 
 function buildSubtaskPrompt(input: Record<string, any>, kind: string, label: string) {
-  const title = normalizedText(input.title, "Learning resource pack");
-  const student = textOrNull(input.studentId) || "unknown student";
+  const title = normalizedText(input.title, "Learning resource suggestion");
+  const learner = textOrNull(input.studentId) || "self";
   const topic = textOrNull(input.topic || input.courseGoal || input.goal) || title;
   const context = input.context || input.profile || input.path || null;
   return [
-    `Prepare the ${label} portion of "${title}".`,
-    `Student: ${student}.`,
+    `Prepare the ${label} portion of the learning suggestion "${title}".`,
+    `Learner: ${learner}. Treat this as the current user when the id is "self".`,
     `Topic or goal: ${topic}.`,
-    "Return concise, teacher-ready content for the parent education orchestrator.",
-    "Do not invent a delivery protocol or send files externally; all final artifacts must be delivered by the parent through stage_files.",
+    "Return concise self-study guidance the learner can use directly for reflection, practice, and the next learning step.",
+    "Do not invent a delivery protocol, modify HanaAgent's main prompt, or send files externally; all final artifacts must be delivered by the parent through stage_files.",
     context ? `Context:\n${JSON.stringify(context, null, 2)}` : "",
     `Resource kind: ${kind}.`,
   ].filter(Boolean).join("\n\n");
@@ -199,10 +212,10 @@ export function normalizeStageFilesResult(result: any) {
 }
 
 function buildWorkflowPayload(input: Record<string, any>, subtasks: any[]) {
-  const title = normalizedText(input.title, "Learning resource pack");
+  const title = normalizedText(input.title, "Learning resource suggestion");
   return {
-    name: `education resource pack: ${title}`,
-    description: "Coordinate education resource subtasks and return artifacts for parent stage_files delivery.",
+    name: `education resource suggestion: ${title}`,
+    description: "Coordinate education resource suggestion subtasks and return artifacts for parent stage_files delivery.",
     subtasks,
     guidance: {
       deliveryProtocol: "stage_files",
@@ -212,11 +225,11 @@ function buildWorkflowPayload(input: Record<string, any>, subtasks: any[]) {
 }
 
 export function buildNotifyPayload(resourcePack: Record<string, any>) {
-  const studentId = textOrNull(resourcePack.studentId) || "student";
-  const title = normalizedText(resourcePack.title, "Learning resource pack");
+  const studentId = textOrNull(resourcePack.studentId) || "self";
+  const title = normalizedText(resourcePack.title, "Learning resource suggestion");
   return {
     title: `${title} is ready`,
-    body: `Resource pack for ${studentId} is ready for review or delivery.`,
+    body: `Learning resource suggestion for ${studentId} is ready for review or delivery.`,
     audience: "owner",
     contextPolicy: "record_when_delivered",
     resourcePack,
@@ -227,7 +240,7 @@ export async function orchestrateLearningPack(input: any = {}, options: any = {}
   const normalizedInput = asRecord(input);
   const adapters = asRecord(options.adapters);
   const studentId = textOrNull(normalizedInput.studentId);
-  const title = normalizedText(normalizedInput.title, "Learning resource pack");
+  const title = normalizedText(normalizedInput.title, "Learning resource suggestion");
   const subtasks = buildSubtasks(normalizedInput);
   const complex = isComplexPack(normalizedInput, subtasks);
   const artifacts = Array.isArray(normalizedInput.artifacts)

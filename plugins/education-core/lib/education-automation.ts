@@ -85,7 +85,7 @@ function buildTodoPrompt(event: Record<string, any>, todos: any[]) {
 
 function buildNotifyPrompt(payload: Record<string, any>) {
   return [
-    "Education automation event: a learning resource pack is ready.",
+    "Education automation event: a learning resource suggestion is ready.",
     "",
     "Next action:",
     "Call the notify tool with the following notification payload, then briefly confirm the delivery result.",
@@ -187,14 +187,14 @@ async function notifyReadyResourcePack(ctx: any, event: Record<string, any>, sco
     return { skipped: true, reason: "notification_already_handled" };
   }
   const resourcePack = asRecord(event.resourcePack);
-  const title = firstText(resourcePack.title, resourcePack.name, resourcePack.packId, "Learning resource pack");
-  const studentId = firstText(event.studentId) || "student";
+  const title = firstText(resourcePack.title, resourcePack.name, resourcePack.packId, "Learning resource suggestion");
+  const studentId = firstText(event.studentId) || "self";
   const payload = {
     sourceEventType: event.type,
     studentId,
     sessionPath: eventSessionPath(event, scopedSessionPath),
     title: `${title} is ready`,
-    body: `Resource pack for ${studentId} is ready for review or delivery.`,
+    body: `Learning resource suggestion for ${studentId} is ready for review or delivery.`,
     resourcePack,
   };
   const direct = await requestIfAvailable(ctx, EDUCATION_NOTIFY_REQUEST, payload);

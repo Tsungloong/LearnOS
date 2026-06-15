@@ -6,22 +6,22 @@
 
 :root {
   color-scheme: light;
-  --education-bg: var(--bg, #f8f4ed);
-  --education-card: var(--bg-card, #fcfaf5);
-  --education-text: var(--text, #2a2622);
-  --education-text-soft: var(--text-light, #4a433c);
-  --education-muted: var(--text-muted, #6b6158);
-  --education-accent: var(--accent, #537d96);
-  --education-accent-hover: var(--accent-hover, #3f6179);
+  --education-bg: var(--hana-plugin-bg, var(--bg, #f8f5ed));
+  --education-card: var(--hana-plugin-bg-card, var(--bg-card, #fcfaf5));
+  --education-text: var(--hana-plugin-text, var(--text, #3b3d3f));
+  --education-text-soft: var(--hana-plugin-text-light, var(--text-light, #6b6f73));
+  --education-muted: var(--hana-plugin-text-muted, var(--text-muted, #7d8186));
+  --education-accent: var(--hana-plugin-accent, var(--accent, #537d96));
+  --education-accent-hover: var(--hana-plugin-accent-hover, var(--accent-hover, #456a80));
   --education-accent-light: var(--accent-light, rgba(83, 125, 150, 0.08));
-  --education-border: var(--border, rgba(122, 96, 88, 0.18));
-  --education-shadow: var(--shadow, rgba(42, 38, 34, 0.05));
+  --education-border: var(--hana-plugin-border, var(--border, rgba(83, 125, 150, 0.18)));
+  --education-shadow: var(--shadow, rgba(59, 61, 63, 0.035));
   --education-success: var(--green, #4a6b4a);
   --education-danger: var(--danger, var(--coral, #8b2c1f));
   --education-warning: #8a6736;
-  --education-radius-sm: var(--radius-sm, 5px);
-  --education-radius-md: var(--radius-md, 8px);
-  --education-radius-lg: var(--radius-lg, 12px);
+  --education-radius-sm: var(--hana-plugin-radius-input, var(--radius-input, 4px));
+  --education-radius-md: var(--hana-plugin-radius-card, var(--radius-card, 8px));
+  --education-radius-lg: var(--radius-lg, 10px);
   --education-space-xs: var(--space-xs, 0.25rem);
   --education-space-sm: var(--space-sm, 0.5rem);
   --education-space-md: var(--space-md, 1rem);
@@ -39,8 +39,8 @@ body {
   margin: 0;
   background: var(--education-bg);
   color: var(--education-text);
-  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
-  font-size: 15px;
+  font-family: var(--hana-plugin-font-ui, var(--font-ui, Inter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif));
+  font-size: 14px;
   line-height: 1.6;
 }
 
@@ -55,16 +55,16 @@ button {
 }
 
 .education-app {
-  width: min(1120px, calc(100% - 32px));
+  width: min(1040px, calc(100% - 32px));
   margin: 0 auto;
-  padding: 24px 0 40px;
+  padding: 18px 0 34px;
 }
 
 .education-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
-  gap: var(--education-space-lg);
-  align-items: end;
+  gap: var(--education-space-md);
+  align-items: center;
   padding-bottom: var(--education-space-md);
   border-bottom: 1px solid var(--education-border);
 }
@@ -75,14 +75,14 @@ button {
 
 .education-kicker {
   color: var(--education-muted);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
 .education-title {
   margin: 3px 0 5px;
   color: var(--education-text);
-  font-size: 1.55rem;
+  font-size: 1.32rem;
   font-weight: 650;
   line-height: 1.25;
   letter-spacing: 0;
@@ -93,7 +93,7 @@ button {
   max-width: 62ch;
   margin: 0;
   color: var(--education-muted);
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   line-height: 1.55;
 }
 
@@ -106,7 +106,7 @@ button {
 .education-meta-item,
 .education-metric,
 .education-action-strip,
-.education-panel {
+.education-action-strip {
   border: 1px solid var(--education-border);
   border-radius: var(--education-radius-md);
   background: var(--education-card);
@@ -138,8 +138,7 @@ button {
 
 .education-action-strip {
   margin-top: var(--education-space-md);
-  padding: var(--education-space-md);
-  box-shadow: 0 1px 4px var(--education-shadow);
+  padding: 16px;
 }
 
 .education-action-strip__header {
@@ -200,9 +199,9 @@ button {
 
 .education-action-form {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  align-items: end;
+  grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.95fr);
+  gap: 14px 16px;
+  align-items: start;
 }
 
 .education-field {
@@ -213,8 +212,8 @@ button {
 }
 
 .education-field--wide {
-  grid-column: span 2;
-  grid-row: span 2;
+  grid-column: 1;
+  grid-row: span 4;
   align-self: stretch;
 }
 
@@ -239,7 +238,7 @@ button {
 }
 
 .education-field textarea {
-  min-height: 106px;
+  min-height: 168px;
   resize: vertical;
 }
 
@@ -261,12 +260,13 @@ button {
 
 .education-artifacts {
   min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: center;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+  gap: 8px 10px;
+  align-items: stretch;
   margin: 0;
-  padding: 8px 10px;
+  padding: 10px 12px 12px;
   border: 1px solid var(--education-border);
   border-radius: var(--education-radius-sm);
   background: var(--education-bg);
@@ -274,6 +274,7 @@ button {
 
 .education-artifacts legend {
   padding: 0 3px;
+  margin-left: -3px;
 }
 
 .education-artifacts label {
@@ -283,7 +284,8 @@ button {
   min-width: 0;
   color: var(--education-text-soft);
   font-size: 0.82rem;
-  white-space: nowrap;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 .education-artifacts input {
@@ -357,9 +359,9 @@ button {
 
 .education-workspace {
   display: grid;
-  grid-template-columns: 206px minmax(0, 1fr);
-  gap: var(--education-space-md);
-  margin-top: var(--education-space-md);
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 18px;
   align-items: start;
 }
 
@@ -402,12 +404,15 @@ button {
 .education-panels {
   min-width: 0;
   display: grid;
-  gap: var(--education-space-md);
+  gap: 22px;
 }
 
 .education-panel {
   min-width: 0;
-  padding: var(--education-space-md);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .education-panel__header {
@@ -437,7 +442,7 @@ button {
 
 .education-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 10px;
 }
 
@@ -445,7 +450,7 @@ button {
   min-width: 0;
   border: 1px solid var(--education-border);
   border-radius: var(--education-radius-sm);
-  background: var(--education-bg);
+  background: var(--education-card);
   padding: 12px;
 }
 
@@ -534,7 +539,7 @@ button {
   gap: 3px;
   border: 1px dashed var(--education-border);
   border-radius: var(--education-radius-sm);
-  background: transparent;
+  background: color-mix(in srgb, var(--education-card) 70%, transparent);
   padding: 14px;
   color: var(--education-muted);
   font-size: 0.86rem;
@@ -624,7 +629,13 @@ button {
   }
 
   .education-action-form {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
+  }
+
+  .education-field--wide,
+  .education-artifacts {
+    grid-column: auto;
+    grid-row: auto;
   }
 }
 
@@ -638,11 +649,6 @@ button {
   .education-metrics,
   .education-action-form {
     grid-template-columns: 1fr;
-  }
-
-  .education-field--wide {
-    grid-column: auto;
-    grid-row: auto;
   }
 
   .education-action-strip__header,
