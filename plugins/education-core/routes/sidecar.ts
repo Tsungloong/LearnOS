@@ -13,6 +13,59 @@ function compact(value: unknown, fallback = "") {
   return text || fallback;
 }
 
+const NON_SIGNALS = [
+  "当前学习目标",
+  "当前主题",
+  "当前学习主题",
+  "个人学习建议",
+  "学习资源建议",
+  "一次学习反思",
+  "current learning goal",
+  "current topic",
+  "personal learning recommendation",
+  "learning resource suggestion",
+];
+
+function realSignal(value: unknown) {
+  const text = compact(value);
+  if (!text) return "";
+  const lower = text.toLowerCase();
+  if (NON_SIGNALS.some((item) => lower === item.toLowerCase())) return "";
+  if (/^(current|default|placeholder|todo)$/i.test(text)) return "";
+  if (/^(?:\?|\uFFFD){2,}$/.test(text)) return "";
+  return text;
+}
+
+function realEvidence(body: Record<string, any>) {
+  const evidence = Array.isArray(body.evidence) ? body.evidence : [];
+  return evidence
+    .map((entry) => {
+      if (typeof entry === "string") return realSignal(entry);
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return "";
+      return [
+        entry.note,
+        entry.summary,
+        entry.errorPattern,
+        entry.answer,
+        entry.attempt,
+        entry.reflection,
+        entry.topic,
+      ].map(realSignal).filter(Boolean).join(" ");
+    })
+    .filter(Boolean)
+    .join(" ");
+}
+
+function sidecarSuggestionError(body: Record<string, any>, currentState: any) {
+  if (body.action !== "accept") return "";
+  const signal = realSignal(body.learningSignal || body.conversationText || body.summary);
+  const goal = realSignal(body.goal || body.courseGoal || currentState?.goal);
+  const topic = realSignal(body.topic || currentState?.topic);
+  const evidence = realEvidence(body);
+  if (signal && (goal || topic || evidence)) return "";
+  return "采纳教育建议需要真实学习信号，并且至少绑定目标、主题或证据；不能从默认卡片直接生成下一轮策略。";
+}
+
 function requireStudentId(c: any) {
   const studentId = c.req.query("studentId") || "self";
   try {
@@ -190,6 +243,17 @@ export default function registerEducationSidecarRoutes(app: any, ctx: any) {
     const body = await readBody(c);
     const studentId = assertSafeStudentId(compact(body.studentId, "self"));
     const accepted = body.action === "accept";
+    const currentState = readEducationSidecarState(ctx, studentId);
+    const invalidSuggestion = sidecarSuggestionError(body, currentState);
+    if (invalidSuggestion) {
+      return c.json({
+        ok: false,
+        error: {
+          code: "EDUCATION_SUGGESTION_REQUIRES_REAL_SIGNAL",
+          message: invalidSuggestion,
+        },
+      }, 400);
+    }
     const state = updateEducationSidecarState(ctx, studentId, {
       topic: body.topic,
       goal: body.goal || body.courseGoal,

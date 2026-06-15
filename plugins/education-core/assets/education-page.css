@@ -1072,6 +1072,32 @@ button {
   line-height: 1.45;
 }
 
+.education-teacher-card__path {
+  display: block;
+  margin-top: 8px;
+  padding: 7px 8px;
+  border: 1px solid var(--education-border);
+  border-radius: var(--education-radius-sm);
+  background: var(--education-surface);
+  color: var(--education-text);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.education-button--sync {
+  min-width: 148px;
+}
+
+.education-actions__manual-label {
+  align-self: center;
+  color: var(--education-muted);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
 .education-loading {
   color: var(--education-muted);
   font-size: 0.9rem;

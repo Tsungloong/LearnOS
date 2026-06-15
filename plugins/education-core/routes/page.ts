@@ -84,8 +84,8 @@ export default function registerEducationPage(app: any, ctx: any) {
           </details>
         </div>
         <div class="education-suggestion-card__actions" aria-label="建议卡操作">
-          <button type="button" class="education-button education-button--primary" data-education-suggestion="accept">采纳建议</button>
-          <button type="button" class="education-button" data-education-suggestion="dismiss">先不使用</button>
+          <button type="button" class="education-button education-button--primary" data-education-suggestion="accept" disabled>采纳建议</button>
+          <button type="button" class="education-button" data-education-suggestion="dismiss" disabled>先不使用</button>
         </div>
       </article>
 
@@ -209,6 +209,7 @@ export default function registerEducationPage(app: any, ctx: any) {
           <button type="button" class="education-button" data-education-action="path">生成路径</button>
           <button type="button" class="education-button" data-education-action="assessment">记录评估</button>
           <button type="button" class="education-button" data-education-action="resource-pack">生成资源建议</button>
+          <button type="button" class="education-button" data-education-sync="session">同步当前对话</button>
         </div>
       </form>
     </section>

@@ -158,6 +158,7 @@ describe("education agent loop", () => {
         body: JSON.stringify({
           studentId: "self",
           action: "accept",
+          learningSignal: "I am still confused by TypeScript generic extends constraints and want the next response to focus on that weak point.",
           topic: "TypeScript 泛型约束",
           goal: "先澄清 extends 约束的边界，再做一组小练习",
           resourceGateMode: "strict_review",

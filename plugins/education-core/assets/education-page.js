@@ -154,6 +154,13 @@
     ].join("");
   }
 
+  function renderNeedsSessionSync(moduleName) {
+    return renderEmpty(
+      moduleName + "未从当前对话同步",
+      "点击“同步当前对话”读取当前 Hana 会话；未命中学习信号时不会写入画像。",
+    );
+  }
+
   function renderHistory(items, title, renderItem) {
     const history = Array.isArray(items) ? items.slice(1) : [];
     if (history.length === 0) return "";
@@ -172,7 +179,7 @@
     const versions = Array.isArray(data && data.profile && data.profile.items) ? data.profile.items : [];
     const dimensions = Array.isArray(current && current.dimensions) ? current.dimensions : [];
     if (dimensions.length === 0) {
-      return renderEmpty("还没有学习画像。", "记录一个学习信号，Hana 会整理可持续的自我理解。");
+      return renderNeedsSessionSync("学习画像");
     }
 
     return [
@@ -204,7 +211,7 @@
   function renderPaths(data) {
     const items = Array.isArray(data && data.items) ? data.items : [];
     if (items.length === 0) {
-      return renderEmpty("还没有学习路径。", "生成路径后，这里会显示可以马上执行的下一步。");
+      return renderNeedsSessionSync("学习路径");
     }
 
     const renderPath = (item, isCurrent) => {
@@ -235,7 +242,7 @@
   function renderAssessments(data) {
     const items = Array.isArray(data && data.items) ? data.items : [];
     if (items.length === 0) {
-      return renderEmpty("还没有评估记录。", "记录一次评估，把练习结果变成反思和调整。");
+      return renderNeedsSessionSync("学习评估");
     }
 
     const renderAssessment = (item, isCurrent) => {
@@ -265,7 +272,7 @@
   function renderResourcePacks(data) {
     const items = Array.isArray(data && data.items) ? data.items : [];
     if (items.length === 0) {
-      return renderEmpty("还没有学习建议。", "生成建议后，这里会显示讲解、练习、阅读和实操如何挂到下一步。");
+      return renderNeedsSessionSync("资源建议");
     }
 
     const renderPack = (item, isCurrent) => {
@@ -300,10 +307,24 @@
 
   function renderEvents(sidecar) {
     const events = Array.isArray(sidecar && sidecar.state && sidecar.state.events) ? sidecar.state.events : [];
-    if (events.length === 0) {
-      return renderEmpty("还没有教育事件。", "显式按钮、建议采纳、资源机关和测试模式都会在这里留下可审查记录。");
+    const isValuableEvent = (event) => {
+      if (!event || typeof event !== "object") return false;
+      const threshold = event.threshold || {};
+      const reasons = Array.isArray(event.reasons) ? event.reasons : [];
+      const text = [event.summary, event.triggerSource, event.type, ...reasons].join(" ");
+      if (event.type === "observation_created" && /session_sync|profile|learning|学习|画像|薄弱|目标|证据|会话/i.test(text)) return true;
+      if (event.type === "teacher_suggested" && threshold.level === "ask_to_apply") return true;
+      if (event.type === "strategy_consumed") return true;
+      if (threshold.testMode === true) return true;
+      return false;
+    };
+    const valuableEvents = events.filter(isValuableEvent);
+    if (valuableEvents.length === 0) {
+      return renderEmpty("暂无有价值教育事件。", "普通按钮流水不再展示；只有画像变化、会话同步、采纳策略等有效变化会出现在这里。");
     }
-    const visibleEvents = events.slice(0, 5);
+    const visibleEvents = valuableEvents.slice(0, 5);
+    events.length = 0;
+    events.push(...valuableEvents);
     const renderEvent = (event, isHistory) => {
       const threshold = event.threshold || {};
       const badges = [
@@ -427,7 +448,7 @@
   function renderReflection(data) {
     const reflection = data && data.reflection ? data.reflection : null;
     if (!reflection) {
-      return renderEmpty("还没有可用的学习反思。", "先生成画像、路径或评估，工作台会把它们合成第三者视角。");
+      return renderNeedsSessionSync("学习反思");
     }
     const bubble = reflection.bubble || {};
     const abilities = Array.isArray(reflection.abilities) ? reflection.abilities : [];
@@ -495,7 +516,25 @@
 
   let teacherTemplateRoot = "";
 
+  function renderTeacherTemplateCards(templatesData) {
+    const templates = Array.isArray(templatesData && templatesData.templates) ? templatesData.templates : [];
+    return TEACHER_CARDS.map(([templateId, name, role]) => {
+      const match = templates.find((item) => item && item.id === templateId) || null;
+      const pathText = match && match.path ? match.path : (teacherTemplateRoot ? teacherTemplateRoot + "/" + templateId : templateId);
+      const status = match && match.compatible ? "原版角色规格完整" : "模板文件待检查";
+      return [
+        '<article class="education-teacher-card">',
+        '<div class="education-teacher-card__name">' + escapeHtml(name) + "</div>",
+        '<div class="education-teacher-card__role">subagent: ' + escapeHtml(role) + "</div>",
+        '<div class="education-teacher-card__files">' + escapeHtml(status) + "</div>",
+        '<code class="education-teacher-card__path">' + escapeHtml(pathText) + "</code>",
+        "</article>",
+      ].join("");
+    }).join("");
+  }
+
   function renderTeachers(templatesData) {
+    return renderTeacherTemplateCards(templatesData);
     const templates = Array.isArray(templatesData && templatesData.templates) ? templatesData.templates : [];
     return TEACHER_CARDS.map(([templateId, name, role, copy]) => {
       const match = templateId ? templates.find((item) => item && item.id === templateId) : null;
@@ -797,6 +836,51 @@
     });
   }
 
+  function bindSessionSync(base) {
+    document.querySelectorAll("[data-education-sync]").forEach((button) => {
+      if (button.dataset.bound === "true") return;
+      button.dataset.bound = "true";
+      button.classList.add("education-button--primary", "education-button--sync");
+      const actions = button.closest(".education-actions");
+      if (actions && actions.firstElementChild !== button) actions.insertBefore(button, actions.firstElementChild);
+      if (actions && !actions.querySelector(".education-actions__manual-label")) {
+        const label = document.createElement("span");
+        label.className = "education-actions__manual-label";
+        label.textContent = "手动修正";
+        actions.insertBefore(label, button.nextElementSibling);
+      }
+      button.addEventListener("click", async function () {
+        const sessionPath = new URLSearchParams(window.location.search).get("sessionPath") || "";
+        if (!sessionPath) {
+          setActionStatus("当前工作台没有绑定会话，不能同步对话。", "error");
+          return;
+        }
+        button.disabled = true;
+        setActionStatus("正在读取当前 Hana 会话并同步教育画像...", "loading");
+        try {
+          const result = await postJson(apiUrl(base, "/session-sync"), {
+            studentId: INTERNAL_STUDENT_ID,
+            sessionPath,
+            limit: 16,
+            memoryPolicy: controlValue("education-memory-policy", "profile_projection"),
+            resourceGateMode: controlValue("education-resource-gate-mode", "strict_review"),
+          });
+          if (result && result.synced === false) {
+            setActionStatus("未同步：当前会话没有达到教育画像阈值。", "neutral");
+          } else {
+            setActionStatus("已从当前对话同步教育画像。", "success");
+          }
+          await refreshData(base);
+        } catch (error) {
+          const message = error && error.message ? error.message : String(error);
+          setActionStatus("同步当前对话失败：" + message, "error");
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
+  }
+
   function bindControlActions(base) {
     const save = byId("education-save-controls");
     if (save && save.dataset.bound !== "true") {
@@ -1000,6 +1084,7 @@
     const base = pluginBasePath();
     bindNavigation();
     bindActions(base);
+    bindSessionSync(base);
     bindControlActions(base);
     bindSuggestionActions(base);
     bindTeacherActions();
