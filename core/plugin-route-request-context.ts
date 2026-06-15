@@ -86,6 +86,7 @@ export function createPluginRouteRequestContext({
   sensitiveCapabilities,
   principal = null,
   agentId = null,
+  sessionPath = null,
 }: {
   pluginCtx: { pluginId?: string; bus?: any };
   accessLevel?: PluginRouteAccessLevel | string | null;
@@ -93,6 +94,7 @@ export function createPluginRouteRequestContext({
   sensitiveCapabilities?: string[] | null;
   principal?: PluginRouteRequestPrincipal | null;
   agentId?: string | null;
+  sessionPath?: string | null;
 }) {
   if (!pluginCtx || typeof pluginCtx !== "object") {
     throw new Error("createPluginRouteRequestContext requires pluginCtx");
@@ -177,6 +179,7 @@ export function createPluginRouteRequestContext({
   return Object.freeze({
     pluginId,
     agentId: typeof agentId === "string" && agentId ? agentId : null,
+    sessionPath: typeof sessionPath === "string" && sessionPath ? sessionPath : null,
     principal: freezePrincipal(principal),
     capabilityGrant: Object.freeze({
       accessLevel: resolvedAccess,

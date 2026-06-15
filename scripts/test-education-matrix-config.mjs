@@ -37,6 +37,20 @@ export const EDUCATION_MATRIX_LAYERS = [
       "desktop/src/react/settings/tabs/__tests__/PluginsTab.test.tsx",
     ],
   },
+  {
+    name: "workbench-dom",
+    kind: "explicit",
+    paths: [
+      "tests/education-core-page-dom.test.ts",
+    ],
+  },
+  {
+    name: "agent-loop",
+    kind: "explicit",
+    paths: [
+      "tests/education-agent-loop.test.ts",
+    ],
+  },
 ];
 
 function collectPrefixLayerTests(rootDir, layer) {

@@ -15,14 +15,25 @@ function withQueryParams(url: string, params: Record<string, string>) {
   return `${url}${separator}${query}`;
 }
 
+function requestSessionPath(c: any) {
+  const queryValue = c.req.query("sessionPath") || "";
+  if (queryValue) return queryValue;
+  try {
+    return c.get("sessionPath") || "";
+  } catch {
+    return "";
+  }
+}
+
 export default function registerEducationPage(app: any, ctx: any) {
   app.get("/page", (c: any) => {
     const hanaCss = c.req.query("hana-css") || "";
     const theme = c.req.query("hana-theme") || "inherit";
     const token = c.req.query("token") || "";
     const pluginSurfaceSession = c.req.query("pluginSurfaceSession") || "";
+    const sessionPath = requestSessionPath(c);
     const base = `/api/plugins/${ctx.pluginId}`;
-    const assetQuery = { token, pluginSurfaceSession };
+    const assetQuery = { token, pluginSurfaceSession, sessionPath };
     const cssUrl = withQueryParams(`${base}/assets/education-page.css`, assetQuery);
     const jsUrl = withQueryParams(`${base}/assets/education-page.js`, assetQuery);
 
@@ -41,7 +52,7 @@ export default function registerEducationPage(app: any, ctx: any) {
       <div class="education-header__copy">
         <div class="education-kicker">Hana 教育工作台</div>
         <h1 class="education-title">我的学习工作台</h1>
-        <p class="education-status-line" id="education-status-line">正在读取我的学习画像、路径、评估和资源建议。它们会留在当前对话旁边，先作为建议，不改写 Hana。</p>
+        <p class="education-status-line" id="education-status-line">正在同步当前画像、路径、评估、资源建议和记忆状态。</p>
       </div>
       <div class="education-header__meta" aria-label="当前学习状态">
         <div class="education-meta-item">
@@ -67,6 +78,10 @@ export default function registerEducationPage(app: any, ctx: any) {
           <h2 id="education-suggestion-title">先把卡点变成下一步</h2>
           <p id="education-suggestion-reason">Hana 会先观察学习信号，只在你采纳后，把短暂的辅导策略交给下一轮对话参考。</p>
           <div class="education-suggestion-card__note" id="education-suggestion-action">建议下一步：写下当前主题、卡住的位置和一个练习证据。</div>
+          <details class="education-audit">
+            <summary>查看触发依据</summary>
+            <div id="education-suggestion-audit" class="education-audit__body">当前没有强触发，只保留旁路观察。</div>
+          </details>
         </div>
         <div class="education-suggestion-card__actions" aria-label="建议卡操作">
           <button type="button" class="education-button education-button--primary" data-education-suggestion="accept">采纳建议</button>
@@ -94,11 +109,67 @@ export default function registerEducationPage(app: any, ctx: any) {
       </aside>
     </section>
 
+    <section class="education-reflection" aria-labelledby="education-reflection-title">
+      <div class="education-reflection__header">
+        <div>
+          <div class="education-kicker">学习反思镜</div>
+          <h2 id="education-reflection-title">当前学习状态</h2>
+        </div>
+        <span class="education-badge">/api/plugins/education-core/reflection?studentId=self</span>
+      </div>
+      <div id="education-reflection-section" class="education-loading">正在整理画像、路径、评估和教育侧车事件...</div>
+    </section>
+
+    <section class="education-controls" aria-labelledby="education-controls-title">
+      <div>
+        <div class="education-kicker">教育侧车控制</div>
+        <h2 id="education-controls-title">让建议保持可审查</h2>
+      </div>
+      <label class="education-control-field">
+        <span>思考强度</span>
+        <select id="education-thinking-intensity" name="thinkingIntensity">
+          <option value="light">轻量</option>
+          <option value="normal" selected>正常</option>
+          <option value="deep">深入</option>
+        </select>
+      </label>
+      <label class="education-control-field">
+        <span>资源机关</span>
+        <select id="education-resource-gate-mode" name="resourceGateMode">
+          <option value="off">关闭</option>
+          <option value="manual" selected>手动</option>
+          <option value="strict_review">严格审查</option>
+          <option value="test_mode">测试模式</option>
+        </select>
+      </label>
+      <label class="education-control-field">
+        <span>记忆策略</span>
+        <select id="education-memory-policy" name="memoryPolicy">
+          <option value="temporary_only">只保留临时建议</option>
+          <option value="profile_projection" selected>写入教育画像</option>
+          <option value="confirm_long_term">长期记忆需确认</option>
+        </select>
+      </label>
+      <label class="education-control-field">
+        <span>建议角色</span>
+        <select id="education-suggested-teacher" name="suggestedTeacher">
+          <option value="衡" selected>衡 · 评估纠错</option>
+          <option value="砚">砚 · 审题拆题</option>
+          <option value="岚">岚 · 类比图解</option>
+          <option value="启">启 · 微练习</option>
+          <option value="舟">舟 · 项目实操</option>
+          <option value="灯">灯 · 复盘日志</option>
+          <option value="隅">隅 · 对抗审查</option>
+        </select>
+      </label>
+      <button type="button" class="education-button" id="education-save-controls">保存策略</button>
+    </section>
+
     <section class="education-action-strip" aria-labelledby="education-action-title">
       <div class="education-action-strip__header">
         <div>
           <h2 id="education-action-title">学习信号</h2>
-          <p>把新的观察、卡点或练习结果整理成自我理解、下一步和资源支持。</p>
+          <p>填写真实学习信号后再写入；空输入会在前端拦截。</p>
         </div>
         <div class="education-action-status" id="education-action-status" role="status" aria-live="polite">准备接收信号</div>
       </div>
@@ -167,6 +238,9 @@ export default function registerEducationPage(app: any, ctx: any) {
         <button class="education-tab" data-education-nav="education-panel-paths" aria-current="false">我的路径</button>
         <button class="education-tab" data-education-nav="education-panel-assessments" aria-current="false">学习评估</button>
         <button class="education-tab" data-education-nav="education-panel-resource-packs" aria-current="false">资源建议</button>
+        <button class="education-tab" data-education-nav="education-panel-events" aria-current="false">事件流</button>
+        <button class="education-tab" data-education-nav="education-panel-memory" aria-current="false">记忆管理</button>
+        <button class="education-tab" data-education-nav="education-panel-teachers" aria-current="false">角色模板</button>
       </nav>
 
       <section class="education-panels">
@@ -174,7 +248,7 @@ export default function registerEducationPage(app: any, ctx: any) {
           <div class="education-panel__header">
             <div>
               <h2 class="education-panel__title">我的学习画像</h2>
-              <p class="education-panel__hint">长期信号、优势、薄弱点和学习偏好。</p>
+              <p class="education-panel__hint">显示当前有效画像，历史记录折叠。</p>
             </div>
           </div>
           <div id="education-profile-section" class="education-loading">正在加载学习画像...</div>
@@ -184,7 +258,7 @@ export default function registerEducationPage(app: any, ctx: any) {
           <div class="education-panel__header">
             <div>
               <h2 class="education-panel__title">我的路径</h2>
-              <p class="education-panel__hint">面向当前学习目标的步骤、状态和下一步动作。</p>
+              <p class="education-panel__hint">优先显示当前路径和可执行下一步。</p>
             </div>
           </div>
           <div id="education-paths-section" class="education-loading">正在加载学习路径...</div>
@@ -194,7 +268,7 @@ export default function registerEducationPage(app: any, ctx: any) {
           <div class="education-panel__header">
             <div>
               <h2 class="education-panel__title">评估与反思</h2>
-              <p class="education-panel__hint">掌握度变化、错误模式和下一次调整。</p>
+              <p class="education-panel__hint">当前评估优先，旧评估作为噪声折叠。</p>
             </div>
           </div>
           <div id="education-assessments-section" class="education-loading">正在加载评估记录...</div>
@@ -204,10 +278,42 @@ export default function registerEducationPage(app: any, ctx: any) {
           <div class="education-panel__header">
             <div>
               <h2 class="education-panel__title">资源建议</h2>
-              <p class="education-panel__hint">支持当前目标的讲解、练习、阅读和实操建议。</p>
+              <p class="education-panel__hint">当前可用资源建议优先。</p>
             </div>
           </div>
           <div id="education-resource-packs-section" class="education-loading">正在加载资源建议...</div>
+        </article>
+
+        <article id="education-panel-events" class="education-panel" data-education-endpoint="${escapeAttr(base + "/sidecar")}">
+          <div class="education-panel__header">
+            <div>
+              <h2 class="education-panel__title">教育事件流</h2>
+              <p class="education-panel__hint">最新事件优先，更早事件折叠。</p>
+            </div>
+          </div>
+          <div id="education-events-section" class="education-loading">正在加载教育事件...</div>
+        </article>
+
+        <article id="education-panel-memory" class="education-panel" data-education-endpoint="${escapeAttr(base + "/memory")}">
+          <div class="education-panel__header">
+            <div>
+              <h2 class="education-panel__title">记忆管理</h2>
+              <p class="education-panel__hint">读取 /memory 的真实返回；接口不可用时显示实际错误。</p>
+            </div>
+            <button type="button" class="education-button" id="education-refresh-memory">刷新记忆</button>
+          </div>
+          <div id="education-memory-section" class="education-loading">正在读取 /memory...</div>
+        </article>
+
+        <article id="education-panel-teachers" class="education-panel">
+          <div class="education-panel__header">
+            <div>
+              <h2 class="education-panel__title">角色模板库</h2>
+              <p class="education-panel__hint">沿用原版 Agent 规格，作为 workflow 和 subagent 的教育角色模板。</p>
+            </div>
+            <button type="button" class="education-button" id="education-open-teacher-folder">打开模板目录</button>
+          </div>
+          <div id="education-teachers-section" class="education-teacher-grid"></div>
         </article>
       </section>
     </div>

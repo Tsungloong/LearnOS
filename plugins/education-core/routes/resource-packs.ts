@@ -23,6 +23,7 @@ export default function registerEducationResourcePackRoutes(app: any, ctx: any) 
         pluginId: ctx.pluginId,
         schemaVersion: 1,
         count: items.length,
+        quality: (items as any).quality,
       },
     });
   });

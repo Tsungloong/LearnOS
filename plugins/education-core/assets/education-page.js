@@ -1,13 +1,5 @@
 (function () {
   const INTERNAL_STUDENT_ID = "self";
-  const DEFAULTS = {
-    learningSignal: "我想把最近的学习状态整理成可以继续前进的一步。",
-    courseGoal: "当前学习目标",
-    topic: "当前主题",
-    evidence: "一次学习反思",
-    resourceTitle: "个人学习建议",
-    requestedArtifacts: ["lesson_doc", "concept_map", "exercise_set", "reading_list", "coding_case"],
-  };
   const ACTION_LABELS = {
     bootstrap: "一键更新",
     profile: "更新画像",
@@ -15,6 +7,15 @@
     assessment: "记录评估",
     "resource-pack": "生成资源建议",
   };
+  const TEACHER_CARDS = [
+    ["yan", "砚", "审题拆题", "把复杂问题拆成可执行步骤，适合大题、项目和长链路。"],
+    ["heng", "衡", "评估纠错", "指出掌握差异、易错点和证据不足处。"],
+    ["lan", "岚", "类比图解", "把抽象概念转成图像化解释和类比。"],
+    ["qi", "启", "微练习", "生成小题、即时反馈和下一轮检查。"],
+    ["zhou", "舟", "项目实操", "把知识点落到代码、项目和真实任务里。"],
+    ["deng", "灯", "复盘日志", "引导阶段总结、自我反思和学习记录。"],
+    ["yu", "隅", "对抗审查", "提出反例、边界和容易忽略的问题。"],
+  ];
 
   function byId(id) {
     return document.getElementById(id);
@@ -32,8 +33,10 @@
     const searchParams = new URLSearchParams(window.location.search);
     const token = searchParams.get("token");
     const surfaceSession = searchParams.get("pluginSurfaceSession");
+    const sessionPath = searchParams.get("sessionPath");
     if (token) url.searchParams.set("token", token);
     if (surfaceSession) url.searchParams.set("pluginSurfaceSession", surfaceSession);
+    if (sessionPath) url.searchParams.set("sessionPath", sessionPath);
     Object.entries(params || {}).forEach(([key, value]) => {
       if (value !== undefined && value !== null) {
         url.searchParams.set(key, String(value));
@@ -82,6 +85,29 @@
     return text || fallback;
   }
 
+  const PLACEHOLDER_TEXTS = new Set([
+    "当前学习目标",
+    "当前主题",
+    "当前学习主题",
+    "一次学习反思",
+    "个人学习建议",
+    "学习资源建议",
+    "继续当前学习进度",
+  ]);
+
+  function meaningfulText(value) {
+    const text = compact(value, "");
+    if (!text || PLACEHOLDER_TEXTS.has(text)) return "";
+    if (/^(current|default|placeholder)$/i.test(text)) return "";
+    return text;
+  }
+
+  function payloadEvidenceText(payload) {
+    return Array.isArray(payload.evidence)
+      ? payload.evidence.map((entry) => meaningfulText(entry && (entry.note || entry.topic || entry.summary))).filter(Boolean).join(" ")
+      : "";
+  }
+
   function statusClass(value) {
     if (value === "ready" || value === "loaded" || value === "completed" || value === "resource_pack_orchestrated") {
       return "education-status education-status--ready";
@@ -128,14 +154,31 @@
     ].join("");
   }
 
+  function renderHistory(items, title, renderItem) {
+    const history = Array.isArray(items) ? items.slice(1) : [];
+    if (history.length === 0) return "";
+    return [
+      '<details class="education-history">',
+      '<summary>' + escapeHtml(title + "（" + history.length + "）") + "</summary>",
+      '<div class="education-history__body">',
+      history.map(renderItem).join(""),
+      "</div>",
+      "</details>",
+    ].join("");
+  }
+
   function renderProfile(data) {
     const current = data && data.profile ? data.profile.current : null;
+    const versions = Array.isArray(data && data.profile && data.profile.items) ? data.profile.items : [];
     const dimensions = Array.isArray(current && current.dimensions) ? current.dimensions : [];
     if (dimensions.length === 0) {
       return renderEmpty("还没有学习画像。", "记录一个学习信号，Hana 会整理可持续的自我理解。");
     }
 
-    return '<div class="education-grid">' + dimensions.map((dimension) => {
+    return [
+      current && current.updatedAt ? '<div class="education-current-note">当前有效画像更新于 ' + escapeHtml(current.updatedAt) + "</div>" : "",
+      '<div class="education-grid">',
+      dimensions.map((dimension) => {
       const values = Array.isArray(dimension && dimension.values) ? dimension.values : [];
       const evidence = Array.isArray(dimension && dimension.evidence) ? dimension.evidence : [];
       return [
@@ -149,7 +192,13 @@
           : "",
         "</article>",
       ].join("");
-    }).join("") + "</div>";
+      }).join(""),
+      "</div>",
+      renderHistory(versions, "折叠历史画像", (item) => {
+        const snapshot = item && item.current ? item.current : item;
+        return '<div class="education-history__row">' + escapeHtml(snapshot && snapshot.updatedAt ? snapshot.updatedAt : "历史记录") + "</div>";
+      }),
+    ].join("");
   }
 
   function renderPaths(data) {
@@ -158,12 +207,13 @@
       return renderEmpty("还没有学习路径。", "生成路径后，这里会显示可以马上执行的下一步。");
     }
 
-    return '<div class="education-grid">' + items.map((item) => {
+    const renderPath = (item, isCurrent) => {
       const current = item && item.current ? item.current : {};
       const steps = Array.isArray(current.steps) ? current.steps : [];
       return [
         '<article class="education-item">',
         '<div class="education-item__meta">',
+        isCurrent ? '<span class="education-status education-status--ready">当前有效</span>' : '<span class="education-badge">历史</span>',
         '<span class="' + statusClass(current.status) + '">' + escapeHtml(statusText(current.status || "pending")) + "</span>",
         current.pathId ? '<span class="education-badge">Path ' + escapeHtml(current.pathId) + "</span>" : "",
         "</div>",
@@ -178,7 +228,8 @@
           : renderEmpty("这条路径还没有步骤。", "重新生成路径即可补齐。"),
         "</article>",
       ].join("");
-    }).join("") + "</div>";
+    };
+    return renderPath(items[0], true) + renderHistory(items, "折叠历史路径", (item) => renderPath(item, false));
   }
 
   function renderAssessments(data) {
@@ -187,13 +238,14 @@
       return renderEmpty("还没有评估记录。", "记录一次评估，把练习结果变成反思和调整。");
     }
 
-    return '<div class="education-grid">' + items.map((item) => {
+    const renderAssessment = (item, isCurrent) => {
       const current = item && item.current ? item.current : {};
       const masteryUpdates = Array.isArray(current.masteryUpdates) ? current.masteryUpdates : [];
       const errorPatterns = Array.isArray(current.errorPatterns) ? current.errorPatterns : [];
       return [
         '<article class="education-item">',
         '<div class="education-item__meta">',
+        isCurrent ? '<span class="education-status education-status--ready">当前评估</span>' : '<span class="education-badge">历史噪声</span>',
         current.assessmentId ? '<span class="education-badge">' + escapeHtml(current.assessmentId) + "</span>" : "",
         current.createdAt ? '<span class="education-badge">' + escapeHtml(current.createdAt) + "</span>" : "",
         "</div>",
@@ -206,7 +258,8 @@
           : "",
         "</article>",
       ].join("");
-    }).join("") + "</div>";
+    };
+    return renderAssessment(items[0], true) + renderHistory(items, "折叠历史评估", (item) => renderAssessment(item, false));
   }
 
   function renderResourcePacks(data) {
@@ -215,7 +268,7 @@
       return renderEmpty("还没有学习建议。", "生成建议后，这里会显示讲解、练习、阅读和实操如何挂到下一步。");
     }
 
-    return '<div class="education-grid">' + items.map((item) => {
+    const renderPack = (item, isCurrent) => {
       const current = item && item.current ? item.current : {};
       const delivery = current.delivery || {};
       const stageFiles = Array.isArray(delivery.stageFiles) ? delivery.stageFiles : [];
@@ -225,6 +278,7 @@
       return [
         '<article class="education-item">',
         '<div class="education-item__meta">',
+        isCurrent ? '<span class="education-status education-status--ready">当前建议</span>' : '<span class="education-badge">历史建议</span>',
         '<span class="' + statusClass(current.status) + '">' + escapeHtml(statusText(current.status || "pending_artifacts")) + "</span>",
         current.packId ? '<span class="education-badge">' + escapeHtml(current.packId) + "</span>" : "",
         delivery.protocol ? '<span class="education-badge">' + escapeHtml(delivery.protocol) + "</span>" : "",
@@ -240,7 +294,265 @@
           : '<div class="education-empty education-empty--inline"><strong>暂时没有可挂接材料</strong></div>',
         "</article>",
       ].join("");
-    }).join("") + "</div>";
+    };
+    return renderPack(items[0], true) + renderHistory(items, "折叠历史资源建议", (item) => renderPack(item, false));
+  }
+
+  function renderEvents(sidecar) {
+    const events = Array.isArray(sidecar && sidecar.state && sidecar.state.events) ? sidecar.state.events : [];
+    if (events.length === 0) {
+      return renderEmpty("还没有教育事件。", "显式按钮、建议采纳、资源机关和测试模式都会在这里留下可审查记录。");
+    }
+    const visibleEvents = events.slice(0, 5);
+    const renderEvent = (event, isHistory) => {
+      const threshold = event.threshold || {};
+      const badges = [
+        isHistory ? '<span class="education-badge">历史噪声</span>' : "",
+        event.triggerSource ? '<span class="education-badge">' + escapeHtml(event.triggerSource) + "</span>" : "",
+        threshold.level ? '<span class="education-badge">' + escapeHtml(threshold.level) + "</span>" : "",
+        threshold.testMode ? '<span class="education-status education-status--pending">测试模式</span>' : "",
+      ].join("");
+      const reasons = Array.isArray(event.reasons) ? event.reasons : [];
+      return [
+        '<article class="education-event">',
+        '<div class="education-event__head">',
+        '<span class="education-event__type">' + escapeHtml(event.type || "education_event") + "</span>",
+        badges,
+        "</div>",
+        '<p class="education-event__summary">' + escapeHtml(event.summary || "教育侧车记录了一次状态变化。") + "</p>",
+        reasons.length ? '<ul class="education-copy-list">' + reasons.map((reason) => "<li>" + escapeHtml(reason) + "</li>").join("") + "</ul>" : "",
+        "</article>",
+      ].join("");
+    };
+    return [
+      '<div class="education-event-list">',
+      visibleEvents.map((event) => renderEvent(event, false)).join(""),
+      "</div>",
+      renderHistory(events.slice(4), "折叠更早事件", (event) => renderEvent(event, true)),
+    ].join("");
+  }
+
+  function renderMemory(data) {
+    const hasLayeredMemory = data && (data.temporary || data.projection || data.hana);
+    if (hasLayeredMemory) {
+      const sidecar = data.temporary && data.temporary.sidecar ? data.temporary.sidecar : null;
+      const projection = data.projection || {};
+      const hana = data.hana || {};
+      const facts = Array.isArray(hana.recentFacts) ? hana.recentFacts : [];
+      const counts = projection.counts || {};
+      const sidecarEvents = sidecar && Array.isArray(sidecar.events) ? sidecar.events : [];
+      const activeStrategy = sidecar && sidecar.activeStrategy ? sidecar.activeStrategy : null;
+      const memoryStatus = hana.memory && hana.memory.available ? "hana facts.db readable" : hana.reason || "hana facts.db unavailable";
+      const factList = facts.length
+        ? '<ul class="education-copy-list">' + facts.slice(0, 5).map((fact) => {
+          const text = fact && (fact.fact || fact.text || fact.summary || fact.content || fact.id);
+          const tags = Array.isArray(fact && fact.tags) && fact.tags.length ? " [" + fact.tags.join(", ") + "]" : "";
+          return "<li>" + escapeHtml(String(text || JSON.stringify(fact)) + tags) + "</li>";
+        }).join("") + "</ul>"
+        : '<p class="education-panel__hint">' + escapeHtml(hana.reason || "No education facts returned by the original memory store yet.") + "</p>";
+      return [
+        '<div class="education-kv education-kv--wide">',
+        "<strong>interface</strong><span>/memory</span>",
+        "<strong>status</strong><span>" + escapeHtml(memoryStatus) + "</span>",
+        "</div>",
+        '<div class="education-grid education-grid--three">',
+        '<article class="education-item">',
+        '<div class="education-item__title">临时建议</div>',
+        '<p class="education-panel__hint">' + escapeHtml(activeStrategy ? activeStrategy.title || activeStrategy.id || "active strategy" : "No accepted sidecar strategy yet.") + "</p>",
+        '<div class="education-chip-list"><span class="education-chip">events: ' + sidecarEvents.length + "</span></div>",
+        "</article>",
+        '<article class="education-item">',
+        '<div class="education-item__title">教育画像投影</div>',
+        '<div class="education-kv education-kv--wide">',
+        "<strong>dimensions</strong><span>" + escapeHtml(counts.profileDimensions || 0) + "</span>",
+        "<strong>paths</strong><span>" + escapeHtml(counts.paths || 0) + "</span>",
+        "<strong>assessments</strong><span>" + escapeHtml(counts.assessments || 0) + "</span>",
+        "<strong>resources</strong><span>" + escapeHtml(counts.resourcePacks || 0) + "</span>",
+        "</div>",
+        "</article>",
+        '<article class="education-item">',
+        '<div class="education-item__title">Hana 长期记忆</div>',
+        '<div class="education-chip-list">',
+        '<span class="education-chip">' + escapeHtml(hana.memory && hana.memory.enabled ? "memory on" : "memory off") + "</span>",
+        '<span class="education-chip">' + escapeHtml(hana.memory && hana.memory.readOnly ? "read only" : "unknown mode") + "</span>",
+        "</div>",
+        factList,
+        "</article>",
+        "</div>",
+      ].join("");
+    }
+    const items = Array.isArray(data && data.items)
+      ? data.items
+      : Array.isArray(data && data.memories)
+        ? data.memories
+        : [];
+    const policy = data && (data.policy || data.memoryPolicy || data.status);
+    const header = [
+      '<div class="education-kv education-kv--wide">',
+      "<strong>接口</strong><span>/memory</span>",
+      "<strong>状态</strong><span>" + escapeHtml(policy || "已读取") + "</span>",
+      "</div>",
+    ].join("");
+    if (items.length === 0) {
+      return header + renderEmpty("记忆接口已返回，但没有可展示条目。", "这里不生成示例记忆，只显示 /memory 的真实返回。");
+    }
+    const renderItem = (item, isCurrent) => [
+      '<article class="education-item">',
+      '<div class="education-item__meta">',
+      isCurrent ? '<span class="education-status education-status--ready">当前记忆</span>' : '<span class="education-badge">历史记忆</span>',
+      item && item.kind ? '<span class="education-badge">' + escapeHtml(item.kind) + "</span>" : "",
+      item && item.updatedAt ? '<span class="education-badge">' + escapeHtml(item.updatedAt) + "</span>" : "",
+      "</div>",
+      '<div class="education-item__title">' + escapeHtml(item && (item.title || item.id || item.key || "记忆条目")) + "</div>",
+      '<p class="education-panel__hint">' + escapeHtml(item && (item.text || item.fact || item.summary || item.content || JSON.stringify(item))) + "</p>",
+      "</article>",
+    ].join("");
+    return header + renderItem(items[0], true) + renderHistory(items, "折叠历史记忆", (item) => renderItem(item, false));
+  }
+
+  function renderMemoryError(error) {
+    const message = error && error.message ? error.message : String(error);
+    return renderEmpty("记忆接口读取失败。", "/memory 返回真实错误：" + message);
+  }
+
+  function reflectionStatusText(value) {
+    const map = {
+      observing: "观察中",
+      emerging: "正在形成",
+      stable: "较稳定",
+    };
+    return map[value] || value || "观察中";
+  }
+
+  function renderReflection(data) {
+    const reflection = data && data.reflection ? data.reflection : null;
+    if (!reflection) {
+      return renderEmpty("还没有可用的学习反思。", "先生成画像、路径或评估，工作台会把它们合成第三者视角。");
+    }
+    const bubble = reflection.bubble || {};
+    const abilities = Array.isArray(reflection.abilities) ? reflection.abilities : [];
+    const reasonChain = Array.isArray(reflection.reasonChain) ? reflection.reasonChain : [];
+    const boundary = reflection.boundary || {};
+    return [
+      '<div class="education-reflection-layout">',
+      '<div class="education-reflection-bubble">',
+      '<span class="education-reflection-bubble__label">旁观提示</span>',
+      '<p>' + escapeHtml(bubble.text || "仍在观察这次学习。") + "</p>",
+      "</div>",
+      '<div class="education-ability-board" aria-label="能力观察">',
+      abilities.map((item) => [
+        '<div class="education-ability">',
+        '<div class="education-ability__head">',
+        '<strong>' + escapeHtml(item.label || item.key || "能力") + "</strong>",
+        '<span>' + escapeHtml(reflectionStatusText(item.status)) + "</span>",
+        "</div>",
+        '<div class="education-ability__track" aria-hidden="true"><span style="width: ' + Math.max(0, Math.min(100, Number(item.level) || 0)) + '%"></span></div>',
+        '<p>' + escapeHtml(item.hint || "") + "</p>",
+        Array.isArray(item.evidence) && item.evidence.length
+          ? '<div class="education-chip-list">' + item.evidence.map((entry) => '<span class="education-chip">' + escapeHtml(entry) + "</span>").join("") + "</div>"
+          : "",
+        "</div>",
+      ].join("")).join(""),
+      "</div>",
+      '<div class="education-reason-chain">',
+      reasonChain.map((item) => [
+        '<div class="education-reason-chain__item">',
+        '<span>' + escapeHtml(item.label || "") + "</span>",
+        '<strong>' + escapeHtml(item.value || "待观察") + "</strong>",
+        "</div>",
+      ].join("")).join(""),
+      "</div>",
+      '<div class="education-reflection-boundary">',
+      '<strong>边界</strong>',
+      '<p>' + escapeHtml(boundary.text || "学习反思镜只作为建议系统。") + "</p>",
+      '<div class="education-chip-list">',
+      '<span class="education-chip">' + escapeHtml(boundary.memoryText || boundary.memoryPolicy || "记忆策略待确认") + "</span>",
+      '<span class="education-chip">' + escapeHtml(boundary.resourceText || boundary.resourceGateMode || "资源机关待确认") + "</span>",
+      '<span class="education-chip">下一轮影响：' + escapeHtml(boundary.nextTurnAffects || "none") + "</span>",
+      "</div>",
+      "</div>",
+      "</div>",
+    ].join("");
+  }
+
+  function renderActiveStrategy(sidecar) {
+    const strategy = sidecar && sidecar.state ? sidecar.state.activeStrategy : null;
+    if (!strategy || !strategy.text || strategy.status !== "active") return "";
+    return [
+      '<div class="education-active-strategy" id="education-active-strategy">',
+      '<div class="education-active-strategy__meta">',
+      '<span class="education-badge">strategy: ' + escapeHtml(strategy.status) + "</span>",
+      '<span class="education-badge">' + escapeHtml(strategy.teacher || "teacher") + "</span>",
+      "</div>",
+      '<pre id="education-active-strategy-text">' + escapeHtml(strategy.text) + "</pre>",
+      '<div class="education-suggestion-card__actions">',
+      '<button type="button" class="education-button" data-education-strategy="copy">copy</button>',
+      '<button type="button" class="education-button" data-education-strategy="consume">used once</button>',
+      "</div>",
+      "</div>",
+    ].join("");
+  }
+
+  let teacherTemplateRoot = "";
+
+  function renderTeachers(templatesData) {
+    const templates = Array.isArray(templatesData && templatesData.templates) ? templatesData.templates : [];
+    return TEACHER_CARDS.map(([templateId, name, role, copy]) => {
+      const match = templateId ? templates.find((item) => item && item.id === templateId) : null;
+      return [
+      '<article class="education-teacher-card">',
+      '<div class="education-teacher-card__name">' + escapeHtml(name) + "</div>",
+      '<div class="education-teacher-card__role">' + escapeHtml(role) + "</div>",
+      "<p>" + escapeHtml(copy) + "</p>",
+      '<div class="education-teacher-card__files">config.yaml · identity.md · ishiki.md · public-ishiki.md · description.md · pinned.md</div>',
+      match ? '<div class="education-teacher-card__files">' + escapeHtml(match.id) + (match.compatible ? " · 原版规格完整" : " · 文件待补齐") + "</div>" : "",
+      "</article>",
+    ].join("");
+    }).join("");
+  }
+
+  function controlValue(id, fallback) {
+    const node = byId(id);
+    return node && "value" in node ? node.value : fallback;
+  }
+
+  function currentControlPayload() {
+    return {
+      thinkingIntensity: controlValue("education-thinking-intensity", "normal"),
+        resourceGateMode: controlValue("education-resource-gate-mode", "manual"),
+      memoryPolicy: controlValue("education-memory-policy", "profile_projection"),
+      suggestedTeacher: controlValue("education-suggested-teacher", "衡"),
+    };
+  }
+
+  function applySidecarState(sidecar) {
+    const state = sidecar && sidecar.state ? sidecar.state : {};
+    const values = {
+      "education-thinking-intensity": state.thinkingIntensity || "normal",
+      "education-resource-gate-mode": state.resourceGateMode || "manual",
+      "education-memory-policy": state.memoryPolicy || "profile_projection",
+      "education-suggested-teacher": state.suggestedTeacher || "衡",
+    };
+    Object.entries(values).forEach(([id, value]) => {
+      const node = byId(id);
+      if (node && "value" in node) node.value = value;
+    });
+    const controls = byId("education-controls-title")?.closest(".education-controls");
+    if (controls) controls.dataset.testMode = values["education-resource-gate-mode"] === "test_mode" ? "true" : "false";
+    const reasons = Array.isArray(state.lastTriggerReasons) ? state.lastTriggerReasons : [];
+    setSection(
+      "education-suggestion-audit",
+      [
+        renderActiveStrategy(sidecar),
+        '<div class="education-kv">',
+        "<strong>触发源</strong><span>" + escapeHtml(state.lastTriggerSource || "initial") + "</span>",
+        "<strong>资源机关</strong><span>" + escapeHtml(values["education-resource-gate-mode"]) + "</span>",
+        "<strong>记忆策略</strong><span>" + escapeHtml(values["education-memory-policy"]) + "</span>",
+        "<strong>建议角色</strong><span>" + escapeHtml(values["education-suggested-teacher"]) + "</span>",
+        "</div>",
+        reasons.length ? '<ul class="education-copy-list">' + reasons.map((reason) => "<li>" + escapeHtml(reason) + "</li>").join("") + "</ul>" : "",
+      ].join(""),
+    );
   }
 
   function setMetric(id, value) {
@@ -381,26 +693,56 @@
   function payloadFromForm() {
     const form = byId("education-action-form");
     const data = form ? new FormData(form) : new FormData();
-    const learningSignal = compact(data.get("learningSignal"), DEFAULTS.learningSignal);
-    const courseGoal = compact(data.get("courseGoal"), DEFAULTS.courseGoal);
-    const topic = compact(data.get("topic"), courseGoal || DEFAULTS.topic);
-    const evidenceText = compact(data.get("evidence"), DEFAULTS.evidence);
-    const resourceTitle = compact(data.get("resourceTitle"), DEFAULTS.resourceTitle);
+    const learningSignal = compact(data.get("learningSignal"), "");
+    const courseGoal = compact(data.get("courseGoal"), "");
+    const topic = compact(data.get("topic"), "");
+    const evidenceText = compact(data.get("evidence"), "");
+    const resourceTitle = compact(data.get("resourceTitle"), "");
     const requestedArtifacts = data.getAll("requestedArtifacts").map(String).filter(Boolean);
+    const sessionPath = new URLSearchParams(window.location.search).get("sessionPath") || "";
     return {
       studentId: INTERNAL_STUDENT_ID,
-      learningSignal,
-      courseGoal,
-      topic,
-      evidence: [{
-        topic,
-        score: 0,
-        maxScore: 1,
-        note: evidenceText,
-      }],
-      resourceTitle,
-      requestedArtifacts: requestedArtifacts.length ? requestedArtifacts : DEFAULTS.requestedArtifacts,
+      ...(sessionPath ? { sessionPath } : {}),
+      ...(learningSignal ? { learningSignal } : {}),
+      ...(courseGoal ? { courseGoal } : {}),
+      ...(topic ? { topic } : {}),
+      ...(evidenceText ? {
+        evidence: [{
+          topic: topic || courseGoal || learningSignal,
+          score: 0,
+          maxScore: 1,
+          note: evidenceText,
+        }],
+      } : {}),
+      ...(resourceTitle ? { resourceTitle } : {}),
+      ...(requestedArtifacts.length ? { requestedArtifacts } : {}),
+      ...currentControlPayload(),
     };
+  }
+
+  function validateActionPayload(action, payload) {
+    const missing = [];
+    const signal = meaningfulText(payload.learningSignal || payload.conversationText || payload.summary);
+    const goal = meaningfulText(payload.courseGoal || payload.goal);
+    const topic = meaningfulText(payload.topic);
+    const evidence = payloadEvidenceText(payload);
+    const resourceTitle = meaningfulText(payload.resourceTitle || payload.title);
+    if (!signal && !goal && !topic && !evidence) {
+      missing.push("学习信号、目标、主题或证据");
+    }
+    if (action === "bootstrap" && !(signal && (goal || topic || evidence))) {
+      missing.push("real learning signal + goal/topic/evidence");
+    }
+    if (action === "path" && !goal && !topic) {
+      missing.push("当前学习目标或主题");
+    }
+    if (action === "assessment" && !evidence) {
+      missing.push("证据");
+    }
+    if (action === "resource-pack" && !(resourceTitle && (topic || goal || signal || evidence))) {
+      missing.push("资源标题、主题或目标");
+    }
+    return Array.from(new Set(missing));
   }
 
   function bindNavigation() {
@@ -427,11 +769,20 @@
       button.addEventListener("click", async function () {
         const action = this.getAttribute("data-education-action") || "bootstrap";
         const label = ACTION_LABELS[action] || "执行";
+        const payload = payloadFromForm();
+        const missing = validateActionPayload(action, payload);
+        if (missing.length) {
+          setActionStatus("请先填写：" + missing.join("、"), "error");
+          setStatusLine("空输入不会写入教育工作台；请补充真实学习信号后再执行。");
+          const firstField = byId("education-learning-signal");
+          if (firstField && typeof firstField.focus === "function") firstField.focus();
+          return;
+        }
         setActionBusy(true, action);
         setActionStatus(label + "中", "loading");
         setStatusLine("Hana 正在把学习信号整理成工作区数据。");
         try {
-          await postJson(apiUrl(base, "/actions/" + action), payloadFromForm());
+          await postJson(apiUrl(base, "/actions/" + action), payload);
           setActionStatus(label + "完成", "success");
           setStatusLine("已更新学习工作区，可以继续查看下一步。");
           await refreshData(base);
@@ -446,24 +797,154 @@
     });
   }
 
-  function bindSuggestionActions() {
+  function bindControlActions(base) {
+    const save = byId("education-save-controls");
+    if (save && save.dataset.bound !== "true") {
+      save.dataset.bound = "true";
+      save.addEventListener("click", async function () {
+        setActionStatus("正在保存教育策略", "loading");
+        try {
+          const state = await postJson(apiUrl(base, "/sidecar/state"), {
+            studentId: INTERNAL_STUDENT_ID,
+            ...payloadFromForm(),
+            triggerReasons: ["用户显式保存教育工作台控制项。"],
+          });
+          applySidecarState(state);
+          setSection("education-events-section", renderEvents(state));
+          await refreshData(base);
+          setActionStatus("教育策略已保存", "success");
+          setStatusLine("教育侧车会按当前策略观察，不直接改写 Hana 人格。");
+        } catch (error) {
+          const message = error && error.message ? error.message : String(error);
+          setActionStatus("保存策略失败：" + message, "error");
+        }
+      });
+    }
+    ["education-thinking-intensity", "education-resource-gate-mode", "education-memory-policy", "education-suggested-teacher"].forEach((id) => {
+      const node = byId(id);
+      if (node && node.dataset.bound !== "true") {
+        node.dataset.bound = "true";
+        node.addEventListener("change", function () {
+          const controls = byId("education-controls-title")?.closest(".education-controls");
+          if (controls) controls.dataset.testMode = controlValue("education-resource-gate-mode", "manual") === "test_mode" ? "true" : "false";
+        });
+      }
+    });
+  }
+
+  function bindTeacherActions() {
+    const button = byId("education-open-teacher-folder");
+    if (!button || button.dataset.bound === "true") return;
+    button.dataset.bound = "true";
+    button.addEventListener("click", function () {
+      let opener = window.platform || window.hana;
+      try {
+        opener = opener || (window.parent && (window.parent.platform || window.parent.hana));
+      } catch {
+        opener = opener || null;
+      }
+      if (teacherTemplateRoot && opener && typeof opener.openFolder === "function") {
+        Promise.resolve(opener.openFolder(teacherTemplateRoot)).then(() => {
+          setActionStatus("已请求打开角色模板目录", "success");
+        }).catch((error) => {
+          setActionStatus("无法直接打开目录：" + (error && error.message ? error.message : String(error)), "error");
+          setStatusLine("角色模板目录：" + teacherTemplateRoot);
+        });
+        return;
+      }
+      setActionStatus("当前环境不能直接打开目录，已显示模板路径", "neutral");
+      setStatusLine("角色模板目录：" + (teacherTemplateRoot || "plugins/education-core/agent-templates"));
+    });
+  }
+
+  function bindMemoryActions(base) {
+    const refresh = byId("education-refresh-memory");
+    if (!refresh || refresh.dataset.bound === "true") return;
+    refresh.dataset.bound = "true";
+    refresh.addEventListener("click", async function () {
+      refresh.disabled = true;
+      setSection("education-memory-section", '<div class="education-loading">正在读取 /memory...</div>');
+      try {
+        const memory = await fetchJson(apiUrl(base, "/memory", { studentId: INTERNAL_STUDENT_ID }));
+        setSection("education-memory-section", renderMemory(memory));
+        setActionStatus("记忆管理已刷新", "success");
+      } catch (error) {
+        setSection("education-memory-section", renderMemoryError(error));
+        setActionStatus("记忆读取失败：" + (error && error.message ? error.message : String(error)), "error");
+      } finally {
+        refresh.disabled = false;
+      }
+    });
+  }
+
+  function bindSuggestionActions(base) {
     const card = byId("education-suggestion-card");
     const buttons = card ? card.querySelectorAll("[data-education-suggestion]") : document.querySelectorAll("[data-education-suggestion]");
     buttons.forEach((button) => {
       if (button.dataset.bound === "true") return;
       button.dataset.bound = "true";
-      button.addEventListener("click", function () {
+      button.addEventListener("click", async function () {
         const action = this.getAttribute("data-education-suggestion");
         if (action === "accept") {
           if (card) card.dataset.state = "accepted";
           setActionStatus("已采纳：下一轮只加入一条短暂学习策略", "success");
           setStatusLine("建议已采纳，只影响下一轮辅导策略，不写入 Hana 人格。");
           setText("education-suggestion-action", "已采纳：下一轮请 Hana 小步解释、给短例子，并以一道微练习收束。");
+        } else {
+          if (card) card.dataset.state = "dismissed";
+          setActionStatus("已暂不使用：保留当前画像和路径", "neutral");
+          setStatusLine("这条建议先放下，学习工作台仍会继续观察后续信号。");
+        }
+        try {
+          const state = await postJson(apiUrl(base, "/sidecar/suggestion"), {
+            studentId: INTERNAL_STUDENT_ID,
+            action,
+            ...payloadFromForm(),
+          });
+          applySidecarState(state);
+          setSection("education-events-section", renderEvents(state));
+          await refreshData(base);
+          bindStrategyActions(base);
+        } catch (error) {
+          const message = error && error.message ? error.message : String(error);
+          setActionStatus("建议状态保存失败：" + message, "error");
+        }
+      });
+    });
+  }
+
+  function bindStrategyActions(base) {
+    document.querySelectorAll("[data-education-strategy]").forEach((button) => {
+      if (button.dataset.bound === "true") return;
+      button.dataset.bound = "true";
+      button.addEventListener("click", async function () {
+        const action = this.getAttribute("data-education-strategy");
+        const textNode = byId("education-active-strategy-text");
+        const text = textNode ? textNode.textContent || "" : "";
+        if (action === "copy") {
+          try {
+            await navigator.clipboard.writeText(text);
+            setActionStatus("strategy copied", "success");
+          } catch {
+            setActionStatus("copy unavailable; strategy remains visible", "neutral");
+          }
           return;
         }
-        if (card) card.dataset.state = "dismissed";
-        setActionStatus("已暂不使用：保留当前画像和路径", "neutral");
-        setStatusLine("这条建议先放下，学习工作台仍会继续观察后续信号。");
+        try {
+          const state = await postJson(apiUrl(base, "/sidecar/strategy"), {
+            studentId: INTERNAL_STUDENT_ID,
+            action: "consume",
+          });
+          applySidecarState(state);
+          setSection("education-events-section", renderEvents(state));
+          await refreshData(base);
+          bindStrategyActions(base);
+          setActionStatus("strategy marked as used once", "success");
+          setStatusLine("The education strategy was consumed once and will stay visible in the audit event stream.");
+        } catch (error) {
+          const message = error && error.message ? error.message : String(error);
+          setActionStatus("strategy update failed: " + message, "error");
+        }
       });
     });
   }
@@ -474,12 +955,22 @@
       fetchJson(apiUrl(base, "/paths", { studentId: INTERNAL_STUDENT_ID })),
       fetchJson(apiUrl(base, "/assessments", { studentId: INTERNAL_STUDENT_ID })),
       fetchJson(apiUrl(base, "/resource-packs", { studentId: INTERNAL_STUDENT_ID })),
+      fetchJson(apiUrl(base, "/sidecar", { studentId: INTERNAL_STUDENT_ID })),
+      fetchJson(apiUrl(base, "/reflection", { studentId: INTERNAL_STUDENT_ID })),
+      fetchJson(apiUrl(base, "/teacher-templates")),
     ]);
+    const memoryResult = await fetchJson(apiUrl(base, "/memory", { studentId: INTERNAL_STUDENT_ID }))
+      .then((data) => ({ ok: true, data }))
+      .catch((error) => ({ ok: false, error }));
 
     const profile = results[0];
     const paths = results[1];
     const assessments = results[2];
     const resourcePacks = results[3];
+    const sidecar = results[4];
+    const reflection = results[5];
+    const teacherTemplates = results[6];
+    teacherTemplateRoot = teacherTemplates && teacherTemplates.root ? teacherTemplates.root : "";
 
     setMetric("education-stat-profile", Array.isArray(profile && profile.profile && profile.profile.current && profile.profile.current.dimensions) ? profile.profile.current.dimensions.length : 0);
     setMetric("education-stat-paths", Array.isArray(paths && paths.items) ? paths.items.length : 0);
@@ -494,6 +985,12 @@
     setSection("education-paths-section", renderPaths(paths));
     setSection("education-assessments-section", renderAssessments(assessments));
     setSection("education-resource-packs-section", renderResourcePacks(resourcePacks));
+    setSection("education-events-section", renderEvents(sidecar));
+    setSection("education-reflection-section", renderReflection(reflection));
+    setSection("education-teachers-section", renderTeachers(teacherTemplates));
+    setSection("education-memory-section", memoryResult.ok ? renderMemory(memoryResult.data) : renderMemoryError(memoryResult.error));
+    applySidecarState(sidecar);
+    bindStrategyActions(base);
     updateLearningQuestions(profile, paths, assessments, resourcePacks);
     updateSuggestionCard(profile, paths, assessments, resourcePacks);
     setStatusLine("我的学习工作区已同步。");
@@ -503,7 +1000,10 @@
     const base = pluginBasePath();
     bindNavigation();
     bindActions(base);
-    bindSuggestionActions();
+    bindControlActions(base);
+    bindSuggestionActions(base);
+    bindTeacherActions();
+    bindMemoryActions(base);
 
     try {
       await refreshData(base);
@@ -515,6 +1015,8 @@
       setSection("education-paths-section", fallback);
       setSection("education-assessments-section", fallback);
       setSection("education-resource-packs-section", fallback);
+      setSection("education-reflection-section", fallback);
+      setSection("education-memory-section", fallback);
       setActionStatus("读取失败：" + message, "error");
       setStatusLine("暂时无法读取学习工作区数据。");
     }

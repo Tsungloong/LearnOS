@@ -979,7 +979,11 @@ export class PluginManager {
       const agentId = (typeof request?.agentId === "string" && request.agentId)
         ? request.agentId
         : (c.req.header("X-Hana-Agent-Id") || null);
+      const sessionPath = (typeof request?.sessionPath === "string" && request.sessionPath)
+        ? request.sessionPath
+        : null;
       c.set("agentId", agentId);
+      c.set("sessionPath", sessionPath);
       c.set("pluginRequestContext", createPluginRouteRequestContext({
         pluginCtx: ctx,
         accessLevel: entry.accessLevel,
@@ -987,6 +991,7 @@ export class PluginManager {
         sensitiveCapabilities: entry.sensitiveCapabilities,
         principal: request?.principal || null,
         agentId,
+        sessionPath,
       }));
     };
 

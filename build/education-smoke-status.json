@@ -1,59 +1,57 @@
 {
-  "generatedAt": "2026-06-14T15:09:28.788Z",
-  "manualStatus": "blocked",
+  "generatedAt": "2026-06-15T14:46:38.202Z",
+  "manualStatus": "not-run",
   "sourceOfTruth": "manual-checklist",
   "prerequisites": [
-    "PASS: Visual Studio Build Tools / MSVC x64 installed via winget; npm run build:windows-sandbox-helper compiled dist-sandbox/win-x64/hana-win-sandbox.exe.",
-    "PASS: npm run test:education completed successfully: 66 test files passed, 745 tests passed.",
-    "PASS: npm run dev:renderer started Vite on 127.0.0.1:5173; evidence: build/p0-smoke-logs/dev-renderer.out.log.",
-    "PASS: npm run start:vite launched Electron + server 0.312.20 on 127.0.0.1:14500; evidence: build/p0-smoke-logs/start-vite.out.log and C:\\Users\\Li\\.hanako-dev\\server-info.json.",
-    "PASS: /api/health returned 200 status ok; /api/plugins/pages returned 200 and contained education-core; user reported the UI was visible.",
-    "PASS: Windows installer was rebuilt after vendor/git-portable was present. dist/HanaAgent-0.312.20-Windows-x64.exe was regenerated at 2026-06-14T15:52:50Z with size 539933617 bytes; latest.yml matches that size and sha512. 7za listing of the final installer confirms resources/git/cmd/git.exe, resources/git/bin/bash.exe, resources/server/hana-server.exe, and resources/app.asar are present."
+    "Run npm run test:education",
+    "Run npm run dev:renderer in one terminal and keep it alive",
+    "Run npm run start:vite in another terminal",
+    "Follow docs/testing/education-smoke-checklist.md around the conversation-bound education-core workbench"
   ],
   "steps": [
     {
-      "name": "新建 Agent",
-      "status": "blocked",
-      "evidence": "Electron UI booted and /api/health returned current agent Hanako, but no manual clickthrough evidence was captured for creating a new education Agent.",
-      "notes": "Release sign-off remains blocked until this step is executed in the UI and the created Agent/session evidence is recorded."
+      "name": "打开教育工作台",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
     },
     {
-      "name": "开记忆",
-      "status": "blocked",
-      "evidence": "Server startup log shows memoryTicker and memory compilation for Hanako, but no manual evidence was captured for enabling memory and writing/reading a test memory in the education flow.",
-      "notes": "Do not count startup memory initialization as the manual smoke step."
+      "name": "建立学习画像投影",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
     },
     {
-      "name": "分析画像",
-      "status": "blocked",
-      "evidence": "education-core plugin loaded and plugin pages API contains education-core, but no manual profile-analysis result was captured from the UI.",
-      "notes": "Covered by automated education matrix, but the checklist requires a real manual UI result."
+      "name": "生成学习路径和评估",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
     },
     {
-      "name": "生成路径",
-      "status": "blocked",
-      "evidence": "education-core plugin loaded; no manual learning-path generation output was captured.",
-      "notes": "Needs one UI/manual run with generated path evidence."
+      "name": "查看反思镜和能力差异",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
     },
     {
-      "name": "触发 automation",
-      "status": "blocked",
-      "evidence": "Server scheduler/cron started, but no education event or time-driven automation trigger was manually verified in this run.",
-      "notes": "Needs one successful education automation trigger with evidence."
+      "name": "触发严格阈值的侧边建议",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
     },
     {
-      "name": "Bridge 发消息",
-      "status": "blocked",
-      "evidence": "Bridge manager initialized in server logs, but no outbound Bridge message, session association, or receipt was manually verified.",
-      "notes": "Needs a real Bridge delivery or explicit environment blocker evidence."
+      "name": "采纳一次性下一轮策略",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
     },
     {
-      "name": "交付资源包",
-      "status": "blocked",
-      "evidence": "No education resource package generation/view/write artifact was captured in this run.",
-      "notes": "Needs one full resource package delivery loop before the smoke can be marked passed."
+      "name": "确认策略消费且不污染长期记忆",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
     }
   ],
-  "overallNotes": "2026-06-14 local Windows wrap-up: native MSVC build environment is installed, windows sandbox helper builds, education automated matrix passes, Electron starts successfully, the UI is visible, the server is healthy, and education-core is registered. The installed app self-check initially failed because the first installer lacked resources/git; the local install directory was repaired with PortableGit and then self-check plus server readiness passed. A replacement Windows installer was rebuilt with ELECTRON_BUILDER_COMPRESSION_LEVEL=1 and verified to contain PortableGit, app.asar, and hana-server.exe. The seven education business smoke steps were not each executed manually with evidence, so the manual gate is intentionally blocked instead of passed.",
-  "blocker": "Manual education smoke is not fully signed off: run the seven checklist steps in docs/testing/education-smoke-checklist.md and record per-step UI/API/artifact evidence. Installer packaging is no longer the blocker for this run; the remaining blocker is per-step manual UI evidence."
+  "overallNotes": "",
+  "blocker": ""
 }

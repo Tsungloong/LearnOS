@@ -1,50 +1,48 @@
-# 教育版冒烟清单
+# 教育主线实机冒烟清单
 
-本清单用于围绕教育版主链路执行人工验收，并与 `npm run test:education` 的分层测试矩阵配合收口。
+本清单用于验证教育核心插件是否真正进入对话式学习闭环。验收对象只有一个：当前用户同时也是学习者，默认 `studentId=self`。不要把首版验收改成教师端、班级端、资源中心或另起产品骨架。
 
 ## 验收前准备
 
-- 先运行 `npm run test:education`，确认教育版 RC gate 的分层测试矩阵已执行。
-- 先运行 `npm run dev:renderer`，并保持前端开发服务存活。
-- 再运行 `npm run start:vite`，让 Electron 连接到当前 renderer。
-- 运行 `npm run smoke:education`，生成 `build/education-smoke-status.json` 作为人工验收记录模板。
-- 若尚未实际执行手工验收，状态应保持 `not-run`；若被环境阻塞，标记为 `blocked` 并写明原因。
+- 先运行 `npm run test:education`，确认教育分层矩阵通过。
+- 运行 `npm run smoke:education`，生成 `build/education-smoke-status.json`。
+- 运行 `npm run dev:renderer` 并保持 Vite 渲染器存活。
+- 运行 `npm run start:vite` 启动 Electron。
+- 如果无法启动本机 UI，状态应保持 `not-run` 或标记 `blocked`，并写明阻塞原因。
 
-## 主链路步骤
+## 主线步骤
 
-1. 新建 Agent
-   确认可以创建用于教育场景的 Agent，并能进入会话。
-2. 开记忆
-   确认 Agent 可以打开 memory，并能写入和读取基础记忆。
-3. 分析画像
-   触发教育画像分析能力，确认得到结构化画像结果并能回写插件侧数据。
-4. 生成路径
-   触发学习路径规划，确认输出阶段化路径或可执行步骤。
-5. 触发 automation
-   验证教育事件或时间驱动 automation 至少成功触发一次，且不破坏原版 automation。
-6. Bridge 发消息
-   验证通过 Bridge 触达外部消息链路，确认消息触发、会话关联或回执符合预期。
-7. 交付资源包
-   验证教育资源包或学习包可以完成一次交付闭环，包括生成、查看或落盘。
+1. 打开教育工作台
+   在对话所在会话中进入教育工作台，确认页面显示当前学习者为 `self`，并能看到画像、路径、评估、资源建议、事件流、记忆管理、反思镜等区域。
+
+2. 建立学习画像投影
+   输入或触发一段真实学习信号，例如“我是计算机专业学生，正在学 TypeScript 泛型，容易把 `T extends keyof U` 的约束关系理解错”。确认工作台生成不少于 6 个画像维度，并且画像只作为 education-core 的结构化投影，不默认写入 HanaAgent 长期人格。
+
+3. 生成学习路径和评估
+   通过显式按钮或工作台动作生成学习路径和评估记录。确认路径有下一步动作，评估能记录薄弱点或错误模式，并能回流到画像/能力差异展示。
+
+4. 查看反思镜和能力差异
+   打开“从旁观视角看这次学习”区域，确认能看到温情但理性的气泡提示、6 项能力差异条、原因链和边界说明。这里应给用户第三者视角，而不是重复普通聊天回答。
+
+5. 触发严格阈值的侧边建议
+   在 `strict_review` 下，确认不会因为几句话自动推送资源。只有在明确学习意图、薄弱证据、复杂问题或显式按钮同时成立时，侧边学习卡片才提出建议。若使用 `test_mode`，必须在界面和状态中显式标注“测试模式降低阈值”。
+
+6. 采纳一次性下一轮策略
+   点击采纳侧边建议，确认系统注册一次性 next-turn strategy，策略应带有教育核心插件来源、当前主题、建议教师视角和边界说明。它只影响下一轮，不直接改写 HanaAgent 人格设定。
+
+7. 确认策略消费且不污染长期记忆
+   发送下一轮对话后，确认策略状态变为 `consumed`，事件流记录 `next_turn_context_consumed`。若记忆策略不是 `confirm_long_term` 且用户未确认，不应写入长期记忆；临时建议只保留在侧边卡片和教育工作台事件中。
 
 ## 记录要求
 
-- 每一步都要记录 `status / evidence / notes`，来源统一落到 `build/education-smoke-status.json`。
-- 未执行时保持 `not-run`，不要伪造“已通过”。
-- 若 `npm run start:vite` 未实际跑通，release candidate 中的人工验收状态必须保持 `not-run` 或 `blocked`。
-- 若存在限制，请同步更新 `build/education-release-candidate.md` 里的 known limitations，并说明证据来源。
+- 每一步都要在 `build/education-smoke-status.json` 写入 `status / evidence / notes`。
+- evidence 应包含至少一种可复核证据：截图、URL、接口返回、日志片段、生成文件路径或明确的操作结果。
+- 未执行时保持 `not-run`，不要把自动化测试通过冒充为实机通过。
+- 如果任何步骤阻塞，`manualStatus` 标记为 `blocked`，并写清楚 blocker。
 
-## 本次执行记录（2026-06-14）
+## 通过标准
 
-- Windows 原生编译环境已补齐：Visual Studio Build Tools / MSVC x64 已安装，`npm run build:windows-sandbox-helper` 已生成 `dist-sandbox/win-x64/hana-win-sandbox.exe`。
-- 自动化 gate 已执行：`npm run test:education` 通过，结果为 66 个测试文件、745 个测试用例通过。
-- 本机 Electron smoke 已跑通：`npm run dev:renderer` 与 `npm run start:vite` 已启动，用户已确认见到 UI；`/api/health` 返回 200，`/api/plugins/pages` 包含 `education-core`。
-- Windows installer 已完成修正版重打包：初版安装后自检失败，根因为安装目录缺少 `resources/git/cmd/git.exe` 与 `resources/git/bin/bash.exe`。已用 `dist/win-unpacked/resources/git` 修复本机安装目录并确认 packaged app 自检通过、server ready。随后用 `ELECTRON_BUILDER_COMPRESSION_LEVEL=1` 重打 `dist/HanaAgent-0.312.20-Windows-x64.exe`，`latest.yml` 记录 size `539933617`，`7za l` 最终安装包确认包含 `resources/git/cmd/git.exe`、`resources/git/bin/bash.exe`、`resources/server/hana-server.exe` 与 `resources/app.asar`。
-- 教育主链路 7 步尚未逐项人工操作并记录 UI/API/产物证据，因此 `build/education-smoke-status.json` 当前标记为 `blocked`，不能标记为 `passed`。
-
-## release candidate 通过标准
-
-- `npm run test:education` 已执行，且结果可追溯。
-- `npm run dev:renderer` 与 `npm run start:vite` 已按顺序执行。
-- 上述 7 个教育主链路步骤完成一次人工验收，并在状态文件中留下证据。
-- `build/education-smoke-status.json` 不再是 `not-run`，且 release candidate 已引用最新状态来源。
+- `npm run test:education` 通过。
+- Electron 实机入口可以打开教育工作台。
+- 上述 7 步至少完成一次端到端记录。
+- `build/education-smoke-status.json` 不再是 `not-run`，且 release candidate 引用的是最新状态。

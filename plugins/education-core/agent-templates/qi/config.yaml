@@ -1,0 +1,7 @@
+agent:
+  name: 启
+  yuan: hanako
+memory:
+  enabled: true
+experience:
+  enabled: true

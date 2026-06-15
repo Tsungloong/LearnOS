@@ -13,6 +13,11 @@ export const parameters = {
     conversationText: { type: "string" },
     summary: { type: "string" },
     assessmentResult: { type: "object" },
+    memoryPolicy: {
+      type: "string",
+      enum: ["temporary_only", "profile_projection", "confirm_long_term"],
+    },
+    memoryConfirmed: { type: "boolean" },
   },
   required: [],
 };
@@ -38,12 +43,22 @@ export async function execute(input: any = {}, ctx: any = {}) {
       fact,
       tags: ["education", "education.profile", `student:${extracted.profile.studentId}`],
     }));
-  const syncResult = await ctx.bus?.request?.("agent:memory-write", {
-    agentId: ctx.agentId,
-    sessionPath: ctx.sessionPath || null,
-    facts,
-    pins: extracted.pinCandidates,
-  });
+  const memoryPolicy = input.memoryPolicy === "temporary_only" || input.memoryPolicy === "confirm_long_term"
+    ? input.memoryPolicy
+    : "profile_projection";
+  const shouldWriteLongTerm = memoryPolicy === "confirm_long_term" && input.memoryConfirmed === true;
+  const syncResult = shouldWriteLongTerm
+    ? await ctx.bus?.request?.("agent:memory-write", {
+      agentId: ctx.agentId,
+      sessionPath: ctx.sessionPath || null,
+      facts,
+      pins: extracted.pinCandidates,
+    })
+    : {
+      skipped: true,
+      reason: memoryPolicy === "confirm_long_term" ? "long_term_memory_requires_confirmation" : "education_profile_projection_only",
+      memoryPolicy,
+    };
   ctx.bus?.emit?.({
     type: EDUCATION_PROFILE_UPDATED,
     studentId: extracted.profile.studentId,
@@ -54,6 +69,7 @@ export async function execute(input: any = {}, ctx: any = {}) {
     memoryFacts: facts,
     pinCandidates: extracted.pinCandidates,
     memorySync: syncResult || null,
+    memoryPolicy,
   }, ctx.sessionPath || null);
 
   return createPlaceholderToolResult("analyze-student-profile", {
@@ -63,5 +79,6 @@ export async function execute(input: any = {}, ctx: any = {}) {
     memoryFacts: facts,
     pinCandidates: extracted.pinCandidates,
     memorySync: syncResult || null,
+    memoryPolicy,
   });
 }

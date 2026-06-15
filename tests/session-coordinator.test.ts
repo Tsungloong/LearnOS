@@ -38,6 +38,7 @@ import { VisionBridge, VISION_CONTEXT_START } from "../core/vision-bridge.ts";
 import { createUsageLedger } from "../lib/llm/usage-ledger.ts";
 import { BrowserManager } from "../lib/browser/browser-manager.ts";
 import { DEEPSEEK_ROLEPLAY_REASONING_PATCH_EXPERIMENT_ID } from "../lib/experiments/registry.ts";
+import { SESSION_NEXT_TURN_CONTEXT_CONSUMED } from "../shared/session-turn-context-events.ts";
 
 const PNG_BASE64 = "iVBORw0KGgo=";
 
@@ -168,7 +169,7 @@ describe("SessionCoordinator", () => {
       }),
       getSkills: () => null,
       buildTools: () => ({ tools: [], customTools: [] }),
-      emitEvent: vi.fn(),
+      emitEvent: () => {},
       getHomeCwd: () => oldCwd,
       agentIdFromSessionPath: () => "hana",
       switchAgentOnly: async () => {},
@@ -257,6 +258,107 @@ describe("SessionCoordinator", () => {
       rebuildSystemPrompt: true,
     });
     expect(order).toEqual(["prompt", "create", "refresh"]);
+  });
+
+  it("consumes registered next-turn context exactly once for a desktop session prompt", async () => {
+    const agentsDir = path.join(tempDir, "agents");
+    const sessionPath = path.join(agentsDir, "hana", "sessions", "next-turn.jsonl");
+    fs.mkdirSync(path.dirname(sessionPath), { recursive: true });
+    const sessionMgr = {
+      getCwd: () => tempDir,
+      getSessionFile: () => sessionPath,
+    };
+    let contextHandler: any = null;
+    let injectedDuringPrompt: any = null;
+    const session = {
+      sessionManager: { getSessionFile: () => sessionPath },
+      subscribe: vi.fn(() => vi.fn()),
+      prompt: vi.fn(async () => {
+        injectedDuringPrompt = await contextHandler({
+          messages: [{ role: "user", content: "继续学习" }],
+        });
+      }),
+      model: { id: "text-model", provider: "test", input: ["text"] },
+      setActiveToolsByName: vi.fn(),
+    };
+    const agent = {
+      id: "hana",
+      sessionDir: path.dirname(sessionPath),
+      memoryMasterEnabled: true,
+      sessionMemoryEnabled: true,
+      setMemoryEnabled: vi.fn(),
+      buildSystemPrompt: () => "BASE",
+      tools: [],
+    };
+    createAgentSessionMock.mockResolvedValueOnce({ session });
+    sessionManagerCreateMock.mockReturnValueOnce(sessionMgr);
+    const emitEvent = vi.fn();
+    const coordinator = new SessionCoordinator({
+      agentsDir,
+      getAgent: () => agent,
+      getActiveAgentId: () => "hana",
+      getModels: () => ({
+        currentModel: { id: "text-model", provider: "test", input: ["text"] },
+        authStorage: {},
+        modelRegistry: {},
+        resolveThinkingLevel: () => "medium",
+      }),
+      getResourceLoader: () => ({
+        getSystemPrompt: () => "BASE",
+        getAppendSystemPrompt: () => [],
+        getExtensions: () => ({ extensions: [], errors: [] }),
+        getSkills: () => ({ skills: [], diagnostics: [] }),
+        getAgentsFiles: () => ({ agentsFiles: [] }),
+      }),
+      getSkills: () => null,
+      buildTools: () => ({ tools: [], customTools: [] }),
+      emitEvent,
+      getHomeCwd: () => tempDir,
+      agentIdFromSessionPath: () => "hana",
+      switchAgentOnly: async () => {},
+      getConfig: () => ({}),
+      getPrefs: () => ({ getThinkingLevel: () => "medium" }),
+      getAgents: () => new Map(),
+      getActivityStore: () => null,
+      getAgentById: () => agent,
+      listAgents: () => [],
+    });
+
+    await coordinator.createSession(null, tempDir, true, null, {
+      agent,
+    });
+    const resourceLoader = createAgentSessionMock.mock.calls.at(-1)[0].resourceLoader;
+    const turnExtension = resourceLoader.getExtensions().extensions.find((entry) => entry.path === "hana-desktop-session-turn-context");
+    [contextHandler] = turnExtension.handlers.get("context");
+
+    expect(coordinator.setNextTurnContext(sessionPath, {
+      beforeUser: "教育侧车策略",
+      metadata: { pluginId: "education-core", kind: "education-sidecar-strategy", strategyId: "strategy-1" },
+    }, {
+      ownerPluginId: "education-core",
+      kind: "education-sidecar-strategy",
+    })).toMatchObject({ ok: true, registered: true });
+
+    await coordinator.promptSession(sessionPath, "继续学习", {});
+    expect(injectedDuringPrompt.messages[0].content).toContain("教育侧车策略");
+    expect(injectedDuringPrompt.messages[0].content).toContain("继续学习");
+
+    expect(emitEvent).toHaveBeenCalledWith(expect.objectContaining({
+      type: SESSION_NEXT_TURN_CONTEXT_CONSUMED,
+      ownerPluginId: "education-core",
+      kind: "education-sidecar-strategy",
+      metadata: expect.objectContaining({
+        pluginId: "education-core",
+        kind: "education-sidecar-strategy",
+        strategyId: "strategy-1",
+      }),
+    }), sessionPath);
+
+    const second = await contextHandler({
+      messages: [{ role: "user", content: "第二轮" }],
+    });
+    expect(second).toBeUndefined();
+    expect(emitEvent).toHaveBeenCalledTimes(1);
   });
 
   it("keeps different cached session memory flags without mutating the agent session flag on switch", async () => {

@@ -37,8 +37,11 @@ export interface PluginSurfaceUrlState {
  *   （`pluginSurfaceSession`），页面脚本调用本插件 route handler 时显式携带，
  *   服务端据此铸造请求级 plugin principal（#1629）。
  */
-export function usePluginSurfaceUrl(routeUrl: string | null, agentId?: string | null): PluginSurfaceUrlState {
+export function usePluginSurfaceUrl(routeUrl: string | null, agentId?: string | null, sessionPathOverride?: string | null): PluginSurfaceUrlState {
   const connection = useStore(s => s.activeServerConnection);
+  const currentSessionPath = useStore(s => s.currentSessionPath);
+  const resolvedSessionPath = typeof sessionPathOverride === 'string' && sessionPathOverride ? sessionPathOverride : currentSessionPath;
+  const sessionPath = shouldBindEducationSession(routeUrl) ? resolvedSessionPath : null;
   const [issued, setIssued] = useState<IssuedSurfaceCredentials | null>(null);
   const [issueError, setIssueError] = useState<SurfaceIssueError | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
@@ -49,6 +52,7 @@ export function usePluginSurfaceUrl(routeUrl: string | null, agentId?: string | 
         connection.baseUrl,
         connection.token || '',
         routeUrl,
+        sessionPath || '',
         retryNonce,
       ].join('|')
     : '';
@@ -70,7 +74,7 @@ export function usePluginSurfaceUrl(routeUrl: string | null, agentId?: string | 
       headers: appendConnectionAuth(connection, { 'Content-Type': 'application/json' }),
       credentials: 'include',
       signal: controller.signal,
-      body: JSON.stringify({ routeUrl }),
+      body: JSON.stringify({ routeUrl, ...(sessionPath ? { sessionPath } : {}) }),
     }).then(async (res) => {
       if (!res.ok) throw new Error(`plugin iframe ticket failed: ${res.status} ${res.statusText}`);
       return res.json();
@@ -90,7 +94,7 @@ export function usePluginSurfaceUrl(routeUrl: string | null, agentId?: string | 
     });
 
     return () => controller.abort();
-  }, [connection, localOwner, requestKey, routeUrl]);
+  }, [connection, localOwner, requestKey, routeUrl, sessionPath]);
 
   const iframeSrc = useMemo(() => {
     if (!connection || !routeUrl) return null;
@@ -101,9 +105,10 @@ export function usePluginSurfaceUrl(routeUrl: string | null, agentId?: string | 
       agentId,
       ticket: localOwner ? null : issued.ticket,
       surfaceSession: issued.surfaceSession,
+      sessionPath,
       theme: document.documentElement.dataset.theme || DEFAULT_THEME,
     });
-  }, [agentId, connection, issued, localOwner, requestKey, routeUrl]);
+  }, [agentId, connection, issued, localOwner, requestKey, routeUrl, sessionPath]);
 
   const retry = useCallback(() => setRetryNonce(n => n + 1), []);
 
@@ -119,6 +124,7 @@ export function buildPluginSurfaceUrl({
   agentId,
   ticket,
   surfaceSession,
+  sessionPath,
   theme,
 }: {
   connection: ServerConnection;
@@ -126,6 +132,7 @@ export function buildPluginSurfaceUrl({
   agentId?: string | null;
   ticket?: string | null;
   surfaceSession?: string | null;
+  sessionPath?: string | null;
   theme: string;
 }): string {
   const cssUrl = buildConnectionUrl(
@@ -137,8 +144,19 @@ export function buildPluginSurfaceUrl({
   const url = new URL(fullUrl);
   if (ticket) url.searchParams.set('pluginIframeTicket', ticket);
   if (surfaceSession) url.searchParams.set('pluginSurfaceSession', surfaceSession);
+  if (sessionPath) url.searchParams.set('sessionPath', sessionPath);
   url.searchParams.set('agentId', agentId || '');
   url.searchParams.set('hana-theme', theme);
   url.searchParams.set('hana-css', cssUrl);
   return url.toString();
+}
+
+function shouldBindEducationSession(routeUrl: string | null): boolean {
+  if (!routeUrl) return false;
+  try {
+    const url = new URL(routeUrl, 'http://hana.local');
+    return /^\/api\/plugins\/education-core(?:\/|$)/.test(url.pathname);
+  } catch {
+    return false;
+  }
 }

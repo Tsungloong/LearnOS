@@ -8,6 +8,7 @@ import s from './PluginCardBlock.module.css';
 interface Props {
   card: PluginCardDetails;
   agentId?: string | null;
+  sessionPath?: string | null;
 }
 
 const MAX_W = 400;
@@ -20,7 +21,7 @@ function parseRatio(raw?: string): number {
   return (w && h) ? w / h : 0;
 }
 
-export function PluginCardBlock({ card, agentId }: Props) {
+export function PluginCardBlock({ card, agentId, sessionPath }: Props) {
   const [error, setError] = useState(false);
   const capabilityGrants = useStore(st => st.pluginUiHostCapabilities[card.pluginId] ?? EMPTY_CAPABILITY_GRANTS);
 
@@ -33,7 +34,7 @@ export function PluginCardBlock({ card, agentId }: Props) {
 
   const isIframe = !card.type || card.type === 'iframe';
 
-  const surfaceUrl = usePluginSurfaceUrl(isIframe ? `/api/plugins/${card.pluginId}${card.route}` : null, agentId);
+  const surfaceUrl = usePluginSurfaceUrl(isIframe ? `/api/plugins/${card.pluginId}${card.route}` : null, agentId, sessionPath);
   const { iframeRef, status: iframeStatus, size } = usePluginIframe(isIframe ? surfaceUrl.iframeSrc : null, {
     pluginId: card.pluginId,
     agentId,

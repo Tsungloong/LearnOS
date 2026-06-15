@@ -556,6 +556,29 @@ export class Hub {
       return { sessionPath: sp, accepted: true };
     }));
 
+    this._sessionHandlerCleanups.push(bus.handle("session:set-next-turn-context", async ({
+      sessionPath,
+      context,
+      ownerPluginId,
+      kind,
+      ttlMs,
+    }: any = {}) => {
+      if (!sessionPath) throw new Error("sessionPath is required");
+      if (!isValidSessionPath(sessionPath, engine.agentsDir)) {
+        throw new Error("Invalid session path");
+      }
+      const normalized = normalizeSessionTurnContext(context);
+      if (!normalized) throw new Error("context is required");
+      if (typeof engine.setNextTurnContext !== "function") {
+        throw new Error("next turn context unavailable");
+      }
+      return engine.setNextTurnContext(sessionPath, normalized, {
+        ownerPluginId,
+        kind,
+        ttlMs,
+      });
+    }));
+
     // ── session:abort ──
     this._sessionHandlerCleanups.push(bus.handle("session:abort", async ({ sessionPath }: any = {}) => {
       const sp = sessionPath;
@@ -880,6 +903,53 @@ export class Hub {
       return { config: fresh?.config || agent.config };
     }));
 
+    this._sessionHandlerCleanups.push(bus.handle("agent:memory-read", async ({
+      agentId,
+      sessionPath = null,
+      studentId = null,
+      tags = null,
+      limit: rawLimit,
+    }: any = {}) => {
+      if (!sessionPath || !isValidSessionPath(sessionPath, engine.agentsDir)) {
+        throw new Error("Invalid session path");
+      }
+      const sessionAgentId = engine.agentIdFromSessionPath?.(sessionPath);
+      if (!sessionAgentId) {
+        throw new Error("session agent unavailable");
+      }
+      if (agentId && sessionAgentId !== agentId) {
+        throw new Error("session agent mismatch");
+      }
+      const { agent, error } = resolveAgentForBus(engine, sessionAgentId);
+      if (error) return { error };
+      const factStore = agent?.factStore || null;
+      const available = !!factStore && (
+        typeof factStore.exportAll === "function"
+        || typeof factStore.searchByTags === "function"
+      );
+      const limit = normalizeMemoryReadLimit(rawLimit);
+      const queryTags = normalizeEducationMemoryTags(tags, studentId);
+      const facts = available
+        ? readEducationMemoryFacts(factStore, queryTags, limit)
+        : [];
+      return {
+        ok: true,
+        agentId: sessionAgentId,
+        sessionPath,
+        memory: {
+          enabled: agent?.memoryMasterEnabled !== false,
+          available,
+          readOnly: true,
+        },
+        query: {
+          tags: queryTags,
+          studentId: textOrNull(studentId),
+          limit,
+        },
+        recentFacts: facts,
+      };
+    }));
+
     this._sessionHandlerCleanups.push(bus.handle("agent:memory-write", async ({ agentId, facts = [], pins = [], sessionPath = null }: any = {}) => {
       if (!sessionPath || !isValidSessionPath(sessionPath, engine.agentsDir)) {
         throw new Error("Invalid session path");
@@ -945,6 +1015,78 @@ function matchesAgentPhoneAbortFilter( meta: any = {}, filter = null) {
 
 function textOrNull(value) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function normalizeMemoryReadLimit(value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) return 20;
+  return Math.max(1, Math.min(Math.floor(numeric), 100));
+}
+
+function normalizeEducationMemoryTags(tags, studentId = null) {
+  const values = Array.isArray(tags) ? tags : [];
+  const merged = new Set(["education", "education.profile"]);
+  for (const tag of values) {
+    const text = textOrNull(tag);
+    if (text) merged.add(text);
+  }
+  const sid = textOrNull(studentId);
+  if (sid) merged.add(`student:${sid}`);
+  return [...merged];
+}
+
+function hasEducationTag(fact) {
+  const tags = Array.isArray(fact?.tags) ? fact.tags : [];
+  return tags.some((tag) => typeof tag === "string" && (
+    tag === "education"
+    || tag.startsWith("education.")
+    || tag.startsWith("student:")
+    || tag.startsWith("dimension:")
+    || tag.startsWith("schema:education-")
+  ));
+}
+
+function factSortTime(fact) {
+  const parsed = Date.parse(fact?.time || fact?.created_at || "");
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function normalizeMemoryFact(fact) {
+  if (!fact || typeof fact !== "object" || !textOrNull(fact.fact)) return null;
+  return {
+    id: fact.id ?? null,
+    fact: textOrNull(fact.fact),
+    tags: Array.isArray(fact.tags)
+      ? fact.tags.filter((tag) => typeof tag === "string" && tag.trim())
+      : [],
+    time: textOrNull(fact.time),
+    session_id: textOrNull(fact.session_id),
+    created_at: textOrNull(fact.created_at),
+    ...(fact.matchCount !== undefined ? { matchCount: fact.matchCount } : {}),
+  };
+}
+
+function mergeMemoryFacts(target, source) {
+  if (!Array.isArray(source)) return;
+  for (const raw of source) {
+    const fact = normalizeMemoryFact(raw);
+    if (!fact || !hasEducationTag(fact)) continue;
+    const key = fact.id != null ? `id:${fact.id}` : `fact:${fact.fact}`;
+    if (!target.has(key)) target.set(key, fact);
+  }
+}
+
+function readEducationMemoryFacts(factStore, tags, limit) {
+  const merged = new Map();
+  if (typeof factStore.searchByTags === "function") {
+    mergeMemoryFacts(merged, factStore.searchByTags(tags, undefined, Math.max(limit * 2, limit)));
+  }
+  if (typeof factStore.exportAll === "function") {
+    mergeMemoryFacts(merged, factStore.exportAll());
+  }
+  return [...merged.values()]
+    .sort((left, right) => factSortTime(right) - factSortTime(left))
+    .slice(0, limit);
 }
 
 function normalizeEducationBridgeTargets(values) {

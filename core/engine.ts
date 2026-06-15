@@ -809,6 +809,7 @@ export class HanaEngine {
 
   // ── Path 感知 API（Phase 2） ──
   async promptSession(p, text, opts) { return this._sessionCoord.promptSession(p, text, opts); }
+  setNextTurnContext(p, context, meta) { return this._sessionCoord.setNextTurnContext(p, context, meta); }
   steerSession(p, text) { return this._sessionCoord.steerSession(p, text); }
   async abortSession(p) { return this._sessionCoord.abortSession(p); }
   get focusSessionPath() { return this._sessionCoord.currentSessionPath; }

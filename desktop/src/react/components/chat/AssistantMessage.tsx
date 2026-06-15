@@ -666,8 +666,8 @@ const LegacyArtifactBlock = memo(function LegacyArtifactBlock({ block }: { block
 
 // plugin_card block
 
-const PluginCardWrapper = memo(function PluginCardWrapper({ block, agentId }: { block: any; agentId?: string | null }) {
-  return <PluginCardBlock card={block.card} agentId={agentId} />;
+const PluginCardWrapper = memo(function PluginCardWrapper({ block, agentId, sessionPath }: { block: any; agentId?: string | null; sessionPath?: string }) {
+  return <PluginCardBlock card={block.card} agentId={agentId} sessionPath={sessionPath} />;
 });
 
 // screenshot block

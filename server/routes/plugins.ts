@@ -8,6 +8,7 @@ import { resolveAgent } from "../utils/resolve-agent.ts";
 import { fromRoot } from "../../shared/hana-root.ts";
 import { DEFAULT_THEME } from "../../desktop/src/shared/theme-registry.cjs";
 import { registerSessionFileFromRequest } from "../../lib/session-files/session-file-response.ts";
+import { isValidSessionPath } from "../../core/message-utils.ts";
 import {
   createDefaultPluginMarketplace,
   getMarketplacePluginVersionState,
@@ -48,6 +49,7 @@ const PLUGIN_IFRAME_HOST_QUERY_PARAMS = new Set([
   PLUGIN_IFRAME_TICKET_QUERY,
   PLUGIN_SURFACE_SESSION_QUERY,
   "agentId",
+  "sessionPath",
   "hana-theme",
   "hana-css",
 ]);
@@ -59,7 +61,7 @@ const PLUGIN_IFRAME_HOST_QUERY_PARAMS = new Set([
  * @param {string} pluginId
  * @param {string} [agentId] - 当前 agent id，注入到子请求的 X-Hana-Agent-Id header
  */
-async function proxyToPlugin(c: any, pluginApp: any, pluginId: string, agentId?: string, requestPrincipal: any = null) {
+async function proxyToPlugin(c: any, pluginApp: any, pluginId: string, agentId?: string, requestPrincipal: any = null, sessionPath: string | null = null) {
   const url = new URL(c.req.url);
   const prefix = `/plugins/${pluginId}`;
   const prefixIndex = url.pathname.indexOf(prefix);
@@ -69,6 +71,7 @@ async function proxyToPlugin(c: any, pluginApp: any, pluginId: string, agentId?:
   url.pathname = subPath;
   url.searchParams.delete(PLUGIN_IFRAME_TICKET_QUERY);
   url.searchParams.delete(PLUGIN_SURFACE_SESSION_QUERY);
+  url.searchParams.delete("sessionPath");
 
   const headers = new Headers(c.req.raw.headers);
   headers.delete(PLUGIN_SURFACE_SESSION_HEADER);
@@ -85,9 +88,16 @@ async function proxyToPlugin(c: any, pluginApp: any, pluginId: string, agentId?:
     pluginRouteRequest: {
       pluginId,
       agentId: agentId || null,
+      sessionPath: sessionPath || null,
       principal: requestPrincipal,
     },
   });
+}
+
+function normalizePluginSessionPath(engine: any, raw: any): string | null {
+  const sessionPath = typeof raw === "string" && raw.trim() ? raw.trim() : "";
+  if (!sessionPath || !engine?.agentsDir) return null;
+  return isValidSessionPath(sessionPath, engine.agentsDir) ? sessionPath : null;
 }
 
 /**
@@ -1264,6 +1274,7 @@ export function createPluginsRoute(engine: any) {
     try {
       const body = await c.req.json();
       const { pluginId, surfacePath } = parsePluginIframeSurfaceRoute(body?.routeUrl);
+      const sessionPath = normalizePluginSessionPath(engine, body?.sessionPath);
       assertPluginIframeSurfaceAllowed({ pluginId, surfacePath });
       if (!pm.getRouteApp(pluginId)) {
         return c.json({ error: `Plugin "${pluginId}" not found` }, 404);
@@ -1286,6 +1297,7 @@ export function createPluginsRoute(engine: any) {
         ticketId: issued.ticketId,
         pluginId,
         surfacePath,
+        ...(sessionPath ? { sessionPath } : {}),
         expiresAt: issued.expiresAt,
         surfaceSession: {
           token: surfaceSession.token,
@@ -1350,8 +1362,9 @@ export function createPluginsRoute(engine: any) {
     await engine.pluginManager?.activatePluginRoute?.(pluginId, subPath);
     const agent = resolveAgent(engine, c);
     const agentId = agent?.id || null;
+    const sessionPath = normalizePluginSessionPath(engine, c.req.query("sessionPath"));
     const requestPrincipal = pluginRouteRequestPrincipal(readAuthPrincipal(c), iframeTicket, pluginId);
-    const response = await proxyToPlugin(c, pluginApp, pluginId, agentId, requestPrincipal);
+    const response = await proxyToPlugin(c, pluginApp, pluginId, agentId, requestPrincipal, sessionPath);
     return appendPluginAssetSessionCookie(c, engine, pluginId, response, iframeTicket);
   });
 

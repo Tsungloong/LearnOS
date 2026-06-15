@@ -6,7 +6,8 @@ import { EDUCATION_SMOKE_STATUS, EDUCATION_SMOKE_STEPS } from "./education-smoke
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const OUTPUT_PATH = path.join(ROOT, "build", "education-smoke-status.json");
+const BUILD_DIR = process.env.HANA_EDUCATION_BUILD_DIR || path.join(ROOT, "build");
+const OUTPUT_PATH = path.join(BUILD_DIR, "education-smoke-status.json");
 
 const template = {
   generatedAt: new Date().toISOString(),
@@ -16,7 +17,7 @@ const template = {
     "Run npm run test:education",
     "Run npm run dev:renderer in one terminal and keep it alive",
     "Run npm run start:vite in another terminal",
-    "Follow docs/testing/education-smoke-checklist.md",
+    "Follow docs/testing/education-smoke-checklist.md around the conversation-bound education-core workbench",
   ],
   steps: EDUCATION_SMOKE_STEPS.map((name) => ({
     name,
@@ -37,4 +38,5 @@ console.log("[education-smoke] Next steps:");
 console.log("1. Run npm run test:education");
 console.log("2. Run npm run dev:renderer");
 console.log("3. Run npm run start:vite");
-console.log("4. Complete docs/testing/education-smoke-checklist.md and update manualStatus from not-run to passed/blocked when you have evidence.");
+console.log("4. Complete the seven education-core loop steps in docs/testing/education-smoke-checklist.md.");
+console.log("5. Update manualStatus from not-run to passed/blocked only when the status file contains real UI/API evidence.");

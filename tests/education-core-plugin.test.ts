@@ -8,6 +8,11 @@ import {
   EDUCATION_PROFILE_UPDATED,
   EDUCATION_RESOURCE_PACK_READY,
 } from "../plugins/education-core/lib/event-topics.ts";
+import { SESSION_NEXT_TURN_CONTEXT_CONSUMED } from "../shared/session-turn-context-events.ts";
+import {
+  appendEducationSidecarEvent,
+  readEducationSidecarState,
+} from "../plugins/education-core/lib/sidecar-store.ts";
 
 async function makeBus() {
   const { EventBus } = await import("../hub/event-bus.ts");
@@ -15,6 +20,30 @@ async function makeBus() {
 }
 
 describe("education-core builtin plugin", () => {
+  it("keeps sidecar event evidence compact instead of storing long raw conversation text", () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-sidecar-"));
+    const longText = "用户长对话 ".repeat(80);
+    try {
+      appendEducationSidecarEvent({ dataDir }, "self", {
+        type: "threshold_checked",
+        triggerSource: "test",
+        summary: longText,
+        reasons: [longText],
+        threshold: {
+          level: "observe",
+          passed: false,
+          testMode: false,
+        },
+      });
+      const state = readEducationSidecarState({ dataDir }, "self");
+      expect(state.events[0].summary.length).toBeLessThanOrEqual(180);
+      expect(state.events[0].reasons[0].length).toBeLessThanOrEqual(180);
+      expect(JSON.stringify(state)).not.toContain(longText);
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
   it("keeps EducationDataAccess imports type-only in runtime-loaded modules", () => {
     for (const relPath of [
       path.join("plugins", "education-core", "lib", "path-planner.ts"),
@@ -47,6 +76,11 @@ describe("education-core builtin plugin", () => {
       pm.scan();
       await pm.loadAll();
       bus.handle("agent:memory-write", async () => ({ ok: true, factsAdded: 1, pinsAdded: 1 }));
+      const nextTurnContextRequests: any[] = [];
+      bus.handle("session:set-next-turn-context", async (payload) => {
+        nextTurnContextRequests.push(payload);
+        return { ok: true, registered: true, sessionPath: payload.sessionPath };
+      });
 
       const entry = pm.getPlugin("education-core");
       expect(entry).toMatchObject({
@@ -250,8 +284,15 @@ describe("education-core builtin plugin", () => {
       expect(pageHtml).toContain("我哪里薄弱");
       expect(pageHtml).toContain("下一步怎么学");
       expect(pageHtml).toContain("Hana 可以怎样更好地辅导我");
+      expect(pageHtml).toContain("学习反思镜");
+      expect(pageHtml).toContain("education-reflection-section");
       expect(pageHtml).toContain("采纳建议");
       expect(pageHtml).toContain("先不使用");
+      expect(pageHtml).toContain("教育侧车控制");
+      expect(pageHtml).toContain("测试模式");
+      expect(pageHtml).toContain("事件流");
+      expect(pageHtml).toContain("记忆管理");
+      expect(pageHtml).toContain("角色模板");
       expect(pageHtml).toContain("学习画像");
       expect(pageHtml).toContain("学习路径");
       expect(pageHtml).toContain("资源建议");
@@ -264,6 +305,7 @@ describe("education-core builtin plugin", () => {
       expect(pageHtml).not.toContain("education-student-select");
       expect(pageHtml).toContain("/api/plugins/education-core/profile");
       expect(pageHtml).toContain("/api/plugins/education-core/resource-packs");
+      expect(pageHtml).toContain("/api/plugins/education-core/reflection");
 
       const tokenPageRes = await routeApp.request(new Request("http://plugin/page?token=dev-token&hana-css=http%3A%2F%2Fhana.local%2Ftheme.css%3Ftoken%3Ddev-token"));
       expect(tokenPageRes.status).toBe(200);
@@ -271,12 +313,36 @@ describe("education-core builtin plugin", () => {
       expect(tokenPageHtml).toContain("/api/plugins/education-core/assets/education-page.css?token=dev-token");
       expect(tokenPageHtml).toContain("/api/plugins/education-core/assets/education-page.js?token=dev-token");
 
+      const sessionPageRes = await routeApp.request(new Request("http://plugin/page?sessionPath=%2Fsessions%2Fdemo.jsonl&pluginSurfaceSession=surface-1"));
+      expect(sessionPageRes.status).toBe(200);
+      const sessionPageHtml = await sessionPageRes.text();
+      expect(sessionPageHtml).toContain("education-page.css?pluginSurfaceSession=surface-1&amp;sessionPath=%2Fsessions%2Fdemo.jsonl");
+      expect(sessionPageHtml).toContain("education-page.js?pluginSurfaceSession=surface-1&amp;sessionPath=%2Fsessions%2Fdemo.jsonl");
+
       const pageJs = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
       expect(pageJs).toContain("function apiUrl");
       expect(pageJs).toContain("function bindSuggestionActions");
+      expect(pageJs).toContain("function bindControlActions");
+      expect(pageJs).toContain("function renderActiveStrategy");
+      expect(pageJs).toContain("function renderReflection");
+      expect(pageJs).toContain("function bindStrategyActions");
+      expect(pageJs).toContain("/sidecar");
+      expect(pageJs).toContain("/reflection");
+      expect(pageJs).toContain("/sidecar/strategy");
+      expect(pageJs).toContain("/teacher-templates");
       expect(pageJs).toContain("education-suggestion-card");
+      expect(pageJs).toContain("education-active-strategy");
+      expect(pageJs).not.toContain("[\"\", \"澄\"");
+      expect(pageJs).not.toContain("[\"\", \"棠\"");
+      expect(pageJs).not.toContain("[\"\", \"泠\"");
+      expect(pageJs).not.toContain("[\"\", \"元\"");
       expect(pageJs).toContain("window.location.search");
       expect(pageJs).toContain("url.searchParams.set(\"token\", token)");
+      expect(pageJs).toContain("url.searchParams.set(\"sessionPath\", sessionPath)");
+      expect(pageJs).toContain("...(sessionPath ? { sessionPath } : {})");
+
+      const templateReadme = fs.readFileSync(path.resolve("plugins", "education-core", "agent-templates", "README.md"), "utf-8");
+      expect(templateReadme).toContain("pinned.md");
 
       const studentsRes = await routeApp.request(new Request("http://plugin/students"));
       expect(studentsRes.status).toBe(404);
@@ -321,6 +387,34 @@ describe("education-core builtin plugin", () => {
         ]),
       });
 
+      const teacherTemplatesRes = await routeApp.request(new Request("http://plugin/teacher-templates"));
+      expect(teacherTemplatesRes.status).toBe(200);
+      await expect(teacherTemplatesRes.json()).resolves.toMatchObject({
+        ok: true,
+        installTargetHint: "%HANA_HOME%/agents/<agentId>",
+        meta: expect.objectContaining({
+          avatarStatus: "pending_art_direction",
+          requiredFiles: expect.arrayContaining([
+            "config.yaml",
+            "identity.md",
+            "ishiki.md",
+            "public-ishiki.md",
+            "description.md",
+            "pinned.md",
+          ]),
+        }),
+        templates: expect.arrayContaining([
+          expect.objectContaining({
+            id: "heng",
+            compatible: true,
+          }),
+          expect.objectContaining({
+            id: "yan",
+            compatible: true,
+          }),
+        ]),
+      });
+
       const assessmentsRes = await routeApp.request(new Request("http://plugin/assessments?studentId=stu-001"));
       expect(assessmentsRes.status).toBe(200);
       await expect(assessmentsRes.json()).resolves.toMatchObject({
@@ -358,6 +452,10 @@ describe("education-core builtin plugin", () => {
           topic: "TypeScript 基础",
           evidence: [{ topic: "TypeScript 基础", score: 0.5, maxScore: 1 }],
           resourceTitle: "TypeScript 入门资源建议",
+          resourceGateMode: "test_mode",
+          thinkingIntensity: "deep",
+          memoryPolicy: "confirm_long_term",
+          suggestedTeacher: "衡",
         }),
       }));
       expect(bootstrapRes.status).toBe(200);
@@ -376,6 +474,214 @@ describe("education-core builtin plugin", () => {
             }),
           }),
         },
+        sidecar: expect.objectContaining({
+          resourceGateMode: "test_mode",
+          thinkingIntensity: "deep",
+          memoryPolicy: "confirm_long_term",
+          suggestedTeacher: "衡",
+          events: expect.arrayContaining([
+            expect.objectContaining({
+              type: "observation_created",
+              threshold: expect.objectContaining({
+                testMode: true,
+              }),
+            }),
+          ]),
+        }),
+      });
+
+      const sidecarRes = await routeApp.request(new Request("http://plugin/sidecar?studentId=self"));
+      expect(sidecarRes.status).toBe(200);
+      await expect(sidecarRes.json()).resolves.toMatchObject({
+        studentId: "self",
+        state: expect.objectContaining({
+          resourceGateMode: "test_mode",
+          events: expect.arrayContaining([
+            expect.objectContaining({
+              reasons: expect.arrayContaining([
+                expect.stringContaining("测试模式"),
+              ]),
+            }),
+          ]),
+        }),
+      });
+
+      const sidecarStateRes = await routeApp.request(new Request("http://plugin/sidecar/state", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          studentId: "self",
+          resourceGateMode: "strict_review",
+          thinkingIntensity: "normal",
+          memoryPolicy: "profile_projection",
+          suggestedTeacher: "砚",
+        }),
+      }));
+      expect(sidecarStateRes.status).toBe(200);
+      await expect(sidecarStateRes.json()).resolves.toMatchObject({
+        ok: true,
+        state: expect.objectContaining({
+          resourceGateMode: "strict_review",
+          suggestedTeacher: "砚",
+          events: expect.arrayContaining([
+            expect.objectContaining({
+              type: "threshold_checked",
+            }),
+          ]),
+        }),
+      });
+
+      const suggestionRes = await routeApp.request(new Request("http://plugin/sidecar/suggestion", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          studentId: "self",
+          action: "accept",
+          topic: "TypeScript 泛型",
+          goal: "理解泛型约束",
+          resourceGateMode: "strict_review",
+          thinkingIntensity: "deep",
+          memoryPolicy: "profile_projection",
+          suggestedTeacher: "衡",
+          sessionPath: "/sessions/demo.jsonl",
+        }),
+      }));
+      expect(suggestionRes.status).toBe(200);
+      const suggestionBody = await suggestionRes.json();
+      expect(suggestionBody).toMatchObject({
+        ok: true,
+        strategy: expect.objectContaining({
+          status: "active",
+          teacher: "衡",
+          topic: "TypeScript 泛型",
+          audit: expect.objectContaining({
+            resourceGateMode: "strict_review",
+            memoryPolicy: "profile_projection",
+          }),
+        }),
+        state: expect.objectContaining({
+          pendingAction: "ask_to_apply",
+          activeStrategy: expect.objectContaining({
+            text: expect.stringContaining("教育侧车下一轮策略"),
+          }),
+          events: expect.arrayContaining([
+            expect.objectContaining({
+              type: "teacher_suggested",
+              threshold: expect.objectContaining({ level: "ask_to_apply" }),
+            }),
+          ]),
+        }),
+        nextTurn: expect.objectContaining({
+          registered: true,
+          sessionPath: "/sessions/demo.jsonl",
+        }),
+      });
+      expect(suggestionBody.strategy.text).toContain("不改写 Hana 的人格设定");
+      expect(suggestionBody.strategy.text).toContain("资源建议必须经过严格审查");
+      expect(nextTurnContextRequests).toEqual([
+        expect.objectContaining({
+          sessionPath: "/sessions/demo.jsonl",
+          ownerPluginId: "education-core",
+          kind: "education-sidecar-strategy",
+          context: expect.objectContaining({
+            beforeUser: expect.objectContaining({
+              label: "education-sidecar",
+              text: expect.stringContaining("教育侧车下一轮策略"),
+            }),
+            metadata: expect.objectContaining({
+              pluginId: "education-core",
+              kind: "education-sidecar-strategy",
+              studentId: "self",
+              strategyId: expect.any(String),
+            }),
+          }),
+        }),
+      ]);
+
+      const boundSuggestionRes = await routeApp.fetch(new Request("http://plugin/sidecar/suggestion", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          studentId: "self",
+          action: "accept",
+          topic: "TypeScript 娉涘瀷",
+          sessionPath: "/sessions/body-should-not-win.jsonl",
+        }),
+      }), {
+        pluginRouteRequest: {
+          pluginId: "education-core",
+          sessionPath: "/sessions/bound.jsonl",
+        },
+      });
+      expect(boundSuggestionRes.status).toBe(200);
+      const boundSuggestionBody = await boundSuggestionRes.json();
+      expect(nextTurnContextRequests.at(-1)).toMatchObject({
+        sessionPath: "/sessions/bound.jsonl",
+      });
+
+      bus.emit({
+        type: SESSION_NEXT_TURN_CONTEXT_CONSUMED,
+        ownerPluginId: "education-core",
+        kind: "education-sidecar-strategy",
+        metadata: {
+          pluginId: "education-core",
+          kind: "education-sidecar-strategy",
+          studentId: "self",
+          strategyId: boundSuggestionBody.strategy.id,
+        },
+      }, "/sessions/bound.jsonl");
+
+      const autoConsumedRes = await routeApp.request(new Request("http://plugin/sidecar/strategy?studentId=self"));
+      expect(autoConsumedRes.status).toBe(200);
+      await expect(autoConsumedRes.json()).resolves.toMatchObject({
+        ok: true,
+        strategy: expect.objectContaining({
+          status: "consumed",
+          id: boundSuggestionBody.strategy.id,
+        }),
+        state: expect.objectContaining({
+          events: expect.arrayContaining([
+            expect.objectContaining({
+              type: "strategy_consumed",
+              triggerSource: "next_turn_context_consumed",
+              threshold: expect.objectContaining({ level: "apply_once" }),
+            }),
+          ]),
+        }),
+      });
+
+      const strategyRes = await routeApp.request(new Request("http://plugin/sidecar/strategy?studentId=self"));
+      expect(strategyRes.status).toBe(200);
+      await expect(strategyRes.json()).resolves.toMatchObject({
+        ok: true,
+        strategy: expect.objectContaining({
+          status: "consumed",
+          text: expect.stringContaining("一次性"),
+        }),
+      });
+
+      const consumeRes = await routeApp.request(new Request("http://plugin/sidecar/strategy", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          studentId: "self",
+          action: "consume",
+        }),
+      }));
+      expect(consumeRes.status).toBe(200);
+      await expect(consumeRes.json()).resolves.toMatchObject({
+        ok: true,
+        strategy: expect.objectContaining({
+          status: "consumed",
+        }),
+        state: expect.objectContaining({
+          events: expect.arrayContaining([
+            expect.objectContaining({
+              type: "strategy_consumed",
+              threshold: expect.objectContaining({ level: "apply_once" }),
+            }),
+          ]),
+        }),
       });
 
       const bootstrappedProfileRes = await routeApp.request(new Request("http://plugin/profile?studentId=self"));
@@ -406,6 +712,44 @@ describe("education-core builtin plugin", () => {
             }),
           }),
         ]),
+      });
+
+      const reflectionRes = await routeApp.request(new Request("http://plugin/reflection?studentId=self"));
+      expect(reflectionRes.status).toBe(200);
+      await expect(reflectionRes.json()).resolves.toMatchObject({
+        ok: true,
+        studentId: "self",
+        reflection: expect.objectContaining({
+          bubble: expect.objectContaining({
+            stance: "third_person",
+            text: expect.stringContaining("第三者视角"),
+          }),
+          abilities: expect.arrayContaining([
+            expect.objectContaining({
+              key: "understanding",
+              level: expect.any(Number),
+            }),
+            expect.objectContaining({
+              key: "stability",
+              status: expect.any(String),
+            }),
+          ]),
+          reasonChain: expect.arrayContaining([
+            expect.objectContaining({ label: "当前主题" }),
+            expect.objectContaining({ label: "资源机关" }),
+            expect.objectContaining({ label: "对话介入" }),
+          ]),
+          boundary: expect.objectContaining({
+            resourceGateMode: expect.any(String),
+            text: expect.stringContaining("不直接改写 HanaAgent 人格"),
+          }),
+          meta: expect.objectContaining({
+            sourceCounts: expect.objectContaining({
+              profileDimensions: expect.any(Number),
+              events: expect.any(Number),
+            }),
+          }),
+        }),
       });
 
       await expect(bus.request("education-core:health", { pluginId: "education-core" })).resolves.toMatchObject({

@@ -11,7 +11,7 @@ import { EDUCATION_PROFILE_UPDATED } from "../plugins/education-core/lib/event-t
 import { execute as analyzeStudentProfile } from "../plugins/education-core/tools/analyze-student-profile.ts";
 
 describe("education-core student profile analysis", () => {
-  it("extracts the audited eight profile dimensions, persists projection JSON, and requests tagged memory sync", async () => {
+  it("extracts the audited eight profile dimensions, persists projection JSON, and keeps long-term memory behind confirmation", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-profile-"));
     const bus = new EventBus();
     const memoryWrite = vi.fn(async () => ({ ok: true, factsAdded: 2, pinsAdded: 1 }));
@@ -93,17 +93,12 @@ describe("education-core student profile analysis", () => {
       expect(saved.current.studentId).toBe("stu-001");
       expect(saved.snapshots).toHaveLength(1);
 
-      expect(memoryWrite).toHaveBeenCalledWith(expect.objectContaining({
-        agentId: "hana",
-        sessionPath: "/agents/hana/sessions/demo.jsonl",
-        facts: expect.arrayContaining([
-          expect.objectContaining({
-            fact: expect.stringContaining("stu-001"),
-            tags: expect.arrayContaining(["education.profile", "dimension:weaknesses"]),
-          }),
-        ]),
-        pins: expect.arrayContaining([expect.stringContaining("stu-001")]),
-      }));
+      expect(memoryWrite).not.toHaveBeenCalled();
+      expect((result.details as any).education.memorySync).toMatchObject({
+        skipped: true,
+        reason: "education_profile_projection_only",
+        memoryPolicy: "profile_projection",
+      });
       expect(events).toEqual([{
         sessionPath: "/agents/hana/sessions/demo.jsonl",
         event: expect.objectContaining({
@@ -115,6 +110,42 @@ describe("education-core student profile analysis", () => {
           memoryFacts: expect.any(Array),
         }),
       }]);
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("writes long-term memory only after explicit confirmation", async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-profile-"));
+    const bus = new EventBus();
+    const memoryWrite = vi.fn(async () => ({ ok: true, factsAdded: 2, pinsAdded: 1 }));
+    bus.handle("agent:memory-write", memoryWrite);
+
+    try {
+      const result = await analyzeStudentProfile({
+        studentId: "stu-confirmed",
+        summary: "学习者目标是掌握数据结构，递归薄弱，偏好例子驱动。",
+        memoryPolicy: "confirm_long_term",
+        memoryConfirmed: true,
+      }, {
+        pluginId: "education-core",
+        dataDir,
+        bus,
+        agentId: "hana",
+        sessionPath: "/agents/hana/sessions/demo.jsonl",
+      } as any);
+
+      expect(memoryWrite).toHaveBeenCalledWith(expect.objectContaining({
+        agentId: "hana",
+        sessionPath: "/agents/hana/sessions/demo.jsonl",
+        facts: expect.arrayContaining([
+          expect.objectContaining({
+            tags: expect.arrayContaining(["education.profile"]),
+          }),
+        ]),
+      }));
+      expect((result.details as any).education.memorySync).toMatchObject({ ok: true });
+      expect((result.details as any).education.memoryPolicy).toBe("confirm_long_term");
     } finally {
       fs.rmSync(dataDir, { recursive: true, force: true });
     }
@@ -203,6 +234,8 @@ describe("agent memory write bus handler", () => {
           mastery: { recursion: 0.35 },
           errorPatterns: ["base case missing"],
         },
+        memoryPolicy: "confirm_long_term",
+        memoryConfirmed: true,
       }, {
         dataDir: root,
         bus: hub.eventBus,

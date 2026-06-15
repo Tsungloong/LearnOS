@@ -160,4 +160,84 @@ describe("Hub plugin-facing session and agent capabilities", () => {
       { agentId: "plugin-agent" },
     );
   });
+
+  it("reads education facts for the agent resolved from sessionPath without writing memory", async () => {
+    const exportAll = vi.fn(() => [
+      {
+        id: 1,
+        fact: "student is practicing recursion proofs",
+        tags: ["education", "education.profile", "student:self"],
+        time: "2026-06-15T10:00:00.000Z",
+        session_id: "/agents/agent-a/sessions/s.jsonl",
+        created_at: "2026-06-15T10:00:01.000Z",
+      },
+      {
+        id: 2,
+        fact: "favorite color is blue",
+        tags: ["preference"],
+        time: "2026-06-15T09:00:00.000Z",
+        session_id: "/agents/agent-a/sessions/s.jsonl",
+        created_at: "2026-06-15T09:00:01.000Z",
+      },
+    ]);
+    const searchByTags = vi.fn(() => [
+      {
+        id: 3,
+        fact: "student needs concrete examples before abstract notation",
+        tags: ["education.profile", "dimension:preferences"],
+        time: "2026-06-15T11:00:00.000Z",
+        session_id: "/agents/agent-a/sessions/s.jsonl",
+        created_at: "2026-06-15T11:00:01.000Z",
+      },
+    ]);
+    const addBatch = vi.fn();
+    const engine = createEngine({
+      agentIdFromSessionPath: vi.fn((sessionPath) => (
+        sessionPath === "/agents/agent-a/sessions/s.jsonl" ? "agent-a" : null
+      )),
+      getAgent: vi.fn((agentId) => agentId === "agent-a"
+        ? {
+          id: "agent-a",
+          agentName: "Agent A",
+          config: { agent: { name: "Agent A" } },
+          memoryMasterEnabled: true,
+          factStore: { exportAll, searchByTags, addBatch },
+        }
+        : null),
+    });
+    const hub = new Hub({ engine });
+
+    const result = await hub.eventBus.request("agent:memory-read", {
+      sessionPath: "/agents/agent-a/sessions/s.jsonl",
+      limit: 5,
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      agentId: "agent-a",
+      sessionPath: "/agents/agent-a/sessions/s.jsonl",
+      memory: {
+        enabled: true,
+        available: true,
+        readOnly: true,
+      },
+      recentFacts: [
+        expect.objectContaining({
+          fact: "student needs concrete examples before abstract notation",
+          tags: ["education.profile", "dimension:preferences"],
+        }),
+        expect.objectContaining({
+          fact: "student is practicing recursion proofs",
+          tags: ["education", "education.profile", "student:self"],
+        }),
+      ],
+    });
+    expect(searchByTags).toHaveBeenCalledWith(
+      expect.arrayContaining(["education", "education.profile"]),
+      undefined,
+      expect.any(Number),
+    );
+    expect(exportAll).toHaveBeenCalledOnce();
+    expect(addBatch).not.toHaveBeenCalled();
+  });
 });

@@ -94,6 +94,7 @@ function mockEngine( overrides: any = {}) {
     },
     fetch: overrides.fetch,
     hanakoHome: overrides.hanakoHome,
+    agentsDir: overrides.agentsDir,
     providerRegistry: overrides.providerRegistry,
     getEventBus: overrides.getEventBus || (() => overrides.eventBus || null),
     pluginDevService: overrides.pluginDevService,
@@ -574,6 +575,44 @@ describe("plugin management API", () => {
         expect(wrongRouteRes.status).toBe(403);
         expect(await wrongRouteRes.json()).toMatchObject({
           error: "plugin_iframe_ticket_invalid",
+        });
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it("passes a validated host sessionPath to plugin route context without leaking it into plugin query", async () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-plugin-iframe-session-"));
+      try {
+        const agentsDir = path.join(tmpDir, "agents");
+        const sessionPath = path.join(agentsDir, "hanako", "sessions", "learn.jsonl");
+        fs.mkdirSync(path.dirname(sessionPath), { recursive: true });
+        fs.writeFileSync(sessionPath, "", "utf-8");
+        const engine = mockEngine({ hanakoHome: tmpDir, agentsDir });
+        const pluginApp = new Hono();
+        pluginApp.get("/page", (c) => c.json({
+          search: new URL(c.req.url).search,
+          sessionPath: (c.env as any)?.pluginRouteRequest?.sessionPath || null,
+        }));
+        engine.pluginManager.routeRegistry.set("demo", pluginApp);
+        const app = createApp(engine);
+
+        const ticketRes = await app.request("/api/plugins/iframe-ticket", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ routeUrl: "/api/plugins/demo/page?view=compact", sessionPath }),
+        });
+        expect(ticketRes.status).toBe(200);
+        const ticketBody = await ticketRes.json();
+        expect(ticketBody.sessionPath).toBe(sessionPath);
+
+        const pageRes = await app.request(
+          `/api/plugins/demo/page?view=compact&sessionPath=${encodeURIComponent(sessionPath)}&pluginIframeTicket=${encodeURIComponent(ticketBody.ticket)}`,
+        );
+        expect(pageRes.status).toBe(200);
+        expect(await pageRes.json()).toEqual({
+          search: "?view=compact",
+          sessionPath,
         });
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -1828,6 +1867,7 @@ describe("plugin management API", () => {
           "lib/contracts.ts",
           "lib/education-data-access.ts",
           "lib/education-ids.ts",
+          "lib/education-record-quality.ts",
           "lib/education-read-model.ts",
           "lib/education-automation.ts",
           "lib/event-topics.ts",
@@ -1839,12 +1879,21 @@ describe("plugin management API", () => {
           "lib/profile-store.ts",
           "lib/resource-pack-convergence.ts",
           "lib/resource-pack-store.ts",
+          "lib/sidecar-consumption-bridge.ts",
+          "lib/sidecar-store.ts",
+          "assets/education-page.css",
+          "assets/education-page.js",
+          "routes/actions.ts",
           "routes/assessments.ts",
           "routes/health.ts",
+          "routes/memory.ts",
           "routes/page.ts",
           "routes/paths.ts",
           "routes/profile.ts",
+          "routes/reflection.ts",
           "routes/resource-packs.ts",
+          "routes/sidecar.ts",
+          "routes/teacher-templates.ts",
           "tools/analyze-student-profile.ts",
           "tools/assess-learning.ts",
           "tools/orchestrate-learning-pack.ts",
@@ -1909,6 +1958,24 @@ describe("plugin management API", () => {
         expect(pageRes.status).toBe(200);
         const pageHtml = await pageRes.text();
         expect(pageHtml).toContain("/api/plugins/education-core/resource-packs");
+
+        const memoryRes = await routeApp.request(new Request("http://plugin/memory?studentId=stu-zip"));
+        expect(memoryRes.status).toBe(200);
+        await expect(memoryRes.json()).resolves.toMatchObject({
+          ok: true,
+          studentId: "stu-zip",
+          temporary: expect.objectContaining({
+            source: "education-sidecar",
+          }),
+          projection: expect.objectContaining({
+            profile: expect.any(Object),
+          }),
+          hana: expect.objectContaining({
+            memory: expect.objectContaining({
+              readOnly: true,
+            }),
+          }),
+        });
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }

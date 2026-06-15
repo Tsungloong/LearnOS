@@ -17,18 +17,13 @@ function readJson(filePath: string) {
   return JSON.parse(fs.readFileSync(filePath, "utf-8"));
 }
 
-function runNodeScript(scriptPath: string) {
+function runNodeScript(scriptPath: string, env: Record<string, string> = {}) {
   return execFileSync(process.execPath, [scriptPath], {
     cwd: ROOT,
+    env: { ...process.env, ...env },
     encoding: "utf-8",
     stdio: ["ignore", "pipe", "pipe"],
   });
-}
-
-function moveIfExists(fromPath: string, toPath: string) {
-  if (fs.existsSync(fromPath)) {
-    fs.renameSync(fromPath, toPath);
-  }
 }
 
 afterEach(() => {
@@ -49,6 +44,28 @@ describe("Education edition release contract", () => {
     expect(pkg.scripts["dist:win:education"]).toContain("npm run dist:win");
   });
 
+  it("keeps the manual smoke checklist aligned to the conversation-bound education loop", () => {
+    expect(EDUCATION_SMOKE_STEPS).toEqual([
+      "打开教育工作台",
+      "建立学习画像投影",
+      "生成学习路径和评估",
+      "查看反思镜和能力差异",
+      "触发严格阈值的侧边建议",
+      "采纳一次性下一轮策略",
+      "确认策略消费且不污染长期记忆",
+    ]);
+
+    const checklist = fs.readFileSync(path.join(ROOT, "docs", "testing", "education-smoke-checklist.md"), "utf-8");
+    expect(checklist).toContain("当前用户同时也是学习者");
+    expect(checklist).toContain("默认 `studentId=self`");
+    expect(checklist).toContain("资源中心");
+    expect(checklist).toContain("只影响下一轮");
+    expect(checklist).toContain("不直接改写 HanaAgent 人格设定");
+    expect(checklist).toContain("next_turn_context_consumed");
+    expect(checklist).not.toContain("新建 Agent");
+    expect(checklist).not.toContain("交付资源包");
+  });
+
   it("defines an education matrix around prefix-based RC gate layers instead of a fixed sample list", async () => {
     const matrixConfig = await import("../scripts/test-education-matrix-config.mjs");
     const allTests = matrixConfig.collectEducationMatrixTests(ROOT);
@@ -59,6 +76,8 @@ describe("Education edition release contract", () => {
       "memory",
       "workflow",
       "desktop-settings",
+      "workbench-dom",
+      "agent-loop",
     ]);
 
     expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "bridge")).toMatchObject({
@@ -85,12 +104,22 @@ describe("Education edition release contract", () => {
       kind: "explicit",
       paths: ["desktop/src/react/settings/tabs/__tests__/PluginsTab.test.tsx"],
     });
+    expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "workbench-dom")).toMatchObject({
+      kind: "explicit",
+      paths: ["tests/education-core-page-dom.test.ts"],
+    });
+    expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "agent-loop")).toMatchObject({
+      kind: "explicit",
+      paths: ["tests/education-agent-loop.test.ts"],
+    });
 
     expect(allTests).toContain("tests/plugin-sdk-examples.test.ts");
     expect(allTests).toContain("tests/bridge-handle-message.test.ts");
     expect(allTests).toContain("tests/memory-routes.test.ts");
     expect(allTests).toContain("tests/workflow-tool.test.ts");
     expect(allTests).toContain("desktop/src/react/settings/tabs/__tests__/PluginsTab.test.tsx");
+    expect(allTests).toContain("tests/education-core-page-dom.test.ts");
+    expect(allTests).toContain("tests/education-agent-loop.test.ts");
 
     const pluginCoverage = allTests.filter((file: string) => file.startsWith("tests/plugin-"));
     const bridgeCoverage = allTests.filter((file: string) => file.startsWith("tests/bridge-"));
@@ -104,19 +133,19 @@ describe("Education edition release contract", () => {
   });
 
   it("executes the smoke helper and writes a valid status template even when build does not exist", () => {
-    const backupDir = path.join(ROOT, "build.__education-test-backup");
-    moveIfExists(BUILD_DIR, backupDir);
+    const tempBuildDir = fs.mkdtempSync(path.join(BUILD_DIR, "education-smoke-contract-"));
     restoreActions.push(() => {
-      if (fs.existsSync(BUILD_DIR)) fs.rmSync(BUILD_DIR, { recursive: true, force: true });
-      moveIfExists(backupDir, BUILD_DIR);
+      fs.rmSync(tempBuildDir, { recursive: true, force: true });
     });
+    fs.rmSync(tempBuildDir, { recursive: true, force: true });
+    const tempSmokeStatusPath = path.join(tempBuildDir, "education-smoke-status.json");
 
-    const stdout = runNodeScript(SMOKE_SCRIPT);
+    const stdout = runNodeScript(SMOKE_SCRIPT, { HANA_EDUCATION_BUILD_DIR: tempBuildDir });
 
     expect(stdout).toContain("Prepared manual smoke template");
-    expect(fs.existsSync(SMOKE_STATUS_PATH)).toBe(true);
+    expect(fs.existsSync(tempSmokeStatusPath)).toBe(true);
 
-    const smokeStatus = readJson(SMOKE_STATUS_PATH);
+    const smokeStatus = readJson(tempSmokeStatusPath);
     expect(smokeStatus.manualStatus).toBe(EDUCATION_SMOKE_STATUS.NOT_RUN);
     expect(smokeStatus.sourceOfTruth).toBe("manual-checklist");
     expect(smokeStatus.prerequisites).toEqual(expect.arrayContaining([

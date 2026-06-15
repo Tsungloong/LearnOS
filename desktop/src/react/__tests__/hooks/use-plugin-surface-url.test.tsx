@@ -66,6 +66,7 @@ describe('usePluginSurfaceUrl', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    useStore.setState({ currentSessionPath: null } as any);
   });
 
   it('builds local iframe URLs with the loopback query token plus an issued plugin surface session', async () => {
@@ -91,6 +92,42 @@ describe('usePluginSurfaceUrl', () => {
     expect(url.searchParams.get('hana-css')).toBe(
       `http://127.0.0.1:3210/api/plugins/theme.css?theme=${DEFAULT_THEME}&token=local-token`,
     );
+  });
+
+  it('binds education-core surfaces to the current session path', async () => {
+    useStore.setState({ currentSessionPath: 'D:/hana/agents/hanako/sessions/learn.jsonl' } as any);
+    const fetchMock = vi.fn(async () => issuanceResponse());
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<Harness routeUrl="/api/plugins/education-core/page" />);
+
+    await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('ready'));
+    expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:3210/api/plugins/iframe-ticket', expect.objectContaining({
+      method: 'POST',
+      credentials: 'include',
+      body: JSON.stringify({
+        routeUrl: '/api/plugins/education-core/page',
+        sessionPath: 'D:/hana/agents/hanako/sessions/learn.jsonl',
+      }),
+    }));
+    const url = new URL(screen.getByTestId('src').textContent || '');
+    expect(url.pathname).toBe('/api/plugins/education-core/page');
+    expect(url.searchParams.get('sessionPath')).toBe('D:/hana/agents/hanako/sessions/learn.jsonl');
+  });
+
+  it('does not bind ordinary plugin surfaces to the current session path', async () => {
+    useStore.setState({ currentSessionPath: 'D:/hana/agents/hanako/sessions/learn.jsonl' } as any);
+    const fetchMock = vi.fn(async () => issuanceResponse());
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<Harness routeUrl="/api/plugins/demo/page" />);
+
+    await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('ready'));
+    expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:3210/api/plugins/iframe-ticket', expect.objectContaining({
+      body: JSON.stringify({ routeUrl: '/api/plugins/demo/page' }),
+    }));
+    const url = new URL(screen.getByTestId('src').textContent || '');
+    expect(url.searchParams.get('sessionPath')).toBeNull();
   });
 
   it('uses a remote iframe ticket and surface session without leaking the remote device credential into the iframe URL', async () => {

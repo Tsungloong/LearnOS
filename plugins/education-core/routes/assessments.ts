@@ -26,6 +26,8 @@ export default function registerEducationAssessmentRoutes(app: any, ctx: any) {
         schemaVersion: 1,
         count: items.length,
         resourcePackCount: resourcePacks.length,
+        quality: (items as any).quality,
+        resourcePackQuality: (resourcePacks as any).quality,
       },
     });
   });

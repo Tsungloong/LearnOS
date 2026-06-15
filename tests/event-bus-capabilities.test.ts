@@ -70,4 +70,19 @@ describe("EventBus capability directory", () => {
     expect(bus.getCapability("usage:list").available).toBe(true);
     off();
   });
+
+  it("declares next-turn context as an experimental session write capability", () => {
+    const bus = new EventBus();
+
+    expect(bus.getCapability("session:set-next-turn-context")).toMatchObject({
+      type: "session:set-next-turn-context",
+      permission: "session.write",
+      stability: "experimental",
+      available: false,
+    });
+
+    const off = bus.handle("session:set-next-turn-context", () => ({ ok: true }));
+    expect(bus.getCapability("session:set-next-turn-context").available).toBe(true);
+    off();
+  });
 });

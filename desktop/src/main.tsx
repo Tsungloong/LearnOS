@@ -1,15 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import App from './react/App';
 
-declare global {
-  interface Window {
-    i18n?: {
-      locale: string;
-      load(locale: string): Promise<void>;
-    };
-  }
-}
-
 function markLaunch(event: string, details?: unknown) {
   if (details === undefined) {
     console.info(`[hana-launch] ${event}`);

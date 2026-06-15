@@ -92,6 +92,7 @@ import {
   normalizeSessionPromptSnapshot,
   normalizeStringArray,
 } from "./session-prompt-snapshot.ts";
+import { SESSION_NEXT_TURN_CONTEXT_CONSUMED } from "../shared/session-turn-context-events.ts";
 
 const log = createModuleLogger("session");
 const SESSION_META_PAYLOAD_DIR = "session-meta-payloads";
@@ -585,6 +586,7 @@ export class SessionCoordinator {
   declare _metaWriteQueue: Promise<any>;
   declare _prePromptAbortControllers: Map<string, AbortController>;
   declare _turnContextBySession: Map<string, any>;
+  declare _nextTurnContextBySession: Map<string, any>;
 
   /**
    * @param {object} deps
@@ -626,6 +628,7 @@ export class SessionCoordinator {
     this._metaWriteQueue = Promise.resolve();
     this._prePromptAbortControllers = new Map();
     this._turnContextBySession = new Map();
+    this._nextTurnContextBySession = new Map();
   }
 
   static _TITLES_TTL = 60_000; // 60 秒
@@ -649,6 +652,57 @@ export class SessionCoordinator {
 
   getDefaultThinkingLevel() {
     return this._getDefaultThinkingLevelForModel();
+  }
+
+  setNextTurnContext(sessionPath: string, rawContext: any, meta: any = {}) {
+    this._assertActiveDesktopSessionPath(sessionPath, "setNextTurnContext");
+    const context = normalizeSessionTurnContext(rawContext);
+    if (!context) {
+      this._nextTurnContextBySession.delete(sessionPath);
+      return { ok: true, sessionPath, registered: false };
+    }
+    const expiresAt = Number.isFinite(Number(meta?.ttlMs))
+      ? Date.now() + Math.max(0, Number(meta.ttlMs))
+      : Date.now() + 30 * 60 * 1000;
+    this._nextTurnContextBySession.set(sessionPath, {
+      context,
+      expiresAt,
+      ownerPluginId: typeof meta?.ownerPluginId === "string" ? meta.ownerPluginId : null,
+      kind: typeof meta?.kind === "string" ? meta.kind : "next_turn_context",
+    });
+    return { ok: true, sessionPath, registered: true, expiresAt };
+  }
+
+  consumeNextTurnContext(sessionPath: string) {
+    const pending = this._nextTurnContextBySession.get(sessionPath);
+    if (!pending) return null;
+    this._nextTurnContextBySession.delete(sessionPath);
+    if (pending.expiresAt && pending.expiresAt < Date.now()) return null;
+    const context = pending.context || null;
+    if (context) {
+      this._d.emitEvent?.({
+        type: SESSION_NEXT_TURN_CONTEXT_CONSUMED,
+        ownerPluginId: pending.ownerPluginId || null,
+        kind: pending.kind || "next_turn_context",
+        metadata: context.metadata || {},
+      }, sessionPath);
+    }
+    return context;
+  }
+
+  _mergeTurnContexts(primary: any, secondary: any) {
+    if (!primary) return secondary || null;
+    if (!secondary) return primary || null;
+    const join = (a, b) => [a, b].filter(Boolean).join("\n\n");
+    return {
+      ...(primary.system || secondary.system ? { system: join(primary.system, secondary.system) } : {}),
+      ...(primary.beforeUser || secondary.beforeUser ? { beforeUser: join(primary.beforeUser, secondary.beforeUser) } : {}),
+      ...(primary.afterUser || secondary.afterUser ? { afterUser: join(primary.afterUser, secondary.afterUser) } : {}),
+      metadata: {
+        ...(secondary.metadata || {}),
+        ...(primary.metadata || {}),
+      },
+    };
   }
 
   async setDefaultThinkingLevel(level: any) {
@@ -1925,7 +1979,7 @@ export class SessionCoordinator {
   }
 
   async prompt(text: any, opts: any) {
-    const turnContext = normalizeSessionTurnContext(opts?.context);
+    let turnContext = normalizeSessionTurnContext(opts?.context);
     if (!this._session) {
       const currentPath = this.currentSessionPath;
       if (!currentPath) throw new Error(t("error.noActiveSessionPrompt"));
@@ -1953,6 +2007,7 @@ export class SessionCoordinator {
     assertAudioInputSupported(this._session.model, opts?.audios);
     const promptOpts = buildPromptMediaOptions(opts);
     const nativeMediaTurn = engine?.beginCurrentTurnNativeMedia?.(sp, opts);
+    if (sp) turnContext = this._mergeTurnContexts(turnContext, this.consumeNextTurnContext(sp));
     if (sp && turnContext) this._turnContextBySession.set(sp, turnContext);
     try {
       await this._session.prompt(text, promptOpts);
@@ -2002,7 +2057,7 @@ export class SessionCoordinator {
   // ── Path 感知 API（Phase 2） ──
 
   async promptSession(sessionPath: any, text: any, opts: any) {
-    const turnContext = normalizeSessionTurnContext(opts?.context);
+    let turnContext = normalizeSessionTurnContext(opts?.context);
     this._assertActiveDesktopSessionPath(sessionPath, "promptSession");
     let entry = this._sessions.get(sessionPath);
     if (!entry) {
@@ -2046,6 +2101,7 @@ export class SessionCoordinator {
     assertAudioInputSupported(entry.session.model, opts?.audios);
     const promptOpts = buildPromptMediaOptions(opts);
     const nativeMediaTurn = engine?.beginCurrentTurnNativeMedia?.(sessionPath, opts);
+    turnContext = this._mergeTurnContexts(turnContext, this.consumeNextTurnContext(sessionPath));
     if (turnContext) this._turnContextBySession.set(sessionPath, turnContext);
     try {
       await entry.session.prompt(text, promptOpts);
