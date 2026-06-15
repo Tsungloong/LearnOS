@@ -245,9 +245,18 @@ describe("education-core builtin plugin", () => {
       expect(pageHtml).toContain("/api/plugins/education-core/assets/education-page.css");
       expect(pageHtml).toContain("/api/plugins/education-core/assets/education-page.js");
       expect(pageHtml).toContain("教育工作台");
+      expect(pageHtml).toContain("对话旁建议");
+      expect(pageHtml).toContain("我现在在学什么");
+      expect(pageHtml).toContain("我哪里薄弱");
+      expect(pageHtml).toContain("下一步怎么学");
+      expect(pageHtml).toContain("Hana 可以怎样更好地辅导我");
+      expect(pageHtml).toContain("采纳建议");
+      expect(pageHtml).toContain("先不使用");
       expect(pageHtml).toContain("学习画像");
       expect(pageHtml).toContain("学习路径");
       expect(pageHtml).toContain("资源建议");
+      expect(pageHtml).not.toContain("资源中心");
+      expect(pageHtml).not.toContain("资源包管理");
       expect(pageHtml).not.toContain("资源包标题");
       expect(pageHtml).not.toContain("Education Workspace");
       expect(pageHtml).not.toContain("Your learning profile");
@@ -264,6 +273,8 @@ describe("education-core builtin plugin", () => {
 
       const pageJs = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
       expect(pageJs).toContain("function apiUrl");
+      expect(pageJs).toContain("function bindSuggestionActions");
+      expect(pageJs).toContain("education-suggestion-card");
       expect(pageJs).toContain("window.location.search");
       expect(pageJs).toContain("url.searchParams.set(\"token\", token)");
 

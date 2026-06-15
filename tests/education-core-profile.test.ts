@@ -196,6 +196,36 @@ describe("agent memory write bus handler", () => {
     try {
       const sessionPath = path.join(root, "agents", "hana", "sessions", "demo.jsonl");
       fs.mkdirSync(path.dirname(sessionPath), { recursive: true });
+      const profileResult = await analyzeStudentProfile({
+        studentId: "stu-001",
+        summary: "学习者目标是掌握数据结构，递归和复杂度薄弱，偏好例子驱动讲解。",
+        assessmentResult: {
+          mastery: { recursion: 0.35 },
+          errorPatterns: ["base case missing"],
+        },
+      }, {
+        dataDir: root,
+        bus: hub.eventBus,
+        agentId: "hana",
+        sessionPath,
+      } as any);
+
+      expect((profileResult.details as any).education.memorySync).toMatchObject({ ok: true });
+      const dimensionFacts = factStore.searchByTags(["education.profile", "dimension:weaknesses", "schema:education-profile-v2"], undefined, 10);
+      expect(dimensionFacts).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          fact: expect.stringContaining("stu-001"),
+          tags: expect.arrayContaining([
+            "education",
+            "education.profile",
+            "student:stu-001",
+            "dimension:weaknesses",
+            "schema:education-profile-v2",
+          ]),
+          session_id: sessionPath,
+        }),
+      ]));
+
       const result = await hub.eventBus.request("agent:memory-write", {
         agentId: "hana",
         sessionPath,
@@ -213,9 +243,8 @@ describe("agent memory write bus handler", () => {
       expect(result).toMatchObject({ ok: true, factsAdded: 2, pinsAdded: 1 });
       expect(factStore.getBySession(sessionPath).map((row) => row.fact)).toContain("student stu-001 spoofed session attribution");
       expect(factStore.getBySession(path.join(root, "agents", "other", "sessions", "spoof.jsonl")).map((row) => row.fact)).toHaveLength(0);
-      expect(factStore.searchFullText("数据结构", 10).map((row) => row.fact)).toEqual([
-        "学生 stu-001 目标是掌握数据结构。",
-      ]);
+      expect(factStore.searchFullText("数据结构", 10).map((row) => row.fact))
+        .toContain("学生 stu-001 目标是掌握数据结构。");
       expect(readPinnedMemoryItems(agentDir).map((item) => item.content)).toContain("学生 stu-001 需要重点跟踪递归基础。");
     } finally {
       factStore.close();

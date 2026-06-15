@@ -2281,7 +2281,8 @@
     "tabs": {
       "label": "Right workspace",
       "sessionFiles": "Conversation Files",
-      "workspace": "Workspace"
+      "workspace": "Workspace",
+      "education": "Learning"
     },
     "sessionFiles": {
       "title": "Conversation Files",

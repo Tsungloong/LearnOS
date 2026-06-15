@@ -41,7 +41,7 @@ export default function registerEducationPage(app: any, ctx: any) {
       <div class="education-header__copy">
         <div class="education-kicker">Hana 教育工作台</div>
         <h1 class="education-title">我的学习工作台</h1>
-        <p class="education-status-line" id="education-status-line">正在读取我的学习画像、路径、评估和资源建议。</p>
+        <p class="education-status-line" id="education-status-line">正在读取我的学习画像、路径、评估和资源建议。它们会留在当前对话旁边，先作为建议，不改写 Hana。</p>
       </div>
       <div class="education-header__meta" aria-label="当前学习状态">
         <div class="education-meta-item">
@@ -54,6 +54,45 @@ export default function registerEducationPage(app: any, ctx: any) {
         </div>
       </div>
     </header>
+
+    <section class="education-sidecar" aria-label="对话旁学习建议">
+      <article class="education-suggestion-card" id="education-suggestion-card" data-state="ready" aria-labelledby="education-suggestion-title">
+        <div class="education-suggestion-card__signal" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+        <div class="education-suggestion-card__body">
+          <div class="education-kicker">对话旁建议</div>
+          <h2 id="education-suggestion-title">先把卡点变成下一步</h2>
+          <p id="education-suggestion-reason">Hana 会先观察学习信号，只在你采纳后，把短暂的辅导策略交给下一轮对话参考。</p>
+          <div class="education-suggestion-card__note" id="education-suggestion-action">建议下一步：写下当前主题、卡住的位置和一个练习证据。</div>
+        </div>
+        <div class="education-suggestion-card__actions" aria-label="建议卡操作">
+          <button type="button" class="education-button education-button--primary" data-education-suggestion="accept">采纳建议</button>
+          <button type="button" class="education-button" data-education-suggestion="dismiss">先不使用</button>
+        </div>
+      </article>
+
+      <aside class="education-questions" aria-label="学习工作台关注的问题">
+        <div class="education-question">
+          <span>我现在在学什么</span>
+          <strong id="education-question-now">等待学习信号</strong>
+        </div>
+        <div class="education-question">
+          <span>我哪里薄弱</span>
+          <strong id="education-question-weak">仍在观察</strong>
+        </div>
+        <div class="education-question">
+          <span>下一步怎么学</span>
+          <strong id="education-question-next">生成路径后显示</strong>
+        </div>
+        <div class="education-question">
+          <span>Hana 可以怎样更好地辅导我</span>
+          <strong id="education-question-coach">小步解释，不改人格</strong>
+        </div>
+      </aside>
+    </section>
 
     <section class="education-action-strip" aria-labelledby="education-action-title">
       <div class="education-action-strip__header">

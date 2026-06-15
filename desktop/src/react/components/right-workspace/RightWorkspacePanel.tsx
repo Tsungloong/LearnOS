@@ -1,4 +1,4 @@
-import { useCallback, type CSSProperties } from 'react';
+import { useCallback, useState, type CSSProperties } from 'react';
 import { useStore } from '../../stores';
 import type { RightWorkspaceTab } from '../../types';
 import { DeskSection } from '../DeskSection';
@@ -21,6 +21,7 @@ interface RightWorkspaceTabDef {
 const BASE_TABS: RightWorkspaceTabDef[] = [
   { id: 'session-files', labelKey: 'rightWorkspace.tabs.sessionFiles' },
   { id: 'workspace', labelKey: 'rightWorkspace.tabs.workspace' },
+  { id: 'education', labelKey: 'rightWorkspace.tabs.education' },
 ];
 
 function Chevron({ open }: { open: boolean }) {
@@ -68,8 +69,57 @@ function JianFloatingToggle() {
   );
 }
 
+function EducationSidecarPanel() {
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const questions = [
+    '我现在在学什么',
+    '我哪里薄弱',
+    '下一步怎么学',
+    'Hana 可以怎样更好地辅导我',
+  ];
+
+  return (
+    <section className={styles.educationPanel} aria-label="对话旁建议">
+      <div className={styles.educationHeader}>
+        <div className={styles.educationTitle}>对话旁建议</div>
+        <div className={styles.educationSignal} aria-hidden="true" />
+      </div>
+      <div className={styles.educationQuestionList}>
+        {questions.map(question => (
+          <div className={styles.educationQuestion} key={question}>
+            <span className={styles.educationQuestionDot} aria-hidden="true" />
+            <span>{question}</span>
+          </div>
+        ))}
+      </div>
+      <div className={styles.educationActions}>
+        <button
+          className={`${styles.educationButton} ${styles.educationButtonPrimary}`}
+          type="button"
+          onClick={() => setFeedback('下一轮只加入短暂学习策略')}
+        >
+          采纳建议
+        </button>
+        <button
+          className={styles.educationButton}
+          type="button"
+          onClick={() => setFeedback('已暂不使用，继续观察')}
+        >
+          先不使用
+        </button>
+      </div>
+      {feedback ? (
+        <div className={styles.educationFeedback} role="status">
+          {feedback}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function TabContent({ activeTab }: { activeTab: RightWorkspaceTab }) {
   if (activeTab === 'session-files') return <SessionRegistryFilesPanel />;
+  if (activeTab === 'education') return <EducationSidecarPanel />;
   return <DeskSection framed={false} showHeader={false} rightWorkspaceLayout />;
 }
 
@@ -118,8 +168,9 @@ export function RightWorkspacePanel({ compact = false }: { compact?: boolean }) 
     : 'workspace';
   const activeTabIndex = Math.max(0, BASE_TABS.findIndex(tab => tab.id === activeTab));
   const tabsStyle = {
+    '--right-workspace-tab-count': `${BASE_TABS.length}`,
     '--right-workspace-active-tab-index': `${activeTabIndex}`,
-    '--right-workspace-tab-slider-offset': activeTabIndex === 0 ? '0px' : 'calc(100% + 2px)',
+    '--right-workspace-tab-slider-offset': `calc(var(--right-workspace-active-tab-index) * (100% + 2px))`,
   } as CSSProperties;
 
   return (

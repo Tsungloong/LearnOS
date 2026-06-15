@@ -177,6 +177,74 @@ describe("education-core learning path and assessment", () => {
     }
   });
 
+  it("preserves legacy v1 strengths by migrating them into the knowledge base dimension", async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-learning-"));
+
+    try {
+      writeStudentProfile(dataDir, {
+        schemaVersion: 1,
+        studentId: "stu-legacy",
+        updatedAt: "2026-06-11T00:00:00.000Z",
+        dimensions: [
+          { key: "strengths", values: ["syntax practice"], evidence: ["finishes syntax drills"], updatedAt: "2026-06-11T00:00:00.000Z" },
+          { key: "mastery", values: ["TypeScript: 0.3"], evidence: [], updatedAt: "2026-06-11T00:00:00.000Z" },
+        ],
+      });
+
+      await assessLearning({
+        studentId: "stu-legacy",
+        evidence: [
+          { type: "practice", topic: "TypeScript", score: 0.6, maxScore: 1 },
+        ],
+      }, { dataDir } as any);
+
+      const savedProfile = readStudentProfile(dataDir, "stu-legacy").current;
+      expect(savedProfile.dimensions.map((dimension) => dimension.key)).toEqual([
+        "goals",
+        "subjects",
+        "knowledge_base",
+        "mastery",
+        "weaknesses",
+        "error_patterns",
+        "cognitive_style",
+        "preferences",
+      ]);
+      const knowledgeBase = savedProfile.dimensions.find((dimension) => dimension.key === "knowledge_base");
+      expect(knowledgeBase.values).toContain("syntax practice");
+      expect(knowledgeBase.evidence).toEqual(expect.arrayContaining(["finishes syntax drills"]));
+      expect(knowledgeBase.sourceRefs).toEqual(expect.arrayContaining([
+        { kind: "legacy_dimension", source: "strengths" },
+      ]));
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("redacts and caps assessment-derived profile evidence", async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-learning-"));
+    const sensitivePattern = "password=abcdefghijklmnopqrstuvwxyz";
+    const longPattern = `${sensitivePattern} ${"x".repeat(400)}`;
+
+    try {
+      await assessLearning({
+        studentId: "stu-redact",
+        evidence: [
+          { type: "practice", topic: "security", score: 0.2, maxScore: 1, errorPattern: longPattern },
+        ],
+      }, { dataDir } as any);
+
+      const savedProfile = readStudentProfile(dataDir, "stu-redact").current;
+      const weaknesses = savedProfile.dimensions.find((dimension) => dimension.key === "weaknesses");
+      const errorPatterns = savedProfile.dimensions.find((dimension) => dimension.key === "error_patterns");
+      expect(JSON.stringify(weaknesses.evidence)).not.toContain(sensitivePattern);
+      expect(JSON.stringify(errorPatterns.evidence)).not.toContain(sensitivePattern);
+      expect(weaknesses.evidence[0]).toContain("[REDACTED]");
+      expect(errorPatterns.evidence[0].length).toBeLessThanOrEqual(280);
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
   it("rejects unsafe path ids before mutating profile or assessment state", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-learning-"));
 

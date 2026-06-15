@@ -2068,7 +2068,8 @@
     "tabs": {
       "label": "右側工作台",
       "sessionFiles": "對話檔案",
-      "workspace": "工作台"
+      "workspace": "工作台",
+      "education": "學習"
     },
     "sessionFiles": {
       "title": "對話檔案",

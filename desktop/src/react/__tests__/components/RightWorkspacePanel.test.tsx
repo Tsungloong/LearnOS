@@ -37,6 +37,7 @@ vi.mock('../../components/right-workspace/SessionStatusCard', () => ({
 const tMap: Record<string, string> = {
   'rightWorkspace.tabs.sessionFiles': '对话文件',
   'rightWorkspace.tabs.workspace': '工作台',
+  'rightWorkspace.tabs.education': '学习',
   'rightWorkspace.sessionFiles.empty': '本对话还没有产生或上传文件',
   'rightWorkspace.sessionFiles.title': '对话文件',
   'rightWorkspace.sessionFiles.status.expired': '已过期',
@@ -157,8 +158,10 @@ describe('RightWorkspacePanel', () => {
     const tabList = screen.getByRole('tablist', { name: 'rightWorkspace.tabs.label' });
     expect(tabList.closest('.jian-card')).toBe(container.querySelector('.jian-card'));
     expect(within(tabList).getByRole('tab', { name: '对话文件' })).toBeInTheDocument();
+    expect(within(tabList).getByRole('tab', { name: '学习' })).toBeInTheDocument();
     expect(within(tabList).getByRole('tab', { name: '工作台' })).toHaveAttribute('aria-selected', 'true');
     expect(container.querySelector('[data-right-workspace-tab-slider]')).toBeInTheDocument();
+    expect((tabList as HTMLElement).style.getPropertyValue('--right-workspace-tab-count')).toBe('3');
     expect((tabList as HTMLElement).style.getPropertyValue('--right-workspace-active-tab-index')).toBe('1');
     expect(screen.getByText('hana-work')).toBeInTheDocument();
     expect(screen.queryByText(/工作台 ·/)).not.toBeInTheDocument();
@@ -172,16 +175,52 @@ describe('RightWorkspacePanel', () => {
     expect(screen.queryByRole('button', { name: '打开文件夹' })).not.toBeInTheDocument();
   });
 
-  it('moves the tab slider when switching between session files and workspace', () => {
+  it('moves the tab slider across the three native workspace tabs', () => {
     render(<RightWorkspacePanel />);
 
     const tabList = screen.getByRole('tablist', { name: 'rightWorkspace.tabs.label' });
+    expect((tabList as HTMLElement).style.getPropertyValue('--right-workspace-tab-count')).toBe('3');
     expect((tabList as HTMLElement).style.getPropertyValue('--right-workspace-active-tab-index')).toBe('1');
 
     fireEvent.click(screen.getByRole('tab', { name: '对话文件' }));
 
     expect((tabList as HTMLElement).style.getPropertyValue('--right-workspace-active-tab-index')).toBe('0');
     expect(screen.getByRole('tab', { name: '对话文件' })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByRole('tab', { name: '学习' }));
+
+    expect((tabList as HTMLElement).style.getPropertyValue('--right-workspace-active-tab-index')).toBe('2');
+    expect(screen.getByRole('tab', { name: '学习' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('shows the education sidecar questions and local action feedback', () => {
+    render(<RightWorkspacePanel />);
+
+    fireEvent.click(screen.getByRole('tab', { name: '学习' }));
+
+    expect(screen.getByText('对话旁建议')).toBeInTheDocument();
+    expect(screen.getByText('我现在在学什么')).toBeInTheDocument();
+    expect(screen.getByText('我哪里薄弱')).toBeInTheDocument();
+    expect(screen.getByText('下一步怎么学')).toBeInTheDocument();
+    expect(screen.getByText('Hana 可以怎样更好地辅导我')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '采纳建议' }));
+    expect(screen.getByText('下一轮只加入短暂学习策略')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '先不使用' }));
+    expect(screen.getByText('已暂不使用，继续观察')).toBeInTheDocument();
+  });
+
+  it('sizes the tab slider from the tab count instead of hard-coding two tabs', () => {
+    const css = fs.readFileSync(
+      path.join(__dirname, '../../components/right-workspace/RightWorkspacePanel.module.css'),
+      'utf-8',
+    );
+
+    expect(css).toMatch(/grid-template-columns:\s*repeat\(var\(--right-workspace-tab-count\),\s*minmax\(0,\s*1fr\)\);/);
+    expect(css).toMatch(/width:\s*calc\([^;]*var\(--right-workspace-tab-count\)[^;]*\);/);
+    expect(css).not.toMatch(/grid-template-columns:\s*repeat\(2,/);
+    expect(css).not.toMatch(/width:\s*calc\(\(100% - 6px\) \/ 2\);/);
   });
 
   it('lets file names use the row width until hover or focus reveals file actions', () => {

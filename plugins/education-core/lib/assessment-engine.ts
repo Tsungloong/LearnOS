@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { EducationDataAccess } from "./education-data-access.ts";
 import { assertSafePathId } from "./education-ids.ts";
+import { scrubPII } from "./pii.ts";
 
 function compact(value: unknown) {
   return String(value ?? "").replace(/\s+/g, " ").trim();
@@ -61,6 +62,19 @@ function mergeDimensionValues(key: string, currentValues: string[], nextValues: 
   return [...new Set([...byTopic.values(), ...untitled])];
 }
 
+function safeEvidence(values: unknown[]) {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const value of values) {
+    const cleaned = scrubPII(compact(value)).cleaned.slice(0, 280);
+    if (!cleaned || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    out.push(cleaned);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
 function upsertDimension(profile: any, key: string, values: string[]) {
   const dimensions = Array.isArray(profile.dimensions) ? [...profile.dimensions] : [];
   const index = dimensions.findIndex((item) => item.key === key);
@@ -78,10 +92,10 @@ function upsertDimension(profile: any, key: string, values: string[]) {
       updatedAt: now,
     };
   const merged = mergeDimensionValues(key, Array.isArray(current.values) ? current.values : [], values);
-  const evidence = [...new Set([
+  const evidence = safeEvidence([
     ...(Array.isArray(current.evidence) ? current.evidence : []),
     ...values.map(compact).filter(Boolean),
-  ])].slice(0, 3);
+  ]);
   const sourceRefs = Array.isArray(current.sourceRefs) && current.sourceRefs.length > 0
     ? current.sourceRefs
     : [{ kind: "assessment", source: "assess-learning" }];
@@ -108,7 +122,7 @@ function makeDimension(key: string, now: string, current: any = {}) {
     key,
     label: current.label || DIMENSION_LABELS[key] || key,
     values: Array.isArray(current.values) ? current.values : [],
-    evidence: Array.isArray(current.evidence) ? current.evidence : [],
+    evidence: safeEvidence(Array.isArray(current.evidence) ? current.evidence : []),
     confidence: typeof current.confidence === "number" ? current.confidence : 0.32,
     sourceRefs,
     status: current.status || "needs_review",
@@ -116,10 +130,41 @@ function makeDimension(key: string, now: string, current: any = {}) {
   };
 }
 
+function mergeLegacyStrengthsIntoKnowledgeBase(dimensions: any[], existingByKey: Map<any, any>, now: string) {
+  const strengths = existingByKey.get("strengths");
+  if (!strengths || !Array.isArray(strengths.values) || strengths.values.length === 0) return dimensions;
+  return dimensions.map((dimension) => {
+    if (dimension.key !== "knowledge_base") return dimension;
+    const legacySource = { kind: "legacy_dimension", source: "strengths" };
+    const sourceRefs = Array.isArray(dimension.sourceRefs) ? [...dimension.sourceRefs] : [];
+    const hasLegacySource = sourceRefs.some((ref) => ref?.kind === legacySource.kind && ref?.source === legacySource.source);
+    return {
+      ...dimension,
+      values: mergeDimensionValues("knowledge_base", dimension.values || [], strengths.values),
+      evidence: safeEvidence([
+        ...(Array.isArray(dimension.evidence) ? dimension.evidence : []),
+        ...(Array.isArray(strengths.evidence) ? strengths.evidence : []),
+        ...strengths.values.map(compact).filter(Boolean),
+      ]),
+      confidence: Math.max(
+        typeof dimension.confidence === "number" ? dimension.confidence : 0.32,
+        typeof strengths.confidence === "number" ? strengths.confidence : 0.58,
+      ),
+      sourceRefs: hasLegacySource ? sourceRefs : [...sourceRefs, legacySource],
+      status: dimension.status === "stable" || strengths.status === "stable" ? "stable" : dimension.status,
+      updatedAt: now,
+    };
+  });
+}
+
 function normalizeProfileProjection(rawProfile: any, studentId: string, now: string) {
   const existing = Array.isArray(rawProfile?.dimensions) ? rawProfile.dimensions : [];
   const byKey = new Map(existing.map((item) => [item?.key, item]));
-  const dimensions = DIMENSION_KEYS.map((key) => makeDimension(key, now, byKey.get(key)));
+  const dimensions = mergeLegacyStrengthsIntoKnowledgeBase(
+    DIMENSION_KEYS.map((key) => makeDimension(key, now, byKey.get(key))),
+    byKey,
+    now,
+  );
   return {
     ...(rawProfile || {}),
     schemaVersion: 2,

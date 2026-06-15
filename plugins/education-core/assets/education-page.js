@@ -102,7 +102,7 @@
       error: "出错",
       aborted: "已中止",
       pending: "等待中",
-      pending_artifacts: "等待资源",
+      pending_artifacts: "等待建议",
       profile_analyzed: "画像已更新",
       path_planned: "路径已生成",
       learning_assessed: "评估已记录",
@@ -212,7 +212,7 @@
   function renderResourcePacks(data) {
     const items = Array.isArray(data && data.items) ? data.items : [];
     if (items.length === 0) {
-      return renderEmpty("还没有资源建议。", "生成资源建议后，这里会显示讲解、练习、阅读和实操支持。");
+      return renderEmpty("还没有学习建议。", "生成建议后，这里会显示讲解、练习、阅读和实操如何挂到下一步。");
     }
 
     return '<div class="education-grid">' + items.map((item) => {
@@ -229,15 +229,15 @@
         current.packId ? '<span class="education-badge">' + escapeHtml(current.packId) + "</span>" : "",
         delivery.protocol ? '<span class="education-badge">' + escapeHtml(delivery.protocol) + "</span>" : "",
         "</div>",
-        '<div class="education-item__title">' + escapeHtml(current.title || "学习资源建议") + "</div>",
+        '<div class="education-item__title">' + escapeHtml(current.title || "学习建议") + "</div>",
         '<div class="education-kv">',
-        '<strong>可使用</strong><span>' + escapeHtml(delivery.ready === true ? "是" : "否") + "</span>",
-        '<strong>产物</strong><span>' + escapeHtml(String(stageFiles.length)) + "</span>",
-        '<strong>子任务</strong><span>' + escapeHtml(String(subtasks.length)) + "</span>",
+        '<strong>建议状态</strong><span>' + escapeHtml(delivery.ready === true ? "可挂接到下一步" : "等待材料") + "</span>",
+        '<strong>暂存材料</strong><span>' + escapeHtml(String(stageFiles.length)) + "</span>",
+        '<strong>协作线索</strong><span>' + escapeHtml(String(subtasks.length)) + "</span>",
         "</div>",
         stageFiles.length
           ? '<ul class="education-copy-list">' + stageFiles.map((file) => '<li>' + escapeHtml(file.label || file.fileId || file.filePath || "artifact") + "</li>").join("") + "</ul>"
-          : '<div class="education-empty education-empty--inline"><strong>暂无暂存产物</strong></div>',
+          : '<div class="education-empty education-empty--inline"><strong>暂时没有可挂接材料</strong></div>',
         "</article>",
       ].join("");
     }).join("") + "</div>";
@@ -251,6 +251,11 @@
   function setSection(id, html) {
     const node = byId(id);
     if (node) node.innerHTML = html;
+  }
+
+  function setText(id, value) {
+    const node = byId(id);
+    if (node) node.textContent = compact(value, node.textContent || "");
   }
 
   function setStatus(id, value) {
@@ -284,6 +289,93 @@
         button.textContent = ACTION_LABELS[action] || "执行";
       }
     });
+  }
+
+  function textFromDimension(profile, keys, fallback) {
+    const current = profile && profile.profile ? profile.profile.current : null;
+    const dimensions = Array.isArray(current && current.dimensions) ? current.dimensions : [];
+    const wanted = new Set(keys);
+    for (const dimension of dimensions) {
+      if (!dimension || !wanted.has(dimension.key)) continue;
+      const values = Array.isArray(dimension.values) ? dimension.values : [];
+      const evidence = Array.isArray(dimension.evidence) ? dimension.evidence : [];
+      const text = compact(values[0] || evidence[0], "");
+      if (text) return text;
+    }
+    return fallback;
+  }
+
+  function latestCurrent(collection) {
+    const items = Array.isArray(collection && collection.items) ? collection.items : [];
+    return items[0] && items[0].current ? items[0].current : null;
+  }
+
+  function firstPendingStep(path) {
+    const steps = Array.isArray(path && path.steps) ? path.steps : [];
+    return steps.find((step) => step && step.status !== "completed") || steps[0] || null;
+  }
+
+  function updateLearningQuestions(profile, paths, assessments, resourcePacks) {
+    const currentPath = latestCurrent(paths);
+    const currentPack = latestCurrent(resourcePacks);
+    const currentAssessment = latestCurrent(assessments);
+    const step = firstPendingStep(currentPath);
+
+    setText(
+      "education-question-now",
+      currentPath && (currentPath.courseGoal || currentPath.goal)
+        || textFromDimension(profile, ["goals", "subjects"], "等待学习信号"),
+    );
+    setText(
+      "education-question-weak",
+      textFromDimension(profile, ["weaknesses", "error_patterns"], currentAssessment && currentAssessment.topic ? currentAssessment.topic : "仍在观察"),
+    );
+    setText(
+      "education-question-next",
+      step && (step.title || step.topic)
+        || currentPack && currentPack.title
+        || "生成路径后显示",
+    );
+    setText(
+      "education-question-coach",
+      textFromDimension(profile, ["cognitive_style", "preferences"], "小步解释，不改人格"),
+    );
+  }
+
+  function updateSuggestionCard(profile, paths, assessments, resourcePacks) {
+    const card = byId("education-suggestion-card");
+    if (!card) return;
+    const currentPath = latestCurrent(paths);
+    const currentPack = latestCurrent(resourcePacks);
+    const currentAssessment = latestCurrent(assessments);
+    const step = firstPendingStep(currentPath);
+    const weakness = textFromDimension(profile, ["weaknesses", "error_patterns"], "");
+    const topic = step && (step.title || step.topic)
+      || currentAssessment && currentAssessment.topic
+      || currentPack && currentPack.title
+      || textFromDimension(profile, ["goals", "subjects"], "当前学习主题");
+
+    let title = "先把卡点变成下一步";
+    let reason = "Hana 会先观察学习信号，只在你采纳后，把短暂的辅导策略交给下一轮对话参考。";
+    let action = "建议下一步：写下当前主题、卡住的位置和一个练习证据。";
+
+    if (currentPack && currentPack.status === "ready") {
+      title = "可以把学习建议挂到下一步";
+      reason = compact(currentPack.title, "新的学习建议已准备好，可以作为下一轮对话的参考。");
+      action = "采纳后：Hana 下一轮会按讲解、练习、阅读和实操的顺序辅导。";
+    } else if (step) {
+      title = "沿着路径继续一小步";
+      reason = "当前路径的下一步是：" + compact(step.title || step.topic, topic) + "。";
+      action = "采纳后：Hana 先给短例子，再解释规则，最后给一道微练习。";
+    } else if (weakness) {
+      title = "先澄清薄弱点";
+      reason = "画像里出现了可跟进的薄弱信号：" + weakness + "。";
+      action = "采纳后：Hana 下一轮会先补前置概念，再进入练习。";
+    }
+
+    setText("education-suggestion-title", title);
+    setText("education-suggestion-reason", reason);
+    setText("education-suggestion-action", action);
   }
 
   function payloadFromForm() {
@@ -354,6 +446,28 @@
     });
   }
 
+  function bindSuggestionActions() {
+    const card = byId("education-suggestion-card");
+    const buttons = card ? card.querySelectorAll("[data-education-suggestion]") : document.querySelectorAll("[data-education-suggestion]");
+    buttons.forEach((button) => {
+      if (button.dataset.bound === "true") return;
+      button.dataset.bound = "true";
+      button.addEventListener("click", function () {
+        const action = this.getAttribute("data-education-suggestion");
+        if (action === "accept") {
+          if (card) card.dataset.state = "accepted";
+          setActionStatus("已采纳：下一轮只加入一条短暂学习策略", "success");
+          setStatusLine("建议已采纳，只影响下一轮辅导策略，不写入 Hana 人格。");
+          setText("education-suggestion-action", "已采纳：下一轮请 Hana 小步解释、给短例子，并以一道微练习收束。");
+          return;
+        }
+        if (card) card.dataset.state = "dismissed";
+        setActionStatus("已暂不使用：保留当前画像和路径", "neutral");
+        setStatusLine("这条建议先放下，学习工作台仍会继续观察后续信号。");
+      });
+    });
+  }
+
   async function refreshData(base) {
     const results = await Promise.all([
       fetchJson(apiUrl(base, "/profile", { studentId: INTERNAL_STUDENT_ID })),
@@ -380,6 +494,8 @@
     setSection("education-paths-section", renderPaths(paths));
     setSection("education-assessments-section", renderAssessments(assessments));
     setSection("education-resource-packs-section", renderResourcePacks(resourcePacks));
+    updateLearningQuestions(profile, paths, assessments, resourcePacks);
+    updateSuggestionCard(profile, paths, assessments, resourcePacks);
     setStatusLine("我的学习工作区已同步。");
   }
 
@@ -387,6 +503,7 @@
     const base = pluginBasePath();
     bindNavigation();
     bindActions(base);
+    bindSuggestionActions();
 
     try {
       await refreshData(base);
