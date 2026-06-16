@@ -515,6 +515,7 @@
   }
 
   let teacherTemplateRoot = "";
+  let initialSessionSyncDone = false;
 
   function renderTeacherTemplateCards(templatesData) {
     const templates = Array.isArray(templatesData && templatesData.templates) ? templatesData.templates : [];
@@ -836,6 +837,24 @@
     });
   }
 
+  async function syncCurrentSession(base, options) {
+    const sessionPath = new URLSearchParams(window.location.search).get("sessionPath") || "";
+    if (!sessionPath) {
+      if (!options || !options.silent) {
+        setActionStatus("\u5f53\u524d\u5de5\u4f5c\u53f0\u6ca1\u6709\u7ed1\u5b9a\u4f1a\u8bdd\uff0c\u4e0d\u80fd\u540c\u6b65\u5bf9\u8bdd\u3002", "error");
+      }
+      return { ok: false, skipped: true, reason: "missing_session_path" };
+    }
+    return postJson(apiUrl(base, "/session-sync"), {
+      studentId: INTERNAL_STUDENT_ID,
+      sessionPath,
+      limit: options && options.limit ? options.limit : 16,
+      recordThresholdMiss: Boolean(options && options.recordThresholdMiss),
+      memoryPolicy: controlValue("education-memory-policy", "profile_projection"),
+      resourceGateMode: controlValue("education-resource-gate-mode", "strict_review"),
+    });
+  }
+
   function bindSessionSync(base) {
     document.querySelectorAll("[data-education-sync]").forEach((button) => {
       if (button.dataset.bound === "true") return;
@@ -1034,6 +1053,14 @@
   }
 
   async function refreshData(base) {
+    if (!initialSessionSyncDone) {
+      initialSessionSyncDone = true;
+      try {
+        await syncCurrentSession(base, { silent: true, recordThresholdMiss: false, limit: 16 });
+      } catch (error) {
+        console.warn("education session sync skipped", error);
+      }
+    }
     const results = await Promise.all([
       fetchJson(apiUrl(base, "/profile", { studentId: INTERNAL_STUDENT_ID })),
       fetchJson(apiUrl(base, "/paths", { studentId: INTERNAL_STUDENT_ID })),

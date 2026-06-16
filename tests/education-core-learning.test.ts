@@ -4,11 +4,57 @@ import path from "path";
 import { describe, expect, it } from "vitest";
 import { EventBus } from "../hub/event-bus.ts";
 import { EDUCATION_ASSESSMENT_DONE } from "../plugins/education-core/lib/event-topics.ts";
+import { createFileEducationDataAccess } from "../plugins/education-core/lib/education-data-access.ts";
 import { writeStudentProfile, readStudentProfile } from "../plugins/education-core/lib/profile-store.ts";
 import { execute as planLearningPath } from "../plugins/education-core/tools/plan-learning-path.ts";
 import { execute as assessLearning } from "../plugins/education-core/tools/assess-learning.ts";
 
 describe("education-core learning path and assessment", () => {
+  it("adapts the path from semantic evaluation instead of using a static template", async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-learning-"));
+    try {
+      const dataAccess = createFileEducationDataAccess(dataDir);
+      dataAccess.writeProfile({
+        schemaVersion: 2,
+        studentId: "self",
+        updatedAt: new Date().toISOString(),
+        dimensions: [
+          {
+            key: "subjects",
+            values: ["\u79bb\u6563\u6570\u5b66"],
+          },
+          {
+            key: "weaknesses",
+            values: ["\u4ece\u4f8b\u5b50\u8fc7\u6e21\u5230\u4e00\u822c\u8bc1\u660e\u65f6\u5bb9\u6613\u65ad\u7ebf"],
+          },
+        ],
+        semanticEvaluation: {
+          recommendedNextStep: "\u5148\u6807\u51fa\u4e0d\u53d8\u91cf\uff0c\u518d\u5199\u4e09\u6b65\u8bc1\u660e\u9aa8\u67b6",
+          confidence: 0.86,
+          source: "model",
+        },
+      });
+
+      const result = await planLearningPath({
+        studentId: "self",
+      }, { dataDir } as any);
+      const pathResult = (result.details as any).education.path;
+
+      expect(pathResult.courseGoal).toBe("\u79bb\u6563\u6570\u5b66");
+      expect(pathResult.steps[0]).toMatchObject({
+        title: "\u5148\u6807\u51fa\u4e0d\u53d8\u91cf\uff0c\u518d\u5199\u4e09\u6b65\u8bc1\u660e\u9aa8\u67b6",
+        type: "semantic_next_step",
+      });
+      expect(pathResult.steps[1].title).toContain("\u4ece\u4f8b\u5b50\u8fc7\u6e21\u5230\u4e00\u822c\u8bc1\u660e");
+      expect(pathResult.adaptedFromSemanticEvaluation).toMatchObject({
+        source: "model",
+        confidence: 0.86,
+      });
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
   it("plans executable steps, returns todo_write compatible items, and persists plugin path state", async () => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-learning-"));
 

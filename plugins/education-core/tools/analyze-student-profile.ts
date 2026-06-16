@@ -34,6 +34,7 @@ export async function execute(input: any = {}, ctx: any = {}) {
     conversationText: input.conversationText,
     summary: input.summary,
     assessmentResult: input.assessmentResult,
+    semanticEvaluation: input.semanticEvaluation,
   });
   dataAccess.writeProfile(extracted.profile);
 
