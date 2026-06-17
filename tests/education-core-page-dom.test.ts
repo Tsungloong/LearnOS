@@ -113,7 +113,7 @@ function reflectionBody() {
         { label: "对话介入", value: "没有待用的一次性对话策略。" },
       ],
       boundary: {
-        text: "学习反思镜只读取教育画像，不直接改写 HanaAgent 人格。",
+        text: "学习反思镜只读取教育画像，不直接改写底层助手设定。",
         memoryText: "写入教育画像投影。",
         resourceText: "严格审查。",
         nextTurnAffects: "none",
@@ -214,7 +214,7 @@ describe("education-core workbench DOM smoke", () => {
     expect(dom.window.document.querySelector(".education-ability-board")?.textContent)
       .toContain("概念理解");
     expect(dom.window.document.querySelector(".education-reflection-boundary")?.textContent)
-      .toContain("不直接改写 HanaAgent 人格");
+      .toContain("不直接改写底层助手设定");
     expect(dom.window.document.querySelector("#education-memory-section")?.textContent)
       .toContain("用户正在学习 TypeScript 泛型");
 
@@ -316,7 +316,8 @@ describe("education-core workbench DOM smoke", () => {
     action.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(posts).toHaveLength(0);
+    const actionPosts = posts.filter((post) => !String(post.url).includes("/learnos/turn"));
+    expect(actionPosts).toHaveLength(0);
     expect(dom.window.document.querySelector("#education-action-status")?.textContent)
       .toContain("请先填写");
   });

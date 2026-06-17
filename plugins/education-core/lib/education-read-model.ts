@@ -120,7 +120,7 @@ function resourceGateText(mode: string) {
 function memoryPolicyText(policy: string) {
   if (policy === "temporary_only") return "只保留临时建议，不写入画像或长期记忆。";
   if (policy === "confirm_long_term") return "长期记忆必须显式确认，教育工作台只给候选事实。";
-  return "写入教育画像投影，但不直接改写 HanaAgent 长期人格记忆。";
+  return "写入教育画像投影，但不直接改写底层助手长期记忆。";
 }
 
 function buildBubble(params: {
@@ -264,7 +264,7 @@ export function readReflectionView(ctx: any, studentId: string) {
       resourceGateMode: sidecar.resourceGateMode,
       resourceText: resourceGateText(sidecar.resourceGateMode),
       nextTurnAffects: sidecar.activeStrategy?.status === "active" ? "accepted_once" : "none",
-      text: "学习反思镜只读取教育画像、路径、评估、资源机关和事件流；它不直接改写 HanaAgent 人格，也不自动写入长期记忆。",
+      text: "学习反思镜只读取教育画像、路径、评估、资源机关和事件流；它不直接改写底层助手设定，也不自动写入长期记忆。",
     },
     meta: {
       pluginId: ctx.pluginId,

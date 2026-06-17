@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   const INTERNAL_STUDENT_ID = "self";
   const ACTION_LABELS = {
     bootstrap: "一键更新",
@@ -157,7 +157,7 @@
   function renderNeedsSessionSync(moduleName) {
     return renderEmpty(
       moduleName + "未从当前对话同步",
-      "点击“同步当前对话”读取当前 Hana 会话；未命中学习信号时不会写入画像。",
+      "点击“同步当前对话”读取当前对话；未命中学习信号时不会写入画像。",
     );
   }
 
@@ -363,14 +363,14 @@
       const counts = projection.counts || {};
       const sidecarEvents = sidecar && Array.isArray(sidecar.events) ? sidecar.events : [];
       const activeStrategy = sidecar && sidecar.activeStrategy ? sidecar.activeStrategy : null;
-      const memoryStatus = hana.memory && hana.memory.available ? "hana facts.db readable" : hana.reason || "hana facts.db unavailable";
+      const memoryStatus = hana.memory && hana.memory.available ? "long-term memory readable" : hana.reason || "long-term memory unavailable";
       const factList = facts.length
         ? '<ul class="education-copy-list">' + facts.slice(0, 5).map((fact) => {
           const text = fact && (fact.fact || fact.text || fact.summary || fact.content || fact.id);
           const tags = Array.isArray(fact && fact.tags) && fact.tags.length ? " [" + fact.tags.join(", ") + "]" : "";
           return "<li>" + escapeHtml(String(text || JSON.stringify(fact)) + tags) + "</li>";
         }).join("") + "</ul>"
-        : '<p class="education-panel__hint">' + escapeHtml(hana.reason || "No education facts returned by the original memory store yet.") + "</p>";
+        : '<p class="education-panel__hint">' + escapeHtml(hana.reason || "No learning facts returned by the long-term memory store yet.") + "</p>";
       return [
         '<div class="education-kv education-kv--wide">',
         "<strong>interface</strong><span>/memory</span>",
@@ -392,7 +392,7 @@
         "</div>",
         "</article>",
         '<article class="education-item">',
-        '<div class="education-item__title">Hana 长期记忆</div>',
+        '<div class="education-item__title">长期记忆</div>',
         '<div class="education-chip-list">',
         '<span class="education-chip">' + escapeHtml(hana.memory && hana.memory.enabled ? "memory on" : "memory off") + "</span>",
         '<span class="education-chip">' + escapeHtml(hana.memory && hana.memory.readOnly ? "read only" : "unknown mode") + "</span>",
@@ -690,7 +690,7 @@
     );
     setText(
       "education-question-coach",
-      textFromDimension(profile, ["cognitive_style", "preferences"], "小步解释，不改人格"),
+      textFromDimension(profile, ["cognitive_style", "preferences"], "小步解释，不过度介入"),
     );
   }
 
@@ -708,21 +708,21 @@
       || textFromDimension(profile, ["goals", "subjects"], "当前学习主题");
 
     let title = "先把卡点变成下一步";
-    let reason = "Hana 会先观察学习信号，只在你采纳后，把短暂的辅导策略交给下一轮对话参考。";
+    let reason = "LearnOS 会先观察学习信号，只在你采纳后，把短暂的辅导策略交给下一轮对话参考。";
     let action = "建议下一步：写下当前主题、卡住的位置和一个练习证据。";
 
     if (currentPack && currentPack.status === "ready") {
       title = "可以把学习建议挂到下一步";
       reason = compact(currentPack.title, "新的学习建议已准备好，可以作为下一轮对话的参考。");
-      action = "采纳后：Hana 下一轮会按讲解、练习、阅读和实操的顺序辅导。";
+      action = "采纳后：下一轮会按讲解、练习、阅读和实操的顺序辅导。";
     } else if (step) {
       title = "沿着路径继续一小步";
       reason = "当前路径的下一步是：" + compact(step.title || step.topic, topic) + "。";
-      action = "采纳后：Hana 先给短例子，再解释规则，最后给一道微练习。";
+      action = "采纳后：下一轮先给短例子，再解释规则，最后给一道微练习。";
     } else if (weakness) {
       title = "先澄清薄弱点";
       reason = "画像里出现了可跟进的薄弱信号：" + weakness + "。";
-      action = "采纳后：Hana 下一轮会先补前置概念，再进入练习。";
+      action = "采纳后：下一轮会先补前置概念，再进入练习。";
     }
 
     setText("education-suggestion-title", title);
@@ -820,12 +820,13 @@
         }
         setActionBusy(true, action);
         setActionStatus(label + "中", "loading");
-        setStatusLine("Hana 正在把学习信号整理成工作区数据。");
+        setStatusLine("LearnOS 正在把学习信号整理成工作区数据。");
         try {
           await postJson(apiUrl(base, "/actions/" + action), payload);
           setActionStatus(label + "完成", "success");
           setStatusLine("已更新学习工作区，可以继续查看下一步。");
           await refreshData(base);
+          await refreshLearnOSProjection(base, { repeatedConfusionCount: action === "assessment" ? 1 : 0 });
         } catch (error) {
           const message = error && error.message ? error.message : String(error);
           setActionStatus(label + "失败：" + message, "error");
@@ -875,7 +876,7 @@
           return;
         }
         button.disabled = true;
-        setActionStatus("正在读取当前 Hana 会话并同步教育画像...", "loading");
+        setActionStatus("正在读取当前对话并同步教育画像...", "loading");
         try {
           const result = await postJson(apiUrl(base, "/session-sync"), {
             studentId: INTERNAL_STUDENT_ID,
@@ -916,7 +917,7 @@
           setSection("education-events-section", renderEvents(state));
           await refreshData(base);
           setActionStatus("教育策略已保存", "success");
-          setStatusLine("教育侧车会按当前策略观察，不直接改写 Hana 人格。");
+          setStatusLine("教育侧车会按当前策略观察，不直接改写底层助手设定。");
         } catch (error) {
           const message = error && error.message ? error.message : String(error);
           setActionStatus("保存策略失败：" + message, "error");
@@ -991,8 +992,8 @@
         if (action === "accept") {
           if (card) card.dataset.state = "accepted";
           setActionStatus("已采纳：下一轮只加入一条短暂学习策略", "success");
-          setStatusLine("建议已采纳，只影响下一轮辅导策略，不写入 Hana 人格。");
-          setText("education-suggestion-action", "已采纳：下一轮请 Hana 小步解释、给短例子，并以一道微练习收束。");
+          setStatusLine("建议已采纳，只影响下一轮辅导策略，不写入底层助手设定。");
+          setText("education-suggestion-action", "已采纳：下一轮小步解释、给短例子，并以一道微练习收束。");
         } else {
           if (card) card.dataset.state = "dismissed";
           setActionStatus("已暂不使用：保留当前画像和路径", "neutral");
@@ -1107,6 +1108,184 @@
     setStatusLine("我的学习工作区已同步。");
   }
 
+  function renderLearnOSProjection(projection) {
+    const observation = byId("learnos-turn-observation");
+    const offer = byId("learnos-resource-offer");
+    const collaboration = byId("learnos-collaboration-summary");
+    const drawer = byId("learnos-review-drawer");
+    if (observation) {
+      observation.innerHTML = [
+        '<div class="learnos-kicker">教学观察</div>',
+        '<p class="learnos-observation">' + escapeHtml(projection && projection.bubble && projection.bubble.text || "继续观察学习状态。") + "</p>",
+      ].join("");
+    }
+    if (offer) {
+      const resourceOffer = projection && projection.resourceOffer ? projection.resourceOffer : {};
+      const choices = Array.isArray(resourceOffer.choices) ? resourceOffer.choices : [];
+      offer.innerHTML = [
+        '<div class="learnos-kicker">资源建议</div>',
+        '<h3>' + escapeHtml(resourceOffer.title || "继续当前对话") + "</h3>",
+        '<p>' + escapeHtml(resourceOffer.summary || "当前不打断学习过程。") + "</p>",
+        '<div class="learnos-offer-choices">',
+        choices.map((choice) => '<button type="button" class="learnos-choice" data-learnos-choice="' + escapeHtml(choice.id) + '"><strong>' + escapeHtml(choice.label) + '</strong><span>' + escapeHtml(choice.description) + "</span></button>").join(""),
+        "</div>",
+      ].join("");
+    }
+    if (collaboration) {
+      collaboration.innerHTML = [
+        '<div class="learnos-kicker">协作摘要</div>',
+        '<p>' + escapeHtml(projection && projection.collaboration && projection.collaboration.text || "本轮暂未调用多智能体。") + "</p>",
+      ].join("");
+    }
+    if (drawer) {
+      drawer.innerHTML = [
+        '<div class="learnos-kicker">审查抽屉</div>',
+        '<p>资源生成后将在这里展示课程依据、画像适配、难度和写入边界。</p>',
+      ].join("");
+    }
+  }
+
+  async function loadLearnOSTestProjection() {
+    const base = pluginBasePath();
+    const data = await postJson(apiUrl(base, "/learnos/turn"), {
+      studentId: INTERNAL_STUDENT_ID,
+      message: "我还是不懂 Q、K、V。",
+      topic: "Transformer QKV",
+      resourceGateMode: "strict_review",
+      repeatedConfusionCount: 2,
+      recentOfferCount: 0,
+      evidenceCount: 2,
+    });
+    renderLearnOSProjection(data.result && data.result.projection);
+  }
+
+  async function refreshLearnOSProjection(base, options) {
+    const payload = payloadFromForm();
+    const message = compact(payload.learningSignal || payload.courseGoal || payload.topic || "", "");
+    const topic = compact(payload.topic || payload.courseGoal || "", "");
+    try {
+      const data = await postJson(apiUrl(base, "/learnos/turn"), {
+        studentId: INTERNAL_STUDENT_ID,
+        message,
+        topic,
+        resourceGateMode: "strict_review",
+        repeatedConfusionCount: options && options.repeatedConfusionCount ? options.repeatedConfusionCount : 0,
+        recentOfferCount: 0,
+        evidenceCount: message || topic ? 1 : 0,
+      });
+      renderLearnOSProjection(data.result && data.result.projection);
+    } catch (error) {
+      renderLearnOSProjection({
+        bubble: { text: "LearnOS 暂时无法读取旁路教学观察。", confidence: 0 },
+        resourceOffer: { visible: false, title: "继续当前对话", summary: "当前不生成资源建议。", choices: [] },
+        collaboration: { text: "本轮暂未调用多智能体。" },
+      });
+    }
+  }
+
+  function displayCourseFileKind(kind) {
+    if (kind === "note") return "\u7b14\u8bb0";
+    if (kind === "lecture") return "\u8bb2\u4e49";
+    if (kind === "exercise") return "\u7ec3\u4e60";
+    if (kind === "case") return "\u6848\u4f8b";
+    if (kind === "reading") return "\u9605\u8bfb";
+    if (kind === "syllabus") return "\u5927\u7eb2";
+    return "\u8d44\u6599";
+  }
+
+  function visibleCourseFileTitle(file) {
+    if (!file) return "";
+    if (file.kind === "note") return "\u7b14\u8bb0";
+    return compact(file.title, displayCourseFileKind(file.kind));
+  }
+
+  function renderLearnOSCourseKnowledge(payload) {
+    const root = byId("learnos-course-workspace");
+    if (!root) return;
+    const index = payload && payload.index ? payload.index : {};
+    const course = index.course || {};
+    const coverage = index.coverage || {};
+    const chapters = Array.isArray(index.chapters) ? index.chapters : [];
+    root.innerHTML = [
+      '<div class="learnos-kicker">\u8bfe\u7a0b\u77e5\u8bc6\u7a7a\u95f4</div>',
+      '<div class="learnos-course-head">',
+      '<h2>' + escapeHtml(course.title || "\u672a\u9009\u62e9\u8bfe\u7a0b") + "</h2>",
+      '<span>' + escapeHtml(String(coverage.fileCount || 0)) + ' \u4efd\u8d44\u6599</span>',
+      '<span>' + escapeHtml(String(coverage.noteCount || 0)) + ' \u6761\u7b14\u8bb0</span>',
+      '<span>\u6765\u6e90\u5f15\u7528</span>',
+      "</div>",
+      '<div class="learnos-course-chapters">',
+      chapters.map((chapter) => {
+        const files = Array.isArray(chapter.files) ? chapter.files : [];
+        const topics = Array.isArray(chapter.topics) ? chapter.topics : [];
+        return [
+          '<article class="learnos-course-chapter">',
+          '<h3>' + escapeHtml(chapter.chapter && chapter.chapter.title || "\u672a\u547d\u540d\u7ae0\u8282") + "</h3>",
+          '<p>' + escapeHtml(chapter.noteSummary || "\u672c\u7ae0\u8fd8\u6ca1\u6709\u7b14\u8bb0\u6458\u8981\u3002") + "</p>",
+          '<div class="learnos-topic-row">',
+          topics.slice(0, 5).map((topic) => '<span>' + escapeHtml(topic) + "</span>").join(""),
+          "</div>",
+          '<ul class="learnos-source-list">',
+          files.slice(0, 6).map((file) => [
+            "<li>",
+            "<strong>" + escapeHtml(displayCourseFileKind(file.kind)) + "</strong>",
+            "<span>" + escapeHtml(visibleCourseFileTitle(file)) + "</span>",
+            "</li>",
+          ].join("")).join(""),
+          "</ul>",
+          "</article>",
+        ].join("");
+      }).join(""),
+      "</div>",
+    ].join("");
+  }
+
+  function renderLearnOSCourseWorkspace() {
+    renderLearnOSCourseKnowledge({
+      index: {
+        course: { title: "\u8bfe\u7a0b\u5de5\u4f5c\u53f0\uff1a\u8bfe\u7a0b\u8d44\u6599\u4e0e\u7b14\u8bb0" },
+        coverage: { fileCount: 0, noteCount: 0 },
+        chapters: [],
+      },
+    });
+  }
+
+  async function loadLearnOSCourseKnowledge() {
+    const base = pluginBasePath();
+    const data = await postJson(apiUrl(base, "/course-workspace/index"), {
+      manifest: {
+        courseId: "ai-intro",
+        title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba",
+        discipline: "\u8ba1\u7b97\u673a\u4e0e\u4eba\u5de5\u667a\u80fd",
+        chapters: [
+          { id: "01-foundations", title: "\u667a\u80fd\u4f53\u57fa\u7840", objectives: [], prerequisites: [] },
+        ],
+      },
+      files: [
+        { path: "chapters/01-foundations/jian.md", content: "# \u7b14\u8bb0\n\u5b66\u751f\u5bb9\u6613\u6df7\u6dc6\u667a\u80fd\u4f53\u3001\u73af\u5883\u548c\u4efb\u52a1\u8fb9\u754c\u3002" },
+        { path: "chapters/01-foundations/lecture.md", content: "# \u667a\u80fd\u4f53\u8bb2\u4e49\n\u667a\u80fd\u4f53\u9700\u8981\u611f\u77e5\u73af\u5883\u5e76\u9009\u62e9\u52a8\u4f5c\u3002" },
+      ],
+    });
+    renderLearnOSCourseKnowledge(data);
+  }
+  if (window.__LEARNOS_TEST_HOOKS__ === true) {
+    window.addEventListener("learnos:test-render", () => {
+      loadLearnOSTestProjection().catch((error) => {
+        console.warn("LearnOS test projection failed", error);
+      });
+    });
+
+    window.addEventListener("learnos:test-course-workspace", () => {
+      renderLearnOSCourseWorkspace();
+    });
+
+    window.addEventListener("learnos:test-course-knowledge", () => {
+      loadLearnOSCourseKnowledge().catch((error) => {
+        console.warn("LearnOS course knowledge render failed", error);
+      });
+    });
+  }
+
   async function main() {
     const base = pluginBasePath();
     bindNavigation();
@@ -1119,6 +1298,7 @@
 
     try {
       await refreshData(base);
+      await refreshLearnOSProjection(base);
       setActionStatus("准备接收信号", "neutral");
     } catch (error) {
       const message = error && error.message ? error.message : String(error);
@@ -1151,3 +1331,4 @@
     void main();
   }
 })();
+

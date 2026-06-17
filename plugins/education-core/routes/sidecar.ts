@@ -135,7 +135,7 @@ function buildStrategyText(state: any) {
     ? "长期记忆需要用户再次显式确认。"
     : state.memoryPolicy === "temporary_only"
       ? "只作为临时建议，不写入画像或长期记忆。"
-      : "可更新教育画像投影，但不直接写 HanaAgent 长期记忆。";
+      : "可更新教育画像投影，但不直接写底层助手长期记忆。";
 
   return [
     "教育侧车下一轮策略（一次性）：",
@@ -145,7 +145,7 @@ function buildStrategyText(state: any) {
     `执行方式：先用一两句话复述我卡住的位置，再给一个可执行的小步骤；${intensity}`,
     `资源规则：${resourceRule}`,
     `记忆规则：${memoryRule}`,
-    "边界：这是教育辅助策略，不改写 Hana 的人格设定；除非我明确要求，不要自动扩展成资源包或长期记忆。",
+    "边界：这是教育辅助策略，不改写底层助手设定；除非我明确要求，不要自动扩展成资源包或长期记忆。",
   ].join("\n");
 }
 
@@ -322,7 +322,7 @@ export default function registerEducationSidecarRoutes(app: any, ctx: any) {
         ? "一次性教育策略已被标记为用于下一轮对话。"
         : "一次性教育策略已退出当前待用状态。",
       reasons: [
-        "策略只影响一次后续学习行动，不改写 Hana 人格。",
+        "策略只影响一次后续学习行动，不改写底层助手设定。",
         "事件流保留采纳、消费或撤销原因，便于审查。",
       ],
       resourceGateMode: nextState.resourceGateMode,

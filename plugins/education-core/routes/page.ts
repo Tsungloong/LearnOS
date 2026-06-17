@@ -42,7 +42,7 @@ export default function registerEducationPage(app: any, ctx: any) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>教育工作台</title>
+  <title>LearnOS</title>
   ${hanaCss ? `<link rel="stylesheet" href="${escapeAttr(hanaCss)}">` : ""}
   <link rel="stylesheet" href="${escapeAttr(cssUrl)}">
 </head>
@@ -50,9 +50,9 @@ export default function registerEducationPage(app: any, ctx: any) {
   <main class="education-app">
     <header class="education-header">
       <div class="education-header__copy">
-        <div class="education-kicker">Hana 教育工作台</div>
-        <h1 class="education-title">我的学习工作台</h1>
-        <p class="education-status-line" id="education-status-line">正在同步当前画像、路径、评估、资源建议和记忆状态。</p>
+        <div class="education-kicker">LearnOS P0</div>
+        <h1 class="education-title">个性化学习闭环</h1>
+        <p class="education-status-line" id="education-status-line">正在整理学习画像、路径、评估、资源建议和审查记录。</p>
       </div>
       <div class="education-header__meta" aria-label="当前学习状态">
         <div class="education-meta-item">
@@ -76,7 +76,7 @@ export default function registerEducationPage(app: any, ctx: any) {
         <div class="education-suggestion-card__body">
           <div class="education-kicker">对话旁建议</div>
           <h2 id="education-suggestion-title">先把卡点变成下一步</h2>
-          <p id="education-suggestion-reason">Hana 会先观察学习信号，只在你采纳后，把短暂的辅导策略交给下一轮对话参考。</p>
+          <p id="education-suggestion-reason">LearnOS 会先观察学习信号，只在你采纳后，把短暂的辅导策略交给下一轮对话参考。</p>
           <div class="education-suggestion-card__note" id="education-suggestion-action">建议下一步：写下当前主题、卡住的位置和一个练习证据。</div>
           <details class="education-audit">
             <summary>查看触发依据</summary>
@@ -103,8 +103,8 @@ export default function registerEducationPage(app: any, ctx: any) {
           <strong id="education-question-next">生成路径后显示</strong>
         </div>
         <div class="education-question">
-          <span>Hana 可以怎样更好地辅导我</span>
-          <strong id="education-question-coach">小步解释，不改人格</strong>
+          <span>系统怎样更好地辅导我</span>
+          <strong id="education-question-coach">小步解释，不过度介入</strong>
         </div>
       </aside>
     </section>
@@ -117,12 +117,12 @@ export default function registerEducationPage(app: any, ctx: any) {
         </div>
         <span class="education-badge">/api/plugins/education-core/reflection?studentId=self</span>
       </div>
-      <div id="education-reflection-section" class="education-loading">正在整理画像、路径、评估和教育侧车事件...</div>
+      <div id="education-reflection-section" class="education-loading">正在整理画像、路径、评估和 LearnOS 事件...</div>
     </section>
 
     <section class="education-controls" aria-labelledby="education-controls-title">
       <div>
-        <div class="education-kicker">教育侧车控制</div>
+        <div class="education-kicker">LearnOS 控制</div>
         <h2 id="education-controls-title">让建议保持可审查</h2>
       </div>
       <label class="education-control-field">
@@ -153,13 +153,13 @@ export default function registerEducationPage(app: any, ctx: any) {
       <label class="education-control-field">
         <span>建议角色</span>
         <select id="education-suggested-teacher" name="suggestedTeacher">
-          <option value="衡" selected>衡 · 评估纠错</option>
-          <option value="砚">砚 · 审题拆题</option>
-          <option value="岚">岚 · 类比图解</option>
-          <option value="启">启 · 微练习</option>
-          <option value="舟">舟 · 项目实操</option>
-          <option value="灯">灯 · 复盘日志</option>
-          <option value="隅">隅 · 对抗审查</option>
+          <option value="衡" selected>衡 - 评估纠错</option>
+          <option value="砚">砚 - 审题拆题</option>
+          <option value="岚">岚 - 类比图解</option>
+          <option value="启">启 - 微练习</option>
+          <option value="舟">舟 - 项目实操</option>
+          <option value="灯">灯 - 复盘日志</option>
+          <option value="隅">隅 - 对抗审查</option>
         </select>
       </label>
       <button type="button" class="education-button" id="education-save-controls">保存策略</button>
@@ -191,27 +191,32 @@ export default function registerEducationPage(app: any, ctx: any) {
           <span>证据</span>
           <input id="education-evidence" name="evidence" type="text" placeholder="练习、错题、笔记或一句观察">
         </label>
-        <label class="education-field" for="education-resource-title">
-          <span>资源建议标题</span>
-          <input id="education-resource-title" name="resourceTitle" type="text" placeholder="本周学习建议">
-        </label>
-        <fieldset class="education-artifacts" aria-label="资源建议产物">
-          <legend>资源建议产物</legend>
-          <label><input type="checkbox" name="requestedArtifacts" value="lesson_doc" checked> 讲解文档</label>
-          <label><input type="checkbox" name="requestedArtifacts" value="concept_map" checked> 概念图</label>
-          <label><input type="checkbox" name="requestedArtifacts" value="exercise_set" checked> 练习题</label>
-          <label><input type="checkbox" name="requestedArtifacts" value="reading_list" checked> 拓展阅读</label>
-          <label><input type="checkbox" name="requestedArtifacts" value="coding_case" checked> 代码实操</label>
-        </fieldset>
         <div class="education-actions" aria-label="学习工作台动作">
-          <button type="button" class="education-button education-button--primary" data-education-action="bootstrap">一键更新</button>
           <button type="button" class="education-button" data-education-action="profile">更新画像</button>
           <button type="button" class="education-button" data-education-action="path">生成路径</button>
           <button type="button" class="education-button" data-education-action="assessment">记录评估</button>
-          <button type="button" class="education-button" data-education-action="resource-pack">生成资源建议</button>
           <button type="button" class="education-button" data-education-sync="session">同步当前对话</button>
         </div>
       </form>
+    </section>
+
+    <section class="education-learnos-projection" aria-label="LearnOS 旁路教学投影">
+      <article id="learnos-turn-observation" class="education-panel education-panel--compact">
+        <div class="learnos-kicker">教学观察</div>
+        <p class="learnos-observation">等待当前对话中的学习信号。</p>
+      </article>
+      <article id="learnos-resource-offer" class="education-panel education-panel--compact">
+        <div class="learnos-kicker">资源建议</div>
+        <p>只有反复卡住、练习失败或明确请求时才给出轻量选择。</p>
+      </article>
+      <article id="learnos-collaboration-summary" class="education-panel education-panel--compact">
+        <div class="learnos-kicker">协作摘要</div>
+        <p>本轮暂未调用多智能体资源生成。</p>
+      </article>
+      <aside id="learnos-review-drawer" class="education-panel education-panel--compact">
+        <div class="learnos-kicker">审查抽屉</div>
+        <p>资源生成后展示课程依据、画像适配、难度和写入边界。</p>
+      </aside>
     </section>
 
     <section class="education-metrics" aria-label="学习工作台摘要">
@@ -310,7 +315,7 @@ export default function registerEducationPage(app: any, ctx: any) {
           <div class="education-panel__header">
             <div>
               <h2 class="education-panel__title">角色模板库</h2>
-              <p class="education-panel__hint">沿用原版 Agent 规格，作为 workflow 和 subagent 的教育角色模板。</p>
+              <p class="education-panel__hint">沿用角色规格，作为工作流和协作智能体的教育角色模板。</p>
             </div>
             <button type="button" class="education-button" id="education-open-teacher-folder">打开模板目录</button>
           </div>

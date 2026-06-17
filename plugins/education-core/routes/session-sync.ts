@@ -72,7 +72,7 @@ function profileChangeReasons(profile: any, fallbackReason: string) {
     errors.length ? `\u53ef\u8ddf\u8e2a\u6613\u9519\uff1a${errors.slice(0, 3).join("\u3001")}` : "",
     preferences.length ? `\u9002\u5408\u7684\u8f85\u5b66\u65b9\u5f0f\uff1a${preferences.slice(0, 2).join("\u3001")}` : "",
     evidence.length ? `\u6700\u8fd1\u8bc1\u636e\uff1a${evidence[0]}` : "",
-    "\u53ea\u5199\u5165 education-core \u753b\u50cf\u6295\u5f71\uff1b\u957f\u671f Hana \u8bb0\u5fc6\u4ecd\u6309\u8bb0\u5fc6\u7b56\u7565\u5904\u7406\u3002",
+    "\u53ea\u5199\u5165 education-core \u753b\u50cf\u6295\u5f71\uff1b\u957f\u671f\u8bb0\u5fc6\u4ecd\u6309\u8bb0\u5fc6\u7b56\u7565\u5904\u7406\u3002",
   ].filter(Boolean);
   return reasons.length > 1 ? reasons : [fallbackReason];
 }
@@ -87,7 +87,7 @@ export default function registerEducationSessionSyncRoutes(app: any, ctx: any) {
         ok: false,
         error: {
           code: "EDUCATION_SESSION_SYNC_REQUIRES_SESSION_PATH",
-          message: "\u5f53\u524d\u6559\u80b2\u5de5\u4f5c\u53f0\u6ca1\u6709\u7ed1\u5b9a Hana \u4f1a\u8bdd\uff0c\u65e0\u6cd5\u8bfb\u53d6\u5bf9\u8bdd\u5386\u53f2\u3002",
+          message: "\u5f53\u524d\u6559\u80b2\u5de5\u4f5c\u53f0\u6ca1\u6709\u7ed1\u5b9a\u5bf9\u8bdd\uff0c\u65e0\u6cd5\u8bfb\u53d6\u5bf9\u8bdd\u5386\u53f2\u3002",
         },
       }, 400);
     }

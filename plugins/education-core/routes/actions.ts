@@ -328,7 +328,7 @@ export default function registerEducationActionRoutes(app: any, ctx: any) {
     if (invalid) return invalid;
     recordActionEvent(ctx, body, "profile", "用户显式要求更新学习画像。", [
       "显式按钮触发，是 P0 可靠入口。",
-      "画像更新只写 education-core 结构化画像投影，不默认改写 Hana 人格。",
+      "画像更新只写 education-core 结构化画像投影，不默认改写底层助手设定。",
     ]);
     const { education } = await runProfile(c, ctx, body);
     return c.json({ ok: true, studentId: studentIdFromBody(body), result: education, sidecar: readEducationSidecarState(ctx, studentIdFromBody(body)) });

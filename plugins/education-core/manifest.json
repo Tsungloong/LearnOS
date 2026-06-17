@@ -1,9 +1,9 @@
 {
   "manifestVersion": 1,
   "id": "education-core",
-  "name": "教育核心",
+  "name": "LearnOS 学习核心",
   "version": "0.1.0",
-  "description": "教育版核心能力：学习画像、学习路径、评估和资源编排。",
+  "description": "LearnOS P0：个性化学习画像、学习路径、评估与多智能体资源生成。",
   "trust": "full-access",
   "hidden": false,
   "activationEvents": ["onStartup"],
@@ -17,8 +17,8 @@
   "contributes": {
     "page": {
       "title": {
-        "zh": "教育工作台",
-        "en": "Education Workspace"
+        "zh": "LearnOS",
+        "en": "LearnOS"
       },
       "route": "/page"
     }

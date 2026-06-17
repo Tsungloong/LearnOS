@@ -278,17 +278,18 @@ describe("education-core builtin plugin", () => {
       const pageHtml = await pageRes.text();
       expect(pageHtml).toContain("/api/plugins/education-core/assets/education-page.css");
       expect(pageHtml).toContain("/api/plugins/education-core/assets/education-page.js");
-      expect(pageHtml).toContain("教育工作台");
+      expect(pageHtml).toContain("LearnOS");
+      expect(pageHtml).toContain("个性化学习闭环");
       expect(pageHtml).toContain("对话旁建议");
       expect(pageHtml).toContain("我现在在学什么");
       expect(pageHtml).toContain("我哪里薄弱");
       expect(pageHtml).toContain("下一步怎么学");
-      expect(pageHtml).toContain("Hana 可以怎样更好地辅导我");
+      expect(pageHtml).toContain("系统可以怎样更好地辅导我");
       expect(pageHtml).toContain("学习反思镜");
       expect(pageHtml).toContain("education-reflection-section");
       expect(pageHtml).toContain("采纳建议");
       expect(pageHtml).toContain("先不使用");
-      expect(pageHtml).toContain("教育侧车控制");
+      expect(pageHtml).toContain("LearnOS 控制");
       expect(pageHtml).toContain("测试模式");
       expect(pageHtml).toContain("事件流");
       expect(pageHtml).toContain("记忆管理");
@@ -356,6 +357,46 @@ describe("education-core builtin plugin", () => {
             studentId: "stu-001",
           }),
         }),
+      });
+
+      const learnOSStateRes = await routeApp.request(new Request("http://plugin/learnos/state?studentId=self"));
+      expect(learnOSStateRes.status).toBe(200);
+      await expect(learnOSStateRes.json()).resolves.toMatchObject({
+        ok: true,
+        product: "LearnOS",
+        p0: true,
+        studentId: "self",
+        stateStores: expect.arrayContaining(["profile", "paths", "assessments", "resource-packs", "sidecar-events"]),
+      });
+
+      const learnOSTurnRes = await routeApp.request(new Request("http://plugin/learnos/turn", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          studentId: "self",
+          message: "我还是不懂 Q、K、V。",
+          topic: "Transformer QKV",
+          resourceGateMode: "strict_review",
+          repeatedConfusionCount: 2,
+          recentOfferCount: 0,
+          evidenceCount: 2,
+        }),
+      }));
+      expect(learnOSTurnRes.status).toBe(200);
+      await expect(learnOSTurnRes.json()).resolves.toMatchObject({
+        ok: true,
+        result: {
+          offer: expect.objectContaining({
+            allowed: true,
+            reasonCode: "repeated_confusion",
+          }),
+          workflowRequest: null,
+          projection: expect.objectContaining({
+            resourceOffer: expect.objectContaining({
+              visible: true,
+            }),
+          }),
+        },
       });
 
       const pathsRes = await routeApp.request(new Request("http://plugin/paths?studentId=stu-001"));
@@ -537,6 +578,7 @@ describe("education-core builtin plugin", () => {
         body: JSON.stringify({
           studentId: "self",
           action: "accept",
+          learningSignal: "我在 TypeScript 泛型约束上反复把 extends 当成赋值关系，需要下一轮先澄清概念。",
           topic: "TypeScript 泛型",
           goal: "理解泛型约束",
           resourceGateMode: "strict_review",
@@ -576,7 +618,7 @@ describe("education-core builtin plugin", () => {
           sessionPath: "/sessions/demo.jsonl",
         }),
       });
-      expect(suggestionBody.strategy.text).toContain("不改写 Hana 的人格设定");
+      expect(suggestionBody.strategy.text).toContain("不改写底层助手设定");
       expect(suggestionBody.strategy.text).toContain("资源建议必须经过严格审查");
       expect(nextTurnContextRequests).toEqual([
         expect.objectContaining({
@@ -604,7 +646,8 @@ describe("education-core builtin plugin", () => {
         body: JSON.stringify({
           studentId: "self",
           action: "accept",
-          topic: "TypeScript 娉涘瀷",
+          learningSignal: "我继续在泛型边界上混淆，需要短策略帮助下一轮对话。",
+          topic: "TypeScript 泛型边界",
           sessionPath: "/sessions/body-should-not-win.jsonl",
         }),
       }), {
@@ -741,7 +784,7 @@ describe("education-core builtin plugin", () => {
           ]),
           boundary: expect.objectContaining({
             resourceGateMode: expect.any(String),
-            text: expect.stringContaining("不直接改写 HanaAgent 人格"),
+            text: expect.stringContaining("不直接改写底层助手设定"),
           }),
           meta: expect.objectContaining({
             sourceCounts: expect.objectContaining({

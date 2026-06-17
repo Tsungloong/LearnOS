@@ -42,7 +42,7 @@ export function handleEducationSidecarConsumptionEvent(ctx: any, event: any) {
     summary: "下一轮对话已经消费了一次性教育侧车策略，工作台状态已同步为已使用。",
     reasons: [
       "核心会话系统确认 next-turn context 已被当前轮次读取。",
-      "策略保持一次性，只更新教育工作台审计状态，不改写 HanaAgent 人格或长期记忆。",
+      "策略保持一次性，只更新教育工作台审计状态，不改写底层助手设定或长期记忆。",
     ],
     resourceGateMode: nextState.resourceGateMode,
     level: "apply_once",
