@@ -516,6 +516,7 @@
 
   let teacherTemplateRoot = "";
   let initialSessionSyncDone = false;
+  let latestCourseSourceRefs = [];
 
   function renderTeacherTemplateCards(templatesData) {
     const templates = Array.isArray(templatesData && templatesData.templates) ? templatesData.templates : [];
@@ -1130,6 +1131,7 @@
         choices.map((choice) => '<button type="button" class="learnos-choice" data-learnos-choice="' + escapeHtml(choice.id) + '"><strong>' + escapeHtml(choice.label) + '</strong><span>' + escapeHtml(choice.description) + "</span></button>").join(""),
         "</div>",
       ].join("");
+      bindLearnOSResourceChoices(pluginBasePath());
     }
     if (collaboration) {
       collaboration.innerHTML = [
@@ -1199,10 +1201,105 @@
     return compact(file.title, displayCourseFileKind(file.kind));
   }
 
+  function sourceListFileTitle(file) {
+    const kind = displayCourseFileKind(file && file.kind);
+    const title = visibleCourseFileTitle(file);
+    if (title && title !== kind) return title;
+    const path = compact(file && file.path);
+    const basename = path.split("/").pop() || "";
+    if (/^jian\.md$/i.test(basename)) return "\u8bfe\u7a0b\u7b14\u8bb0";
+    return basename ? basename.replace(/\.[^.]+$/, "") : kind;
+  }
+
+  function sourceRefFromCourseFile(file) {
+    if (!file) return null;
+    const path = compact(file.filePath || file.path, "");
+    return {
+      sourceId: compact(file.sourceId || file.id || path, path || "course-source"),
+      filePath: path,
+      title: visibleCourseFileTitle(file),
+      chapterId: file.chapterId || null,
+      kind: file.kind || "reference",
+      grounding: file.grounding || (file.kind === "note" ? "note" : "course"),
+      excerpt: compact(file.excerpt || file.noteSummary || file.title, ""),
+      confidence: Math.max(0, Math.min(1, Number(file.confidence || 0.82))),
+    };
+  }
+
+  function courseSourceRefsFromIndex(index) {
+    const explicitRefs = Array.isArray(index && index.sourceRefs) ? index.sourceRefs : [];
+    if (explicitRefs.length) return explicitRefs.slice(0, 3);
+    const chapters = Array.isArray(index && index.chapters) ? index.chapters : [];
+    const refs = [];
+    chapters.some((chapter) => {
+      const files = Array.isArray(chapter.files) ? chapter.files : [];
+      files.some((file) => {
+        const ref = sourceRefFromCourseFile(file);
+        if (ref && ref.filePath) refs.push(ref);
+        return refs.length >= 3;
+      });
+      return refs.length >= 3;
+    });
+    return refs;
+  }
+
+  function renderLearnOSChoiceResult(result) {
+    const drawer = byId("learnos-review-drawer");
+    if (!drawer) return;
+    const review = result && result.review ? result.review : {};
+    const resource = result && result.resource ? result.resource : null;
+    const reasons = Array.isArray(review.reasons) ? review.reasons : [];
+    const refs = Array.isArray(resource && resource.sourceRefs) ? resource.sourceRefs : latestCourseSourceRefs;
+    drawer.innerHTML = [
+      '<div class="learnos-kicker">审查抽屉</div>',
+      '<h3>' + escapeHtml(resource && resource.title || "资源生成结果") + "</h3>",
+      '<p>' + escapeHtml(review.decision ? "审查结果：" + review.decision : "已完成资源选择审查。") + "</p>",
+      reasons.length ? '<ul class="learnos-review-reasons">' + reasons.map((reason) => '<li>' + escapeHtml(reason) + "</li>").join("") + "</ul>" : "",
+      refs.length ? '<div class="learnos-course-source-strip">' + refs.map((ref) => '<span>' + escapeHtml(displayCourseFileKind(ref.kind)) + " · " + escapeHtml(ref.kind === "note" ? "课程笔记" : compact(ref.title, "课程来源")) + "</span>").join("") + "</div>" : "",
+    ].join("");
+  }
+
+  function bindLearnOSResourceChoices(base) {
+    document.querySelectorAll("[data-learnos-choice]").forEach((button) => {
+      if (button.dataset.learnosBound === "true") return;
+      button.dataset.learnosBound = "true";
+      button.addEventListener("click", async () => {
+        const choiceId = button.dataset.learnosChoice;
+        if (!choiceId || choiceId === "continue_dialogue") return;
+        button.disabled = true;
+        try {
+          const payload = payloadFromForm();
+          const data = await postJson(apiUrl(base, "/learnos/resource-choice"), {
+            studentId: INTERNAL_STUDENT_ID,
+            topic: compact(payload.topic || payload.courseGoal || "", "当前学习主题"),
+            choiceId,
+            resourceGateMode: "strict_review",
+            repeatedConfusionCount: 2,
+            evidenceCount: 2,
+            sourceRefs: latestCourseSourceRefs,
+          });
+          renderLearnOSChoiceResult(data.result || {});
+        } catch (error) {
+          const drawer = byId("learnos-review-drawer");
+          if (drawer) {
+            const message = error && error.message ? error.message : String(error);
+            drawer.innerHTML = '<div class="learnos-kicker">审查抽屉</div><p>资源选择失败：' + escapeHtml(message) + "</p>";
+          }
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
+  }
+
   function renderLearnOSCourseKnowledge(payload) {
     const root = byId("learnos-course-workspace");
     if (!root) return;
     const index = payload && payload.index ? payload.index : {};
+    latestCourseSourceRefs = courseSourceRefsFromIndex({
+      ...index,
+      sourceRefs: payload && payload.sourceRefs,
+    });
     const course = index.course || {};
     const coverage = index.coverage || {};
     const chapters = Array.isArray(index.chapters) ? index.chapters : [];
@@ -1228,8 +1325,8 @@
           '<ul class="learnos-source-list">',
           files.slice(0, 6).map((file) => [
             "<li>",
-            "<strong>" + escapeHtml(displayCourseFileKind(file.kind)) + "</strong>",
-            "<span>" + escapeHtml(visibleCourseFileTitle(file)) + "</span>",
+            '<strong class="learnos-source-kind">' + escapeHtml(displayCourseFileKind(file.kind)) + "</strong>",
+            '<span class="learnos-source-title">' + escapeHtml(sourceListFileTitle(file)) + "</span>",
             "</li>",
           ].join("")).join(""),
           "</ul>",
@@ -1268,6 +1365,23 @@
     });
     renderLearnOSCourseKnowledge(data);
   }
+
+  async function refreshLearnOSCourseKnowledge() {
+    if (!byId("learnos-course-workspace")) return;
+    try {
+      await loadLearnOSCourseKnowledge();
+    } catch (error) {
+      console.warn("LearnOS course knowledge render failed", error);
+      renderLearnOSCourseKnowledge({
+        index: {
+          course: { title: "\u8bfe\u7a0b\u77e5\u8bc6\u7a7a\u95f4" },
+          coverage: { fileCount: 0, noteCount: 0 },
+          chapters: [],
+        },
+      });
+    }
+  }
+
   if (window.__LEARNOS_TEST_HOOKS__ === true) {
     window.addEventListener("learnos:test-render", () => {
       loadLearnOSTestProjection().catch((error) => {
@@ -1299,6 +1413,7 @@
     try {
       await refreshData(base);
       await refreshLearnOSProjection(base);
+      await refreshLearnOSCourseKnowledge();
       setActionStatus("准备接收信号", "neutral");
     } catch (error) {
       const message = error && error.message ? error.message : String(error);

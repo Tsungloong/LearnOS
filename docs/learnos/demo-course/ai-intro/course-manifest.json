@@ -1,0 +1,39 @@
+{
+  "courseId": "ai-intro",
+  "title": "人工智能导论",
+  "discipline": "计算机与人工智能",
+  "level": "undergraduate",
+  "description": "面向计算机、人工智能和电子信息相关专业本科生的人工智能基础课程，用于 LearnOS 个性化学习闭环演示。",
+  "chapters": [
+    {
+      "id": "01-foundations",
+      "title": "人工智能基础与智能体",
+      "objectives": [
+        "解释人工智能、智能体、环境和任务之间的关系",
+        "区分规则系统、搜索系统和学习系统的基本边界",
+        "用学习目标描述一个可评估的智能任务"
+      ],
+      "prerequisites": [
+        "离散数学基础",
+        "基础程序设计经验"
+      ]
+    },
+    {
+      "id": "02-representation",
+      "title": "知识表示与特征",
+      "objectives": [
+        "说明表示方式如何影响模型求解效果",
+        "比较符号表示、向量表示和特征工程的适用场景",
+        "识别数据表示中的偏差和信息损失"
+      ],
+      "prerequisites": [
+        "人工智能基础与智能体"
+      ]
+    }
+  ],
+  "sourcePolicy": {
+    "requireCourseSourceForPush": true,
+    "allowGeneralSupplement": true,
+    "maxSourceRefsPerResource": 3
+  }
+}

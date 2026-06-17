@@ -61,10 +61,10 @@ const tMap: Record<string, string> = {
   'rightWorkspace.sessionFiles.sort.nameAsc': '名称↑',
   'rightWorkspace.sessionFiles.sort.nameDesc': '名称↓',
   'rightWorkspace.sessionFiles.sort.typeAsc': '类型↑',
-  'rightWorkspace.jian.collapse': '收起笺',
-  'rightWorkspace.jian.expand': '展开笺',
+  'rightWorkspace.jian.collapse': '收起笔记',
+  'rightWorkspace.jian.expand': '展开笔记',
   'desk.workspaceTitle': '工作台',
-  'desk.jianLabel': '笺',
+  'desk.jianLabel': '笔记',
   'desk.jianPlaceholder': '写点什么...',
   'desk.openInFinder': '打开文件夹',
   'desk.sort.nameAscShort': '名称↑',
@@ -198,17 +198,21 @@ describe('RightWorkspacePanel', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: '学习' }));
 
-    expect(screen.getByText('对话旁建议')).toBeInTheDocument();
-    expect(screen.getByText('我现在在学什么')).toBeInTheDocument();
-    expect(screen.getByText('我哪里薄弱')).toBeInTheDocument();
-    expect(screen.getByText('下一步怎么学')).toBeInTheDocument();
-    expect(screen.getByText('Hana 可以怎样更好地辅导我')).toBeInTheDocument();
+    expect(screen.getByText('学习上下文')).toBeInTheDocument();
+    expect(screen.getByText('这里只保留对当前学习有帮助的旁路判断。')).toBeInTheDocument();
+    expect(screen.getByText('状态')).toBeInTheDocument();
+    expect(screen.getByText('等待第一条学习问题')).toBeInTheDocument();
+    expect(screen.getByText('下一步')).toBeInTheDocument();
+    expect(screen.getByText('先理解卡点，再决定是否生成资料')).toBeInTheDocument();
+    expect(screen.getByText('资源')).toBeInTheDocument();
+    expect(screen.getByText('反复卡住时才给出可选推送')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('Hana 可以怎样更好地辅导我');
 
-    fireEvent.click(screen.getByRole('button', { name: '采纳建议' }));
-    expect(screen.getByText('下一轮只加入短暂学习策略')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '保持主线' }));
+    expect(screen.getByText('已标记：优先保持对话主线。')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '先不使用' }));
-    expect(screen.getByText('已暂不使用，继续观察')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '需要资料' }));
+    expect(screen.getByText('已准备在需要时打开资源建议。')).toBeInTheDocument();
   });
 
   it('sizes the tab slider from the tab count instead of hard-coding two tabs', () => {
@@ -806,20 +810,20 @@ describe('RightWorkspacePanel', () => {
   it('collapses and expands the Jian drawer without unmounting its editor state', () => {
     render(<RightWorkspacePanel />);
 
-    const drawer = screen.getByRole('region', { name: '笺' });
+    const drawer = screen.getByRole('region', { name: '笔记' });
     expect(drawer).toHaveAttribute('data-open', 'true');
     expect(screen.getByPlaceholderText('写点什么...')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '收起笺' }));
+    fireEvent.click(screen.getByRole('button', { name: '收起笔记' }));
 
     expect(drawer).toHaveAttribute('data-open', 'false');
-    expect(screen.getByRole('button', { name: '展开笺' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: '展开笔记' })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByPlaceholderText('写点什么...')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '展开笺' }));
+    fireEvent.click(screen.getByRole('button', { name: '展开笔记' }));
 
     expect(drawer).toHaveAttribute('data-open', 'true');
-    expect(screen.getByRole('button', { name: '收起笺' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: '收起笔记' })).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('hides raw Jian execution status while preserving it when editing the instruction body', async () => {

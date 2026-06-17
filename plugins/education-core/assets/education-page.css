@@ -1244,6 +1244,103 @@ button {
   }
 }
 
+.learnos-course-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.learnos-course-head h2 {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.learnos-course-head span {
+  border: 1px solid var(--border, #d0d7de);
+  border-radius: 999px;
+  color: var(--muted-foreground, #64748b);
+  font-size: 12px;
+  line-height: 1.3;
+  padding: 3px 8px;
+}
+
+.learnos-course-chapters {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.learnos-course-chapter {
+  background: color-mix(in srgb, var(--background, #fff) 92%, var(--accent, #2563eb) 8%);
+  border: 1px solid var(--border, #d0d7de);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+.learnos-course-chapter h3 {
+  font-size: 15px;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.learnos-course-chapter p {
+  color: var(--muted-foreground, #64748b);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.learnos-topic-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.learnos-topic-row span {
+  background: color-mix(in srgb, var(--accent, #2563eb) 12%, transparent);
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.3;
+  padding: 2px 7px;
+}
+
+.learnos-source-list {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.learnos-source-list li {
+  align-items: center;
+  display: flex;
+  font-size: 13px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.learnos-source-kind {
+  background: color-mix(in srgb, var(--background, #fff) 82%, var(--accent, #2563eb) 18%);
+  border: 1px solid color-mix(in srgb, var(--border, #d0d7de) 80%, var(--accent, #2563eb) 20%);
+  border-radius: 999px;
+  color: var(--foreground, #0f172a);
+  flex: 0 0 auto;
+  font-size: 12px;
+  line-height: 1.2;
+  padding: 2px 7px;
+}
+
+.learnos-source-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 @keyframes education-card-sweep {
   0%,
   55% {

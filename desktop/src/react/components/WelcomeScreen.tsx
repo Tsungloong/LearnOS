@@ -23,7 +23,7 @@ import {
 } from '../stores/desk-actions';
 import { openSettingsModal } from '../stores/settings-modal-actions';
 import type { Agent, StudioWorkspace } from '../types';
-import { AgentAvatar, refreshAgentAvatarVersion, resolveAgentDisplayInfo, type AgentDisplayInfo } from '../utils/agent-display';
+import { AgentAvatar, refreshAgentAvatarVersion, resolveAgentDisplayInfo } from '../utils/agent-display';
 import styles from './Welcome.module.css';
 import { buildWorkspacePickerItems, normalizeWorkspacePath } from '../../../../shared/workspace-history.ts';
 
@@ -37,16 +37,29 @@ export function WelcomeScreen() {
   return <WelcomeInner />;
 }
 
-// ── Yuan helpers ──
+type LearnOSMode = 'explain' | 'path' | 'practice';
 
-function randomWelcome(agentName: string, yuan: string): string {
-  const t = window.t ?? ((p: string) => p);
-  const yuanMsgs = t(`yuan.welcome.${yuan}`);
-  const msgs = Array.isArray(yuanMsgs) ? yuanMsgs : t('welcome.messages');
-  if (!Array.isArray(msgs) || msgs.length === 0) return '';
-  const raw = msgs[Math.floor(Math.random() * msgs.length)];
-  return raw.replaceAll('{name}', agentName);
-}
+const LEARNOS_MODES: Array<{
+  id: LearnOSMode;
+  label: string;
+  example: string;
+}> = [
+  {
+    id: 'explain',
+    label: '解释概念',
+    example: '例如：我在 TypeScript 类型收窄上卡住了，想先听一个不绕的解释。',
+  },
+  {
+    id: 'path',
+    label: '制定路径',
+    example: '例如：我想两周内补完这章，请给我每天的学习顺序。',
+  },
+  {
+    id: 'practice',
+    label: '生成练习',
+    example: '例如：给我三道能暴露薄弱点的练习，做完后帮我复盘。',
+  },
+];
 
 // ── 内部组件 ──
 
@@ -54,9 +67,6 @@ function WelcomeInner() {
   const { t } = useI18n();
   const welcomeVisible = useStore(s => s.welcomeVisible);
   const agents = useStore(s => s.agents);
-  const agentName = useStore(s => s.agentName);
-  const agentAvatarUrl = useStore(s => s.agentAvatarUrl);
-  const agentYuan = useStore(s => s.agentYuan);
   const currentAgentId = useStore(s => s.currentAgentId);
   const selectedAgentId = useStore(s => s.selectedAgentId);
   const memoryEnabled = useStore(s => s.memoryEnabled);
@@ -75,81 +85,63 @@ function WelcomeInner() {
     return agents.find(a => a.id === sel) || null;
   }, [agents, selectedAgentId, currentAgentId]);
 
-  const displayInfo = resolveAgentDisplayInfo({
-    id: displayAgent?.id || selectedAgentId || currentAgentId,
-    agents,
-    fallbackAgentName: agentName,
-    fallbackAgentYuan: agentYuan,
-    fallbackAgentAvatarUrl: agentAvatarUrl,
-  });
-  const displayName = displayInfo.displayName;
-  const displayYuan = displayInfo.yuan || agentYuan;
   const memoryMasterEnabled = displayAgent?.memoryMasterEnabled ?? activeMemoryMasterEnabled;
-
-  // Greeting text — regenerate when agent changes or welcome becomes visible
-  const [greeting, setGreeting] = useState('');
-  const prevAgentRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    const agentKey = displayAgent?.id || currentAgentId;
-    if (welcomeVisible && (prevAgentRef.current !== agentKey || !greeting)) {
-      setGreeting(randomWelcome(displayName, displayYuan));
-      prevAgentRef.current = agentKey ?? null;
-    }
-  }, [welcomeVisible, displayAgent?.id, currentAgentId, displayName, displayYuan, greeting]);
-
-  // Re-randomize greeting when welcome becomes visible again
-  useEffect(() => {
-    if (welcomeVisible) {
-      setGreeting(randomWelcome(displayName, displayYuan));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在 welcomeVisible 切换时重新随机，不跟踪 displayName/displayYuan 变化
-  }, [welcomeVisible]);
+  const [activeMode, setActiveMode] = useState<LearnOSMode>('explain');
+  const activeModeConfig = LEARNOS_MODES.find(mode => mode.id === activeMode) ?? LEARNOS_MODES[0];
 
   if (!welcomeVisible) return null;
 
   return (
     <div className={styles.welcome}>
-      <WelcomeAvatar info={displayInfo} />
-      <p className={styles.welcomeText}>{greeting}</p>
+      <section className={styles.learnosStart} aria-label="LearnOS 学习入口">
+        <div className={styles.learnosBrandRow}>
+          <span className={styles.learnosMark} aria-hidden="true">L</span>
+          <span>LearnOS</span>
+        </div>
+        <h1 className={styles.learnosTitle}>把卡住的地方说出来。</h1>
+        <p className={styles.learnosSubtitle}>
+          我会在对话旁安静整理画像、路径和资源建议；主线只保留你正在学的问题。
+        </p>
+        <div className={styles.learnosModeBar} aria-label="学习模式">
+          {LEARNOS_MODES.map(mode => (
+            <button
+              key={mode.id}
+              type="button"
+              className={`${styles.learnosModePill}${activeMode === mode.id ? ` ${styles.learnosModePillActive}` : ''}`}
+              aria-pressed={activeMode === mode.id}
+              onClick={() => setActiveMode(mode.id)}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+        <div className={styles.learnosExample}>
+          {activeModeConfig.example}
+        </div>
+      </section>
+
+      <div className={styles.learnosWorkspaceControls} aria-label="学习工作区设置">
+        <FolderPicker
+          agents={agents}
+          currentAgentId={currentAgentId}
+          selectedFolder={selectedFolder}
+          selectedWorkspaceMountId={selectedWorkspaceMountId}
+          selectedWorkspaceLabel={selectedWorkspaceLabel}
+          studioWorkspaces={studioWorkspaces}
+          homeFolder={homeFolder}
+          workspaceFolders={workspaceFolders}
+          cwdHistory={cwdHistory}
+        />
+        <MemoryToggle enabled={memoryEnabled} masterEnabled={memoryMasterEnabled} t={t} />
+      </div>
+
       {agents.length >= 2 && (
         <AgentChips
           agents={agents}
           selectedId={selectedAgentId || currentAgentId}
         />
       )}
-      <FolderPicker
-        agents={agents}
-        currentAgentId={currentAgentId}
-        selectedFolder={selectedFolder}
-        selectedWorkspaceMountId={selectedWorkspaceMountId}
-        selectedWorkspaceLabel={selectedWorkspaceLabel}
-        studioWorkspaces={studioWorkspaces}
-        homeFolder={homeFolder}
-        workspaceFolders={workspaceFolders}
-        cwdHistory={cwdHistory}
-      />
-      <MemoryToggle enabled={memoryEnabled} masterEnabled={memoryMasterEnabled} t={t} />
     </div>
-  );
-}
-
-// ── Welcome Avatar ──
-
-function WelcomeAvatar({ info }: {
-  info: AgentDisplayInfo;
-}) {
-  const handleClick = useCallback(() => {
-    openSettingsModal('agent');
-  }, []);
-
-  return (
-    <AgentAvatar
-      info={info}
-      className={styles.welcomeAvatar}
-      alt={info.displayName}
-      onClick={handleClick}
-    />
   );
 }
 

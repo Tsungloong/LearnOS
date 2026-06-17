@@ -56,15 +56,15 @@ export interface UiSlice {
 export const createUiSlice = (
   set: (partial: Partial<UiSlice> | ((s: UiSlice) => Partial<UiSlice>)) => void
 ): UiSlice => ({
-  sidebarOpen: true,
+  sidebarOpen: false,
   sidebarAutoCollapsed: false,
-  jianOpen: true,
+  jianOpen: false,
   jianAutoCollapsed: false,
   previewOpen: false,
   welcomeVisible: true,
   currentTab: 'chat',
   activePanel: null,
-  rightWorkspaceTab: 'workspace',
+  rightWorkspaceTab: 'education',
   jianDrawerOpen: false,
   // Keep locale empty until i18n.load() finishes so the first successful
   // locale sync always triggers a rerender, even for the default zh locale.

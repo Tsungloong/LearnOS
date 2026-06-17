@@ -1,69 +1,75 @@
-# ═══════════════════════════════════════════
-# 用户数据（已迁移到 ~/.hanako/）
-# ═══════════════════════════════════════════
+# User data and local workspace state
 agents/
 user/
-!skills2set/hana-plugin-creator/agents/
-!skills2set/hana-plugin-creator/agents/**
-!skills2set/office-documents/agents/
-!skills2set/office-documents/agents/**
-
-# ═══════════════════════════════════════════
-# 文档 / 参考文件
-# ═══════════════════════════════════════════
-.docs/
-CLAUDE.md
-AGENTS.md
-docs/superpowers/
-.superpowers/
+inbox/
+tmp/
+test-results/
+homepage/
 archived/
 devlog/
 handoff-*.md
 TODO.md
 
-# ═══════════════════════════════════════════
-# AI 生图原始素材
-# ═══════════════════════════════════════════
-**/jimeng-*.png
+!skills2set/hana-plugin-creator/agents/
+!skills2set/hana-plugin-creator/agents/**
+!skills2set/office-documents/agents/
+!skills2set/office-documents/agents/**
 
-# ═══════════════════════════════════════════
-# 构建产物
-# ═══════════════════════════════════════════
+# Dependencies and runtime caches
+node_modules/
+.pi/
+.cache/
+__pycache__/
+*.pyc
+
+# Build artifacts
 dist/
+dist-sandbox/
 dist-server/
 dist-server-bundle/
 dist-computer-use/
+desktop/dist-renderer/
 desktop/main.bundle.cjs
 desktop/preload.bundle.cjs
-.cache/
-desktop/dist-renderer/
 desktop/native/**/.build/
-vendor/
-inbox/
+main.obj
 
-# 运行时 / 依赖
-# ═══════════════════════════════════════════
-node_modules/
-.pi/
+# Local build and verification logs
+build/*-logs/
+build/p0-smoke-logs/
+build/p1-e2e-logs/
+build/plan-check-electron/
+build/ui-review-logs/
+build/upstream-sync/
+build/plan-check-dev-renderer.*.log
+*.log
+logs/
 
-# IDE / 工具
+# Local worktrees and tool state
+.worktrees/
 .claude/
 .agents/skills/
-*.code-workspace
+.superpowers/
+.codex/
+reviews/
 
-# 项目私有文件
+# Private or generated docs
+.docs/
 CLAUDE.md
+AGENTS.md
 
-# 临时文件
-tmp/
-test-results/
-__pycache__/
-*.pyc
+# AI image raw material
+**/jimeng-*.png
+
+# Vendor downloads
+vendor/
+
+# IDE and project-local files
+*.code-workspace
 /index.html
-homepage/
 desktop/src/react/animation-mockup/
 
-# 环境变量 / 凭证
+# Environment variables and credentials
 .env
 .env.*
 *.pem
@@ -75,17 +81,6 @@ secrets.yaml
 secrets.json
 auth.json
 
-# 日志
-*.log
-logs/
-
-# 系统文件
+# System and local database files
 .DS_Store
 *.db
-
-# Codex reviews
-reviews/
-.superpowers/
-
-# Codex environments
-.codex/

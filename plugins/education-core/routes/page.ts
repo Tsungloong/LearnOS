@@ -43,6 +43,7 @@ export default function registerEducationPage(app: any, ctx: any) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LearnOS</title>
+  <link rel="icon" href="data:,">
   ${hanaCss ? `<link rel="stylesheet" href="${escapeAttr(hanaCss)}">` : ""}
   <link rel="stylesheet" href="${escapeAttr(cssUrl)}">
 </head>
@@ -217,6 +218,11 @@ export default function registerEducationPage(app: any, ctx: any) {
         <div class="learnos-kicker">审查抽屉</div>
         <p>资源生成后展示课程依据、画像适配、难度和写入边界。</p>
       </aside>
+    </section>
+
+    <section id="learnos-course-workspace" class="education-panel learnos-course-workspace" aria-label="课程知识空间">
+      <div class="learnos-kicker">课程知识空间</div>
+      <div class="education-loading">正在索引课程资料与笔记...</div>
     </section>
 
     <section class="education-metrics" aria-label="学习工作台摘要">

@@ -20,6 +20,7 @@ export default defineConfig({
       ".cache/**",
       "desktop/native/**/.build/**",
       "dist-computer-use/**",
+      "learnos/**",
     ],
     testTimeout: 10_000,
     setupFiles: ["./tests/setup-auto-updater.ts"],

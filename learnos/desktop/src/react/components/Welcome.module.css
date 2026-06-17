@@ -1,0 +1,422 @@
+/* ========================================
+   Welcome — CSS Module
+   ======================================== */
+
+.welcome {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: min(62vh, 560px);
+    width: min(680px, calc(100% - 48px));
+    margin: 0 auto;
+    gap: 18px;
+    color: var(--text);
+}
+
+.learnosStart {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+}
+
+.learnosBrandRow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+    font-family: var(--font-ui);
+    font-size: 0.82rem;
+    font-weight: 620;
+    letter-spacing: 0;
+}
+
+.learnosMark {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    background: rgba(var(--accent-rgb), 0.72);
+    color: var(--bg-card);
+    font-size: 0.78rem;
+    font-weight: 760;
+}
+
+.learnosTitle {
+    margin: 0;
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 2.1rem;
+    font-weight: 720;
+    line-height: 1.18;
+    letter-spacing: 0;
+    text-wrap: balance;
+}
+
+.learnosSubtitle {
+    max-width: 50ch;
+    margin: 0;
+    color: var(--text-light);
+    font-size: 0.95rem;
+    line-height: 1.65;
+    letter-spacing: 0;
+    text-wrap: pretty;
+}
+
+.learnosModeBar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 2px;
+}
+
+.learnosModePill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 4px 10px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.74rem;
+    cursor: default;
+    transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+    white-space: nowrap;
+}
+
+.learnosModePill:hover {
+    background: var(--overlay-subtle);
+    color: var(--text);
+}
+
+.learnosModePillActive {
+    border-color: rgba(var(--accent-rgb), 0.18);
+    background: rgba(var(--accent-rgb), 0.08);
+    color: var(--accent);
+}
+
+.learnosExample {
+    max-width: min(100%, 560px);
+    margin-top: 2px;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--overlay-subtle);
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    line-height: 1.5;
+}
+
+.learnosWorkspaceControls {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    opacity: 0.74;
+}
+
+.welcomeAvatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    object-fit: cover;
+    user-select: none;
+    box-shadow: none;
+    margin-bottom: 0;
+    cursor: default;
+    transition: box-shadow var(--duration-fast);
+}
+
+.welcomeAvatar:hover {
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.18);
+}
+
+.welcomeText {
+    font-size: 1.05rem;
+    color: var(--text-light);
+    letter-spacing: 0;
+    font-family: var(--font-ui);
+}
+
+/* 文件夹选择按钮 */
+.folderSelectBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: var(--space-sm);
+    padding: 0.3rem 0.65rem;
+    font-family: inherit;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: default;
+    transition: all var(--duration-fast) var(--ease-out);
+    -webkit-app-region: no-drag;
+    opacity: 0.8;
+}
+
+.folderSelectBtn:hover {
+    color: var(--accent);
+    opacity: 1;
+}
+
+.folderSelectBtnHasFolder {
+    color: var(--accent);
+    opacity: 0.85;
+}
+
+.folderSwapIcon {
+    display: none;
+    opacity: 0.45;
+    margin-left: 2px;
+    flex-shrink: 0;
+}
+
+.folderSelectBtnHasFolder .folderSwapIcon {
+    display: block;
+}
+
+/* 文件夹选择区域容器 */
+.folderSelectWrap {
+    position: relative;
+    display: inline-block;
+    margin-top: var(--space-sm);
+}
+
+.folderSelectWrap .folderSelectBtn {
+    margin-top: 0;
+}
+
+/* 历史文件夹下拉 */
+.folderHistory {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 220px;
+    max-width: 320px;
+    background: var(--bg-card);
+    border-radius: var(--radius-md);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.12), 0 2px 6px rgba(0,0,0,0.07);
+    padding: 4px 0;
+    z-index: 60;
+}
+
+.folderSelectWrapShowHistory .folderHistory {
+    display: block;
+    animation: hana-folder-history-in var(--duration-fast) var(--ease-out);
+}
+
+.folderHistoryItem {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 6px 12px;
+    font-size: 0.75rem;
+    color: var(--text);
+    cursor: default;
+    transition: background var(--duration-instant);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.folderHistoryItem:hover {
+    background: var(--overlay-subtle);
+}
+
+.folderHistoryItemActive {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.folderHistoryItemIcon {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    color: var(--text-muted);
+}
+
+.folderHistoryItemName {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.folderHistorySectionLabel {
+    padding: 4px 12px 2px;
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    opacity: 0.78;
+}
+
+.folderHistoryRemove {
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: default;
+    font: inherit;
+}
+
+.folderHistoryRemove:hover {
+    background: var(--overlay-subtle);
+    color: var(--accent);
+}
+
+.folderHistoryDivider {
+    height: 1px;
+    background: var(--border);
+    margin: 4px 0;
+}
+
+.folderHistoryBrowse {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 6px 12px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    cursor: default;
+    transition: background var(--duration-instant);
+}
+
+.folderHistoryBrowse:hover {
+    background: var(--overlay-subtle);
+    color: var(--accent);
+}
+
+/* 记忆开关按钮 */
+.memoryToggleBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: var(--space-xs);
+    padding: 0.3rem 0.65rem;
+    font-family: inherit;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: default;
+    transition: all var(--duration-fast) var(--ease-out);
+    -webkit-app-region: no-drag;
+    opacity: 0.8;
+}
+
+.memoryToggleBtn:hover {
+    color: var(--accent);
+    opacity: 1;
+}
+
+.memoryToggleBtnActive {
+    color: var(--accent);
+    opacity: 0.85;
+}
+
+.memoryToggleBtnDisabled,
+.memoryToggleBtnDisabled:hover {
+    color: var(--text-muted);
+    opacity: 0.42;
+    cursor: default;
+}
+
+.memoryToggleIcon {
+    display: inline-flex;
+    align-items: center;
+}
+
+.welcomeHidden {
+    display: none;
+}
+
+/* Agent 选择器 */
+.welcomeAgentSelector {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: var(--space-sm);
+}
+
+.welcomeAgentSelector:empty {
+    display: none;
+}
+
+.welcomeAgentChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    cursor: default;
+    font-family: inherit;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    transition: all var(--duration-fast) var(--ease-out);
+    -webkit-app-region: no-drag;
+}
+
+.welcomeAgentChip:hover {
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+.welcomeAgentChipSelected {
+    border-color: var(--accent);
+    background: var(--accent-light);
+    color: var(--accent);
+}
+
+.welcomeAgentChipAvatar {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+@media (max-width: 980px) {
+    .welcome {
+        width: min(620px, calc(100% - 32px));
+    }
+}
+
+@media (max-width: 620px) {
+    .welcome {
+        width: min(100% - 24px, 520px);
+        min-height: auto;
+        justify-content: flex-start;
+        padding: 24px 0;
+    }
+
+    .learnosTitle {
+        font-size: 1.65rem;
+    }
+
+    .learnosModeBar {
+        gap: 5px;
+    }
+}

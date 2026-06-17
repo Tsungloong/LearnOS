@@ -5,11 +5,15 @@ import { WorkspaceFileWatchBridge } from '../right-workspace/WorkspaceFileWatchB
 
 export function WorkspaceCompanionRail() {
   const jianOpen = useStore(s => s.jianOpen);
+  const welcomeVisible = useStore(s => s.welcomeVisible);
+  const currentTab = useStore(s => s.currentTab);
+  const focusWelcome = welcomeVisible && currentTab === 'chat';
+  const open = jianOpen && !focusWelcome;
 
   return (
     <>
       <WorkspaceFileWatchBridge />
-      <aside className={`jian-sidebar${jianOpen ? '' : ' collapsed'}`} id="jianSidebar">
+      <aside className={`jian-sidebar${open ? '' : ' collapsed'}`} id="jianSidebar">
         <div className="resize-handle resize-handle-left" id="jianResizeHandle"></div>
         <div className="jian-sidebar-inner">
           <RegionalErrorBoundary region="right-workspace">

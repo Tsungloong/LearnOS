@@ -71,24 +71,26 @@ function JianFloatingToggle() {
 
 function EducationSidecarPanel() {
   const [feedback, setFeedback] = useState<string | null>(null);
-  const questions = [
-    '我现在在学什么',
-    '我哪里薄弱',
-    '下一步怎么学',
-    'Hana 可以怎样更好地辅导我',
+  const insights = [
+    { label: '状态', text: '等待第一条学习问题' },
+    { label: '下一步', text: '先理解卡点，再决定是否生成资料' },
+    { label: '资源', text: '反复卡住时才给出可选推送' },
   ];
 
   return (
-    <section className={styles.educationPanel} aria-label="对话旁建议">
+    <section className={styles.educationPanel} aria-label="LearnOS 学习上下文">
       <div className={styles.educationHeader}>
-        <div className={styles.educationTitle}>对话旁建议</div>
+        <div className={styles.educationTitle}>学习上下文</div>
         <div className={styles.educationSignal} aria-hidden="true" />
       </div>
+      <p className={styles.educationIntro}>
+        这里只保留对当前学习有帮助的旁路判断。
+      </p>
       <div className={styles.educationQuestionList}>
-        {questions.map(question => (
-          <div className={styles.educationQuestion} key={question}>
+        {insights.map(item => (
+          <div className={styles.educationQuestion} key={item.label}>
             <span className={styles.educationQuestionDot} aria-hidden="true" />
-            <span>{question}</span>
+            <span><strong>{item.label}</strong>{item.text}</span>
           </div>
         ))}
       </div>
@@ -96,16 +98,16 @@ function EducationSidecarPanel() {
         <button
           className={`${styles.educationButton} ${styles.educationButtonPrimary}`}
           type="button"
-          onClick={() => setFeedback('下一轮只加入短暂学习策略')}
+          onClick={() => setFeedback('已标记：优先保持对话主线。')}
         >
-          采纳建议
+          保持主线
         </button>
         <button
           className={styles.educationButton}
           type="button"
-          onClick={() => setFeedback('已暂不使用，继续观察')}
+          onClick={() => setFeedback('已准备在需要时打开资源建议。')}
         >
-          先不使用
+          需要资料
         </button>
       </div>
       {feedback ? (
@@ -123,17 +125,24 @@ function TabContent({ activeTab }: { activeTab: RightWorkspaceTab }) {
   return <DeskSection framed={false} showHeader={false} rightWorkspaceLayout />;
 }
 
-function WorkspaceHeader() {
+function WorkspaceHeader({ activeTab }: { activeTab: RightWorkspaceTab }) {
   const deskBasePath = useStore(s => s.deskBasePath);
   const deskWorkspaceMountId = useStore(s => s.deskWorkspaceMountId);
   const deskWorkspaceLabel = useStore(s => s.deskWorkspaceLabel);
   const selectedFolder = useStore(s => s.selectedFolder);
   const homeFolder = useStore(s => s.homeFolder);
   const t = window.t ?? ((p: string) => p);
-  const title = deskWorkspaceMountId
+  const educationActive = activeTab === 'education';
+  const title = educationActive
+    ? 'LearnOS 学习工作区'
+    : deskWorkspaceMountId
     ? (deskWorkspaceLabel || deskWorkspaceMountId)
     : workspaceDisplayName(deskBasePath || selectedFolder || homeFolder, t('desk.title'));
-  const titlePath = deskWorkspaceMountId ? title : (deskBasePath || selectedFolder || homeFolder || undefined);
+  const titlePath = educationActive
+    ? '画像、路径、资源建议与评估闭环'
+    : deskWorkspaceMountId
+      ? title
+      : (deskBasePath || selectedFolder || homeFolder || undefined);
 
   return (
     <>
@@ -181,7 +190,7 @@ export function RightWorkspacePanel({ compact = false }: { compact?: boolean }) 
         data-right-workspace-card=""
         data-jian-open={jianDrawerOpen ? 'true' : 'false'}
       >
-        <WorkspaceHeader />
+        <WorkspaceHeader activeTab={activeTab} />
         <div className={styles.tabs} role="tablist" aria-label={t('rightWorkspace.tabs.label')} style={tabsStyle}>
           <div className={styles.tabSlider} data-right-workspace-tab-slider aria-hidden="true" />
           {BASE_TABS.map(tab => {

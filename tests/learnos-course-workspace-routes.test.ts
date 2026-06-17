@@ -3,9 +3,63 @@ import { Hono } from "hono";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { PluginManager } from "../core/plugin-manager.ts";
 import registerCourseWorkspaceRoutes from "../plugins/education-core/routes/course-workspace.ts";
 
 describe("LearnOS course workspace routes", () => {
+  it("is reachable from the education-core plugin route app loaded by PluginManager", async () => {
+    const { EventBus } = await import("../hub/event-bus.ts");
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-course-route-"));
+    const pm = new PluginManager({
+      pluginsDirs: [path.resolve("plugins")],
+      dataDir,
+      bus: new EventBus(),
+      runtimeContext: {
+        serverId: "server_course_route_test",
+        serverNodeId: "node_course_route_test",
+        userId: "user_course_route_test",
+        studioId: "studio_course_route_test",
+        connectionKind: "local",
+        credentialKind: "loopback_token",
+      },
+    } as any);
+
+    try {
+      pm.scan();
+      await pm.loadAll();
+      const routeApp = pm.routeRegistry.get("education-core");
+      expect(routeApp).toBeTruthy();
+
+      const res = await routeApp.request("http://plugin/course-workspace/index", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          manifest: {
+            courseId: "ai-intro",
+            title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba",
+            chapters: [{ id: "01-foundations", title: "\u667a\u80fd\u4f53\u57fa\u7840", objectives: [], prerequisites: [] }],
+          },
+          files: [
+            { path: "chapters/01-foundations/jian.md", content: "# \u7b14\u8bb0\n\u5b66\u751f\u5e38\u6df7\u6dc6\u667a\u80fd\u4f53\u548c\u5355\u4e2a\u6a21\u578b\u3002" },
+            { path: "chapters/01-foundations/lecture.md", content: "# \u667a\u80fd\u4f53\u8bb2\u4e49\n\u667a\u80fd\u4f53\u9700\u8981\u611f\u77e5\u73af\u5883\u5e76\u9009\u62e9\u52a8\u4f5c\u3002" },
+          ],
+        }),
+      });
+
+      expect(res.status).toBe(200);
+      await expect(res.json()).resolves.toMatchObject({
+        ok: true,
+        index: {
+          course: { courseId: "ai-intro", title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba" },
+          coverage: { fileCount: 2, noteCount: 1, chapterCount: 1 },
+        },
+      });
+    } finally {
+      await pm.unloadPlugin("education-core", { source: "builtin" }).catch(() => {});
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
   it("indexes a provided virtual course file list", async () => {
     const app = new Hono();
     registerCourseWorkspaceRoutes(app, { pluginId: "education-core" });
@@ -81,5 +135,24 @@ describe("LearnOS course workspace routes", () => {
 
     expect(res.status).toBe(400);
     expect(data).toMatchObject({ ok: false, error: "invalid_root_path" });
+  });
+
+  it("indexes the bundled AI introduction demo course", async () => {
+    const app = new Hono();
+    registerCourseWorkspaceRoutes(app, { pluginId: "education-core" });
+
+    const demoRoot = path.resolve("docs", "learnos", "demo-course", "ai-intro");
+    const res = await app.request("http://plugin/course-workspace/index", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ rootPath: demoRoot }),
+    });
+
+    const data = await res.json();
+    expect(res.status).toBe(200);
+    expect(data.index.course.title).toBe("\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba");
+    expect(data.index.coverage.chapterCount).toBe(2);
+    expect(data.index.coverage.noteCount).toBe(2);
+    expect(data.index.coverage.fileCount).toBeGreaterThanOrEqual(8);
   });
 });

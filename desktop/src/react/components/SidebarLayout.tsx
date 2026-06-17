@@ -105,7 +105,7 @@ export function SidebarLayout() {
       localStorage.setItem('hana-sidebar-chat', legacy);
     }
     const savedOpen = localStorage.getItem('hana-sidebar-chat');
-    const sidebarOpen = savedOpen !== 'closed';
+    const sidebarOpen = savedOpen === 'open';
 
     useStore.setState({
       sidebarOpen,

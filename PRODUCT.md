@@ -6,28 +6,29 @@ product
 
 ## Users
 
-HanaAgent serves people who work, learn, teach, create, coordinate, and operate through a computer, including teachers and students in the MyTeacher education edition. Users come to the product with real material, unfinished tasks, memory-laden context, and a need for an agent that can stay with a workflow over time instead of acting like a disposable chat box.
+LearnOS 面向高校专业课程学习者、课程助教和参赛演示评委。核心用户不是来配置一个通用聊天工具，而是在已有材料、学习历史和当前卡点中，希望系统能用自然对话识别学习状态，并给出克制、可信、可执行的下一步。
 
 ## Product Purpose
 
-HanaAgent is a personal AI agent with memory, personality, tools, and multi-agent collaboration. MyTeacher organizes that same agent center into an education workflow: student profile, learning path, assessment, resource orchestration, automation, and Bridge delivery. Success means the interface makes agent capability feel accessible, trustworthy, and alive while keeping the user's actual work at the center.
+LearnOS 是个性化教学智能体系统。P0 目标是把本地智能体运行时、记忆、工具、插件和工作区能力重新组织成教育场景：学习画像、学习路径、资源生成建议、旁路教学提示、审查抽屉和学习效果评估闭环。成功标准不是功能数量堆叠，而是评委第一眼能看见教育设计重点，学习者在对话中能感到系统正在理解自己的学习过程。
 
 ## Brand Personality
 
-Warm, capable, attentive. Hana should feel emotionally present without becoming decorative, technically strong without becoming cold, and proactive without taking control away from the user.
+克制、清晰、可靠，有温度但不表演。它应像一位能读懂上下文的教学伙伴：主动发现学习信号，但不强行打断；能展示智能体协作，但只露出用户需要信任的摘要。
 
 ## Anti-references
 
-Do not make the education edition feel like a cold LMS, gradebook, admin dashboard, or classroom management system. Avoid Moodle/Canvas-like density, generic SaaS hero polish, gamified classroom skins, and interfaces that make learning feel like surveillance or evaluation first.
+不要做成冷冰冰的 LMS、成绩后台、课程建设后台、泛 SaaS 落地页或调试面板集合。避免把所有能力塞进一个页面，也避免让资源推送像广告推荐列表。首屏必须是 LearnOS 的学习入口，而不是原始聊天空状态。
 
 ## Design Principles
 
-- Keep the user's material, memory, and next action more prominent than the interface chrome.
-- Treat teaching as a relationship with context, not a sequence of forms.
-- Let help emerge progressively from the user's current work.
-- Preserve HanaAgent's core identity: memory, personality, tools, desk, Bridge, and multi-agent agency.
-- Make automation and orchestration legible enough to trust, but quiet enough to stay in flow.
+- 一个页面突出一个重点，信息从学习入口、会话旁提示、课程工作台、设置说明逐层展开。
+- 让教育行为贴着当前对话出现：旁路教学提示、资源建议和审查状态都应轻量、不挤压主对话。
+- 前端统一使用中文面向用户；内部变量和后端实现可继续使用英文或既有名称。
+- 用户只看到“笔记”，不要暴露内部 `jian.md` 命名。
+- 多智能体协作要被解释成教学过程，而不是设置项或调试开关。
+- About 只保留 LearnOS 产品说明、Apache 2.0 许可和简短开源致谢，不展示原项目品牌、作者、版本号或仓库链接。
 
 ## Accessibility & Inclusion
 
-Target accessible product UI by default: readable contrast, keyboard-reachable controls, stable layouts, no essential information conveyed by color alone, restrained motion, and language that respects both advanced users and learners who are still forming the concept.
+默认采用可读、稳定、键盘可达的产品 UI。文本不溢出，布局不重叠，动效只表达状态变化；中文文案必须使用正常 UTF-8，不出现乱码。

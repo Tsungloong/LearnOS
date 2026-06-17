@@ -1,52 +1,58 @@
 {
-  "generatedAt": "2026-06-15T14:46:38.202Z",
+  "generatedAt": "2026-06-17T15:14:49.300Z",
   "manualStatus": "not-run",
-  "sourceOfTruth": "manual-checklist",
+  "sourceOfTruth": "learnos-transition-checklist",
   "prerequisites": [
     "Run npm run test:education",
     "Run npm run dev:renderer in one terminal and keep it alive",
     "Run npm run start:vite in another terminal",
-    "Follow docs/testing/education-smoke-checklist.md around the conversation-bound education-core workbench"
+    "Follow docs/testing/education-smoke-checklist.md for the LearnOS transition smoke pass"
   ],
   "steps": [
     {
-      "name": "打开教育工作台",
+      "name": "Open the LearnOS teaching workspace",
       "status": "not-run",
       "evidence": "",
       "notes": ""
     },
     {
-      "name": "建立学习画像投影",
+      "name": "Confirm the current learner is self",
       "status": "not-run",
       "evidence": "",
       "notes": ""
     },
     {
-      "name": "生成学习路径和评估",
+      "name": "Create or trigger a realistic learning signal",
       "status": "not-run",
       "evidence": "",
       "notes": ""
     },
     {
-      "name": "查看反思镜和能力差异",
+      "name": "Confirm profile projection stays separate from long-term persona",
       "status": "not-run",
       "evidence": "",
       "notes": ""
     },
     {
-      "name": "触发严格阈值的侧边建议",
+      "name": "Generate a learning path and assessment",
       "status": "not-run",
       "evidence": "",
       "notes": ""
     },
     {
-      "name": "采纳一次性下一轮策略",
+      "name": "Generate or preview a resource pack",
       "status": "not-run",
       "evidence": "",
       "notes": ""
     },
     {
-      "name": "确认策略消费且不污染长期记忆",
+      "name": "Adopt one next-turn strategy",
+      "status": "not-run",
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "name": "Confirm the strategy is consumed once",
       "status": "not-run",
       "evidence": "",
       "notes": ""

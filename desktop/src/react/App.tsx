@@ -66,8 +66,12 @@ function App() {
   useStore(s => s.locale);
   const sidebarOpen = useStore(s => s.sidebarOpen);
   const jianOpen = useStore(s => s.jianOpen);
+  const welcomeVisible = useStore(s => s.welcomeVisible);
   const currentTab = useStore(s => s.currentTab);
   const isPluginTab = typeof currentTab === 'string' && currentTab.startsWith('plugin:');
+  const focusWelcome = welcomeVisible && currentTab === 'chat';
+  const shellSidebarOpen = sidebarOpen && !focusWelcome;
+  const shellJianOpen = jianOpen && !focusWelcome;
   const { side: floatSide, show: showFloat, scheduleHide: scheduleFloatHide, cancelHide: cancelFloatHide, hide: hideFloat } = useFloatSidebar();
 
   useEffect(() => {
@@ -95,8 +99,8 @@ function App() {
       <div className="app-shell">
         {/* ── Titlebar ── */}
         <AppTitlebar
-          sidebarOpen={sidebarOpen}
-          jianOpen={jianOpen}
+          sidebarOpen={shellSidebarOpen}
+          jianOpen={shellJianOpen}
           onToggleSidebar={() => { hideFloat(); toggleSidebar(); }}
           onToggleJian={() => { hideFloat(); toggleJianSidebar(); }}
           onLeftMouseEnter={() => showFloat('left')}
@@ -107,7 +111,7 @@ function App() {
         {/* ── App body ── */}
         <div className="app">
           <ChatSidebar
-            open={sidebarOpen && !isPluginTab}
+            open={shellSidebarOpen && !isPluginTab}
             onNewSession={createNewSession}
             onCollapse={() => toggleSidebar()}
             onOpenSettings={() => openSettingsModal()}

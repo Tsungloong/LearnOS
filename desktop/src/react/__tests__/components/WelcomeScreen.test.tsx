@@ -90,6 +90,24 @@ describe('WelcomeScreen workspace picker', () => {
     vi.unstubAllGlobals();
   });
 
+  it('presents LearnOS as the first-run learning entry without legacy branding', async () => {
+    const { WelcomeScreen } = await import('../../components/WelcomeScreen');
+
+    render(<WelcomeScreen />);
+
+    expect(screen.getByText('LearnOS')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '把卡住的地方说出来。' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '解释概念' })).toHaveAttribute('aria-pressed', 'true');
+    const pathButton = screen.getByRole('button', { name: '制定路径' });
+    expect(pathButton).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '生成练习' })).toBeInTheDocument();
+    expect(screen.getByText('例如：我在 TypeScript 类型收窄上卡住了，想先听一个不绕的解释。')).toBeInTheDocument();
+    fireEvent.click(pathButton);
+    expect(pathButton).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('例如：我想两周内补完这章，请给我每天的学习顺序。')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/HanaAgent|Hanako|GitHub|github\.com|jian\.md/);
+  });
+
   it('groups primary workspace selection before extra folders', async () => {
     const { WelcomeScreen } = await import('../../components/WelcomeScreen');
 

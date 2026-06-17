@@ -1,0 +1,7 @@
+agent:
+  name: 砚
+  yuan: hanako
+memory:
+  enabled: true
+experience:
+  enabled: true

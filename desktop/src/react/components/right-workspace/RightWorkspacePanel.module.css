@@ -126,8 +126,8 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-sm);
-    padding: 9px var(--space-sm) calc(var(--right-workspace-jian-reserved, 56px) + var(--panel-edge-gap));
+    gap: 10px;
+    padding: 12px var(--space-sm) calc(var(--right-workspace-jian-reserved, 56px) + var(--panel-edge-gap));
     overflow-y: auto;
     color: var(--text);
     background: transparent;
@@ -154,6 +154,14 @@
     letter-spacing: 0;
 }
 
+.educationIntro {
+    margin: -2px 2px 0;
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+}
+
 .educationSignal {
     flex: 0 0 auto;
     width: 7px;
@@ -167,21 +175,21 @@
 .educationQuestionList {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 6px;
 }
 
 .educationQuestion {
-    min-height: 30px;
+    min-height: 34px;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 7px;
-    padding: 0 8px;
+    padding: 8px;
     border: 1px solid var(--overlay-light);
     border-radius: var(--radius-sm);
-    background: var(--overlay-subtle);
+    background: var(--bg-card);
     color: var(--text);
     font-size: 0.74rem;
-    line-height: 1.35;
+    line-height: 1.45;
 }
 
 .educationQuestionDot {
@@ -190,6 +198,14 @@
     height: 5px;
     border-radius: 999px;
     background: rgba(var(--accent-rgb), 0.45);
+}
+
+.educationQuestion strong {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--accent);
+    font-size: 0.68rem;
+    font-weight: 680;
 }
 
 .educationActions {
