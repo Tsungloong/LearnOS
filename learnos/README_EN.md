@@ -1,14 +1,14 @@
 <p align="center">
-  <img src=".github/assets/banner.jpg" width="100%" alt="HanaAgent Banner">
+  <img src=".github/assets/banner.jpg" width="100%" alt="LearnOS Banner">
 </p>
 
 <p align="center">
-  <img src=".github/assets/HanaAgent-280.png" width="80" alt="HanaAgent">
+  <img src=".github/assets/HanaAgent-280.png" width="80" alt="LearnOS">
 </p>
 
-<h1 align="center">HanaAgent</h1>
+<h1 align="center">LearnOS</h1>
 
-<p align="center">A personal AI agent with memory and soul</p>
+<p align="center">A local-first learning operating system for auditable personalized learning loops.</p>
 
 <p align="center"><a href="README.md">中文版</a></p>
 
@@ -17,12 +17,24 @@
 
 ---
 
-## What is HanaAgent
+## What Is LearnOS
 
-HanaAgent is a personal AI agent that is easier to use than traditional coding agents. It has memory, personality, and can act autonomously. Multiple agents can work together on your machine.
+LearnOS is a local-first learning operating system for course knowledge spaces,
+assessment evidence, resource suggestions, reflection, and human-controlled AI
+tutoring workflows. It reuses the HanaAgent/OpenHanako local agent runtime as a
+compatibility foundation, but the product surface is organized around learning
+objects rather than general assistant chat.
 
-As an assistant, it is gentle: no complex configuration files, no obscure jargon. HanaAgent is designed not just for coders, but for everyone who works at a computer.
-As a tool, it is powerful: it remembers everything you've said, operates your computer, browses the web, searches for information, reads and writes files, executes code, manages schedules, and can even learn new skills on its own.
+The P4-core migration makes LearnOS independently buildable, runnable, testable,
+and distributable while preserving old Hana plugin, command, and data
+compatibility.
+
+## Education Product Boundary
+
+LearnOS treats courses, knowledge points, practice, assessment evidence,
+reflection, and next-step planning as first-class product objects. See
+`docs/learnos-program/product-boundaries/education-product-boundary.md` for the
+current P4-core boundary.
 
 ## Features
 
@@ -102,7 +114,7 @@ User-visible files inside a session are registered through `SessionFile` sidecar
 Local staged files are uploaded directly by platform adapters when possible: Telegram / Feishu / WeChat use their native upload flows, and QQ uses the official bot chunked-upload flow before sending `msg_type: 7` rich media. `preferences.bridge.mediaPublicBaseUrl` / `HANA_BRIDGE_PUBLIC_BASE_URL` are only for consumers or fallback paths that still require an internet-reachable URL.
 
 The server runs as a standalone Node.js process (spawned by Electron or independently), bundled via Vite with @vercel/nft for dependency tracing. It communicates with the Electron renderer through WebSocket.
-User data is rooted at `HANA_HOME` (`~/.hanako` in production, `~/.hanako-dev` in development). The Pi SDK's own data is isolated under `${HANA_HOME}/.pi/`.
+User data is rooted at `LEARNOS_HOME` (`~/.learnos` in production, `.learnos-dev` in development). `HANA_HOME` and `.hanako` remain legacy compatibility inputs during P4-core migration. The Pi SDK's own data is isolated under the active runtime home at `.pi/`.
 
 ## Tech Stack
 
@@ -153,6 +165,9 @@ npm run typecheck
 ```
 
 ## Acknowledgments
+
+LearnOS reuses and adapts parts of the HanaAgent/OpenHanako local agent runtime
+under Apache-2.0. See `LICENSE` and `docs/learnos-program/legacy/hana-reference/`.
 
 - [tw93/kami](https://github.com/tw93/kami): the progressive-disclosure structure of the beautify plugin's HTML aesthetic guide (a router entry with flat on-demand sections) was inspired by this project.
 

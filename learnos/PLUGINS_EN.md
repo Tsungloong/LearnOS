@@ -1,5 +1,9 @@
 # Community Plugin Development Guide
 
+> LearnOS supports the original Hana plugin protocol as a legacy compatibility
+> layer. New docs should use LearnOS Plugin API naming; old Hana examples remain
+> valid unless explicitly marked deprecated.
+
 > This document is for community developers who want to build user-installable plugins.
 > System plugins (built-in features) use the same plugin format, placed in the project's `plugins/` directory and bundled with the app.
 

@@ -4,6 +4,28 @@ P4-core is the recommended independence path.
 
 It is deeper than a visible rename, but avoids a risky full internal rewrite.
 
+## Product Boundary
+
+LearnOS should not be defined as a Hana education plugin or as a general AI
+assistant with school-flavored prompts. Comparable education products draw much
+tighter boundaries:
+
+- Khanmigo uses AI as a tutor and teacher assistant.
+- Brilliant emphasizes interactive concept practice and visible reasoning.
+- Duolingo Max places AI inside bounded language-learning activities.
+- ALEKS centers knowledge-state diagnosis and readiness for the next topic.
+- IXL Analytics turns learner activity into progress evidence and instructional
+  next steps.
+
+The shared product lesson is that strong education AI systems narrow the AI
+surface around learning tasks. LearnOS therefore needs first-class learning
+objects: course, unit, knowledge point, practice item, assessment evidence,
+resource, reflection, and next-step action. Chat remains an interaction surface,
+not the canonical learning record.
+
+Education product boundary source:
+`docs/learnos-program/product-boundaries/education-product-boundary.md`.
+
 ## Objective
 
 Make LearnOS independently buildable, runnable, testable, and distributable
@@ -119,4 +141,3 @@ Minimum gates before calling P4-core complete:
 - `npm run build:server`
 - smoke run of desktop app
 - compatibility tests for old plugin manifests and old data directory
-

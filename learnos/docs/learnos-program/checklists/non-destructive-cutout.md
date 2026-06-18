@@ -18,9 +18,9 @@
 - [ ] Run the test suite inside `learnos/`.
 - [ ] Run education matrix inside `learnos/`.
 - [ ] Prove Electron app can start from `learnos/`.
-- [ ] Add product identity layer.
-- [ ] Add `.learnos` data root and `.hanako` migration path.
-- [ ] Add `learnos` CLI while keeping `hana` alias.
+- [x] Add product identity layer.
+- [x] Add `.learnos` data root and `.hanako` migration path.
+- [x] Add `learnos` CLI while keeping `hana` alias.
 - [ ] Promote `education-core` naming to LearnOS core with compatibility aliases.
 - [ ] Rewrite README and plugin docs around LearnOS.
 
@@ -30,4 +30,3 @@
 - [ ] Do not remove Hana compatibility names.
 - [ ] Do not publish LearnOS packages before tests pass from this cutout.
 - [ ] Do not assume copied build artifacts are valid for release.
-

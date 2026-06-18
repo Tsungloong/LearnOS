@@ -1,5 +1,9 @@
 # Hana Plugin SDK
 
+> LearnOS supports the original Hana plugin protocol as a legacy compatibility
+> layer. New docs should use LearnOS Plugin API naming; old Hana examples remain
+> valid unless explicitly marked deprecated.
+
 Hana's plugin SDK is split into small packages so plugin authors can choose only the layer they need.
 
 | Package | Runs In | Purpose |

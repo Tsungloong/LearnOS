@@ -84,7 +84,7 @@
 - [ ] **基线复制提权**：如果后续决定把 `D:\openhanako-main` 或 `D:\HanakoPro-main` 的文件批量同步到工作区外或系统目录，先申请提权；同步到当前工作区根目录通常无需额外提权。
 - [ ] **Electron/原生 Helper 提权**：运行 `npm run start:vite`、`npm run dist:win`、Windows sandbox helper / computer helper 构建时，如出现沙箱或系统权限失败，立即申请提权。
 - [ ] **Bridge 联调提权**：微信/QQ/飞书登录、二维码弹窗、系统浏览器唤起、外部凭证写入属于显式审批节点，先申请再测。
-- [ ] **非工作区写入提权**：任何写入 `D:\codex-workspace\myteacher` 之外路径的动作，都先申请提权。
+- [ ] **非工作区写入提权**：任何写入 `D:\codex-workspace\LearnOS` 之外路径的动作，都先申请提权。
 
 ## 3. 分阶段执行
 

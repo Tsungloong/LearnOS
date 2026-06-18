@@ -89,7 +89,8 @@ import { createAccessRoute } from "./routes/access.ts";
 import { createMediaRoute } from "./routes/media.ts";
 import { createSpeechRecognitionRoute } from "./routes/speech-recognition.ts";
 import { registerTaskRegistryBusHandlers } from "./task-bus-handlers.ts";
-import { configureProcessPiSdkEnv, ensureHanaPiSdkDirs, resolveHanakoHome } from "../shared/hana-runtime-paths.ts";
+import { configureProcessPiSdkEnv, ensureHanaPiSdkDirs, resolveRuntimeHome } from "../shared/hana-runtime-paths.ts";
+import { prepareLearnOSHome } from "../shared/runtime-home-migration.ts";
 // internal-browser WS is handled directly via raw ws.WebSocketServer in the
 // upgrade handler below (WsTransport needs raw ws .on()/.off() methods)
 import { ConfirmStore } from "../lib/confirm-store.ts";
@@ -194,10 +195,16 @@ function createListenPermissionStartupError(cause: any, { host, port, listenHost
   return err;
 }
 
-// 用户数据存放在 ~/.hanako/（打包后与产品代码分离）
-// 开发时可通过 HANA_HOME 环境变量隔离数据目录，如：HANA_HOME=~/.hanako-dev node server/index.js
-const hanakoHome = resolveHanakoHome(process.env.HANA_HOME);
-process.env.HANA_HOME = hanakoHome;
+// User data is now rooted at .learnos, with HANA_HOME kept as a legacy fallback.
+const runtimeHome = resolveRuntimeHome(undefined, undefined, process.env);
+const migration = prepareLearnOSHome({
+  input: runtimeHome,
+  env: process.env,
+  importLegacy: process.env.LEARNOS_IMPORT_HANA_HOME === "1",
+});
+const hanakoHome = migration.learnosHome;
+process.env.LEARNOS_HOME = hanakoHome;
+process.env.HANA_HOME = process.env.HANA_HOME || hanakoHome;
 ensureHanaPiSdkDirs(hanakoHome);
 configureProcessPiSdkEnv(hanakoHome);
 

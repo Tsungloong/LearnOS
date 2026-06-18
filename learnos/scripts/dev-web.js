@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { applyDevEnvironment, defaultDevHanaHome } from "./dev-env.js";
+import { applyDevEnvironment, defaultDevLearnOSHome } from "./dev-env.js";
 import {
   buildDevWebClientConfig,
   buildDevWebPreviewUrl,
@@ -14,8 +14,8 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
-const hanaHome = defaultDevHanaHome();
-const serverInfoPath = path.join(hanaHome, "server-info.json");
+const learnosHome = defaultDevLearnOSHome();
+const serverInfoPath = path.join(learnosHome, "server-info.json");
 
 let serverProcess = null;
 let viteProcess = null;
@@ -54,7 +54,7 @@ async function waitForServerInfo({ timeoutMs = 90_000, intervalMs = 200 } = {}) 
 }
 
 function spawnServer() {
-  fs.mkdirSync(hanaHome, { recursive: true });
+  fs.mkdirSync(learnosHome, { recursive: true });
   removeStaleServerInfo();
 
   const serverEnv = applyDevEnvironment({ ...process.env });
