@@ -47,7 +47,7 @@ const {
 const {
   configureProcessPiSdkEnv,
   ensureHanaPiSdkDirs,
-  resolveHanakoHome,
+  resolveRuntimeHome,
   withHanaPiSdkEnv,
 } = require("../shared/hana-runtime-paths.cjs");
 const {
@@ -98,7 +98,7 @@ const {
   renderScreenshotCodeArticle,
 } = require("./src/shared/screenshot-markdown.cjs");
 
-const APP_USER_MODEL_ID = "com.hanako.app"; // Keep in sync with package.json build.appId.
+const APP_USER_MODEL_ID = "ai.learnos.app"; // Keep in sync with package.json build.appId.
 
 // preload 缺失时 Electron 会静默忽略，renderer 拿不到 window.hana →
 // onboarding/主窗口白屏且无前端报错。此处硬崩，拒绝以不可用状态启动。
@@ -144,7 +144,8 @@ function safeReadJSON(filePath, fallback = null) {
   }
 }
 
-const hanakoHome = resolveHanakoHome(process.env.HANA_HOME);
+const hanakoHome = resolveRuntimeHome(process.env.LEARNOS_HOME || process.env.HANA_HOME);
+process.env.LEARNOS_HOME = hanakoHome;
 process.env.HANA_HOME = hanakoHome;
 ensureHanaPiSdkDirs(hanakoHome);
 configureProcessPiSdkEnv(hanakoHome);
@@ -960,6 +961,7 @@ async function _spawnServerOnce(serverInfoPath) {
 
   let serverEnv = {
     ...withHanaPiSdkEnv(process.env, hanakoHome),
+    LEARNOS_HOME: hanakoHome,
     HANA_HOME: hanakoHome,
     HANA_SERVER_OWNER: "desktop",
     HANA_SERVER_OWNER_PID: String(process.pid),

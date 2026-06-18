@@ -575,6 +575,8 @@ export class ProviderRegistry {
    * 每次 added-models.yaml 变更后调用
    */
   reload() {
+    this._addedModelsCache = null;
+    this._addedModelsMtime = 0;
     this._entries.clear();
     const userConfig = this._loadAddedModels();
 

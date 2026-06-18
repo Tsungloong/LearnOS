@@ -1,6 +1,7 @@
 # LearnOS Transition Smoke Checklist
 
-This checklist replaces the old education-edition smoke checklist.
+This checklist replaces the old education-edition smoke checklist in the
+promoted LearnOS root.
 
 The old script names still say `education` for compatibility, but the product
 direction is LearnOS.
@@ -33,7 +34,8 @@ direction is LearnOS.
 Record evidence in whichever verification artifact is active for the current
 phase:
 
-- P4 cutout phase: `docs/learnos-program/checklists/non-destructive-cutout.md`
+- P4 root promotion phase:
+  `docs/learnos-program/p4-independence/p4-root-promotion-report.md`
 - P4-core phase: `docs/learnos-program/p4-independence/p4-core-plan.md`
 - Legacy compatibility phase: generated `build/education-smoke-status.json`
 
@@ -46,4 +48,3 @@ Do not claim a manual smoke pass from automated tests alone.
 - The manual smoke steps above have concrete evidence.
 - Legacy Hana or education-plugin names are treated as compatibility details,
   not as the product identity.
-

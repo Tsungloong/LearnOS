@@ -1,6 +1,6 @@
-# LearnOS Cutout Cleanup Report
+# LearnOS Cleanup Report
 
-## Removed From The Cutout
+## Removed From The Historical Cutout
 
 - `build/education-release-candidate.md`
 - `build/education-smoke-status.json`
@@ -37,3 +37,8 @@ them, but their contents now describe the LearnOS transition.
 These are not clean product names, but they are still compatibility and runtime
 dependencies. They should be migrated through P4-core rather than deleted during
 workspace cleanup.
+
+## Superseded By Root Promotion
+
+The promoted-root status and remaining suspended issues now live in
+`docs/learnos-program/p4-independence/p4-root-promotion-report.md`.

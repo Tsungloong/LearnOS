@@ -7,18 +7,8 @@ It is deeper than a visible rename, but avoids a risky full internal rewrite.
 ## Product Boundary
 
 LearnOS should not be defined as a Hana education plugin or as a general AI
-assistant with school-flavored prompts. Comparable education products draw much
-tighter boundaries:
-
-- Khanmigo uses AI as a tutor and teacher assistant.
-- Brilliant emphasizes interactive concept practice and visible reasoning.
-- Duolingo Max places AI inside bounded language-learning activities.
-- ALEKS centers knowledge-state diagnosis and readiness for the next topic.
-- IXL Analytics turns learner activity into progress evidence and instructional
-  next steps.
-
-The shared product lesson is that strong education AI systems narrow the AI
-surface around learning tasks. LearnOS therefore needs first-class learning
+assistant with school-flavored prompts. Strong education AI systems narrow the
+AI surface around learning tasks. LearnOS therefore needs first-class learning
 objects: course, unit, knowledge point, practice item, assessment evidence,
 resource, reflection, and next-step action. Chat remains an interaction surface,
 not the canonical learning record.
@@ -141,3 +131,25 @@ Minimum gates before calling P4-core complete:
 - `npm run build:server`
 - smoke run of desktop app
 - compatibility tests for old plugin manifests and old data directory
+
+## Current Root Verification
+
+As of 2026-06-18, the verified `learnos/` cutout has been promoted to the
+repository root.
+
+Before promotion, the cutout passed these automated gates:
+
+- `npm install`
+- `npm run typecheck`
+- `npm test`
+- `npm run test:education`
+- `npm run build:client`
+- `npm run build:server`
+- Electron smoke: `desktop-launch/launch-marker.json` reached `main-loaded`
+
+The Electron smoke used a temporary `LEARNOS_HOME` and preserved `HANA_HOME` as
+a compatibility alias for the spawned server.
+
+Post-promotion verification, retired content, compatibility carryovers, and
+suspended issues are tracked in:
+`docs/learnos-program/p4-independence/p4-root-promotion-report.md`.

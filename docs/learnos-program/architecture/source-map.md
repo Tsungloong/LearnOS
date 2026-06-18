@@ -1,20 +1,20 @@
 # LearnOS Source Map
 
-This map records why each copied source area exists in the LearnOS cutout.
+This map records why each source area exists in the promoted LearnOS root.
 
 ## Product And Build Root
 
 - `package.json`: current package metadata, scripts, Electron Builder config,
-  workspaces, CLI binary, and dependency graph. It still contains Hana identity
-  fields and must be migrated during P4-core.
+  workspaces, CLI binary, and dependency graph. P4 now sets LearnOS product
+  identity while keeping legacy Hana CLI compatibility.
 - `package-lock.json`: dependency lockfile for reproducible install.
 - `tsconfig*.json`, `vite.config*.js`, `vitest.config.js`,
   `eslint.config.js`: TypeScript, Vite, Vitest, and lint configuration.
 - `PRODUCT.md`: current LearnOS-facing product narrative.
-- `README.md`, `README_EN.md`: still mostly HanaAgent-facing and must be
-  rewritten for LearnOS.
-- `PLUGINS.md`, `PLUGINS_EN.md`, `PLUGIN_SDK.md`: old plugin documentation;
-  keep for compatibility, then add LearnOS plugin naming on top.
+- `README.md`, `README_EN.md`: partially LearnOS-facing but still need a full
+  public-doc pass.
+- `PLUGINS.md`, `PLUGINS_EN.md`, `PLUGIN_SDK.md`: plugin documentation with
+  compatibility language that still needs a LearnOS-first pass.
 
 ## Runtime Shell
 

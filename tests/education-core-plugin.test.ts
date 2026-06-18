@@ -284,7 +284,7 @@ describe("education-core builtin plugin", () => {
       expect(pageHtml).toContain("我现在在学什么");
       expect(pageHtml).toContain("我哪里薄弱");
       expect(pageHtml).toContain("下一步怎么学");
-      expect(pageHtml).toContain("系统可以怎样更好地辅导我");
+      expect(pageHtml).toContain("系统怎样更好地辅导我");
       expect(pageHtml).toContain("学习反思镜");
       expect(pageHtml).toContain("education-reflection-section");
       expect(pageHtml).toContain("采纳建议");
@@ -432,7 +432,7 @@ describe("education-core builtin plugin", () => {
       expect(teacherTemplatesRes.status).toBe(200);
       await expect(teacherTemplatesRes.json()).resolves.toMatchObject({
         ok: true,
-        installTargetHint: "%HANA_HOME%/agents/<agentId>",
+        installTargetHint: "%LEARNOS_HOME%/agents/<agentId> (legacy: %HANA_HOME%/agents/<agentId>)",
         meta: expect.objectContaining({
           avatarStatus: "pending_art_direction",
           requiredFiles: expect.arrayContaining([

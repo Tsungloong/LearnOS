@@ -47,9 +47,12 @@ describe("local startup contract", () => {
   it("desktop main propagates Hana-owned Pi SDK env to the spawned server", () => {
     const mainCjs = fs.readFileSync(path.join(ROOT, "desktop", "main.cjs"), "utf-8");
 
+    expect(mainCjs).toContain("resolveRuntimeHome(process.env.LEARNOS_HOME || process.env.HANA_HOME)");
+    expect(mainCjs).toContain("process.env.LEARNOS_HOME = hanakoHome");
     expect(mainCjs).toContain("ensureHanaPiSdkDirs(hanakoHome)");
     expect(mainCjs).toContain("configureProcessPiSdkEnv(hanakoHome)");
     expect(mainCjs).toContain("withHanaPiSdkEnv(process.env, hanakoHome)");
+    expect(mainCjs).toContain("LEARNOS_HOME: hanakoHome");
   });
 
   it("desktop main installs the client single-instance lock before app readiness", () => {

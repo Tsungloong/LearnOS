@@ -48,7 +48,7 @@ export default function registerEducationTeacherTemplateRoutes(app: any, ctx: an
     return c.json({
       ok: true,
       root,
-      installTargetHint: "%HANA_HOME%/agents/<agentId>",
+      installTargetHint: "%LEARNOS_HOME%/agents/<agentId> (legacy: %HANA_HOME%/agents/<agentId>)",
       templates: listTemplates(root),
       meta: {
         pluginId: ctx.pluginId,

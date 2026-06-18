@@ -58,10 +58,11 @@ describe("Windows icon contract", () => {
   });
 
   it("separates app window icon from tray icon and sets Windows taskbar identity", () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf-8"));
     const main = fs.readFileSync(path.join(ROOT, "desktop", "main.cjs"), "utf-8");
 
     expect(main).toContain("app.setAppUserModelId");
-    expect(main).toContain("com.hanako.app");
+    expect(main).toContain(pkg.build.appId);
     expect(main).toContain('"icon.ico"');
     expect(main).toContain('"tray.ico"');
     expect(main).not.toMatch(/titleBarOpts[\s\S]*?"tray\.ico"[\s\S]*?return\s+\{\s*frame:\s*false,\s*icon:/);

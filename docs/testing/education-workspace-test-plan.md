@@ -1,7 +1,7 @@
 # LearnOS Workspace Test Plan
 
-This plan keeps the old `education` test entry points usable while the workspace
-is migrated to LearnOS naming.
+This plan keeps the old `education` test entry points usable while the promoted
+root is migrated to LearnOS naming.
 
 ## Scope
 
@@ -18,7 +18,7 @@ The workspace must protect these behaviors:
 
 ## Automated Gates
 
-Run from the workspace root:
+Run from the repository root:
 
 ```powershell
 npm run typecheck
@@ -59,4 +59,3 @@ Before marking P4-core complete, add tests for:
 - `HANA_HOME` compatibility fallback
 - `learnos-core` resolving to the teaching core
 - `education-core` resolving as a legacy alias
-

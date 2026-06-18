@@ -85,7 +85,7 @@ describe("education default teacher roles", () => {
     expect(readText("lib/yuan/kong.md")).toContain("元表示模型原本的样子");
     expect(readText("lib/yuan/en/kong.md")).toContain("Yuan represents the model in its original form");
     expect(readText("lib/config.example.yaml")).toContain("hanako / butter / ming / kong");
-    expect(readText("build/education-release-candidate.md")).toContain("Default assistant role cards are education-oriented");
+    expect(readText("build/education-release-candidate.md")).toContain("Product direction: LearnOS independent mainline");
   });
 
   it("keeps yuan raw in phone guidance without forcing reflection tags", () => {

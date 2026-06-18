@@ -119,6 +119,17 @@ function normalizeCapabilityList(raw) {
     .filter(Boolean))];
 }
 
+function normalizePluginAliases(raw, pluginId) {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw
+    .map((item) => typeof item === "string" ? item.trim() : "")
+    .filter((item) => item && item !== pluginId))];
+}
+
+function pluginIdsForEntry(entry) {
+  return [entry.id, ...(Array.isArray(entry.aliases) ? entry.aliases : [])];
+}
+
 function activationMatches(events = [], reason: any = {}) {
   const event = reason.event || "";
   if (!event) return false;
@@ -250,16 +261,22 @@ export class PluginManager {
   }
 
   _entriesForId(pluginId) {
-    return [...this._plugins.values()].filter((entry) => entry.id === pluginId);
+    return [...this._plugins.values()].filter((entry) => pluginIdsForEntry(entry).includes(pluginId));
   }
 
   findPluginEntry({ id, source, pluginKey, pluginDir }: any = {}) {
     if (pluginKey && this._plugins.has(pluginKey)) return this._plugins.get(pluginKey);
     const normalizedSource = source ? normalizePluginSource(source) : null;
-    if (id && normalizedSource) return this._plugins.get(createPluginKey(normalizedSource, id)) || null;
+    if (id && normalizedSource) {
+      return this._plugins.get(createPluginKey(normalizedSource, id))
+        || [...this._plugins.values()].find((entry) => (
+          entry.source === normalizedSource && pluginIdsForEntry(entry).includes(id)
+        ))
+        || null;
+    }
     const entries = [...this._plugins.values()];
     return entries.find((entry) => (
-      (!id || entry.id === id)
+      (!id || pluginIdsForEntry(entry).includes(id))
       && (!normalizedSource || entry.source === normalizedSource)
       && (!pluginDir || (entry.pluginDir && path.resolve(entry.pluginDir) === path.resolve(pluginDir)))
     )) || null;
@@ -303,6 +320,12 @@ export class PluginManager {
     if (routeRecord?.app) this.routeRegistry.set(pluginId, routeRecord.app);
   }
 
+  _refreshRouteRegistryForEntry(entry) {
+    for (const pluginId of pluginIdsForEntry(entry)) {
+      this._refreshRouteRegistryForId(pluginId);
+    }
+  }
+
   _isMissingReconcileablePlugin(entry) {
     if (!entry?.pluginDir) return false;
     if (normalizePluginSource(entry.source) !== "community") return false;
@@ -310,7 +333,6 @@ export class PluginManager {
   }
 
   _cleanupPluginContributions(entry) {
-    const pluginId = entry.id;
     const pluginKey = entry.pluginKey;
     this._tools = this._tools.filter(t => t._pluginKey !== pluginKey);
     this._commands = this._commands.filter(c => c._pluginKey !== pluginKey);
@@ -324,7 +346,7 @@ export class PluginManager {
     this._widgets = this._widgets.filter(w => w.pluginKey !== pluginKey);
     this._settingsTabs = this._settingsTabs.filter(t => t.pluginKey !== pluginKey);
     this._routeApps.delete(pluginKey);
-    this._refreshRouteRegistryForId(pluginId);
+    this._refreshRouteRegistryForEntry(entry);
   }
 
   _startPluginRuntimeCleanup(entry) {
@@ -367,7 +389,7 @@ export class PluginManager {
       }
     }
 
-    this._refreshRouteRegistryForId(pluginId);
+    this._refreshRouteRegistryForEntry(entry);
   }
 
   reconcileMissingPluginDirectories(options: any = {}) {
@@ -478,7 +500,8 @@ export class PluginManager {
     const activationEvents = normalizeActivationEvents(manifest?.activationEvents, hasLifecycle);
     const capabilities = normalizeCapabilityList(manifest?.capabilities);
     const sensitiveCapabilities = normalizeCapabilityList(manifest?.sensitiveCapabilities);
-    return { id, name, version, description, pluginDir, manifest, contributions, trust, hidden, uiHostCapabilities, configSchema, activationEvents, capabilities, sensitiveCapabilities, hasLifecycle, formatIssue, source: undefined as any, pluginKey: undefined as any };
+    const aliases = normalizePluginAliases(manifest?.aliases, id);
+    return { id, aliases, name, version, description, pluginDir, manifest, contributions, trust, hidden, uiHostCapabilities, configSchema, activationEvents, capabilities, sensitiveCapabilities, hasLifecycle, formatIssue, source: undefined as any, pluginKey: undefined as any };
   }
 
   async loadAll() {
@@ -527,11 +550,11 @@ export class PluginManager {
         await this._loadPluginWithBoundary(entry);
         entry.status = "loaded";
         entry.error = null;
-        this._refreshRouteRegistryForId(entry.id);
+        this._refreshRouteRegistryForEntry(entry);
       } catch (err) {
         entry.status = "failed";
         entry.error = err.message;
-        this._refreshRouteRegistryForId(entry.id);
+        this._refreshRouteRegistryForEntry(entry);
         log.error(`plugin "${desc.id}" failed to load: ${err.message}`);
       }
     }
@@ -752,31 +775,34 @@ export class PluginManager {
         const mod = await freshImport(filePath);
         if (!mod.name || !mod.description || typeof mod.execute !== "function") continue;
         const origExecute = mod.execute;
-        this._tools.push({
-          name: `${entry.id}_${mod.name}`,
-          description: mod.description,
-          parameters: mod.parameters ?? {},
-          ...(mod.promptSnippet ? { promptSnippet: mod.promptSnippet } : {}),
-          ...(mod.promptGuidelines ? { promptGuidelines: mod.promptGuidelines } : {}),
-          ...(typeof mod.isEnabledForAgentConfig === "function" ? { isEnabledForAgentConfig: mod.isEnabledForAgentConfig } : {}),
-          execute: async (_toolCallId, params, signalOrRuntimeCtx, _onUpdate, piCtx) => {
-            await this.activatePlugin(entry.id, { event: `onToolCall:${mod.name}`, toolName: mod.name }, { pluginKey: entry.pluginKey });
-            const { ctx: runtimeCtx, hasExplicitCtx } = normalizeToolRuntimeContext(signalOrRuntimeCtx, piCtx);
-            const sessionPath = runtimeCtx?.sessionPath
-              || getToolSessionPath(runtimeCtx)
-              || (!hasExplicitCtx ? this._getSessionPath?.() : null)
-              || null;
-            const sessionCtx = { sessionPath };
-            const mergedCtx = hasExplicitCtx
-              ? { ...ctx, ...runtimeCtx, ...sessionCtx }
-              : { ...ctx, ...sessionCtx };
-            const raw = await origExecute(params, mergedCtx);
-            return normalizePluginToolResult(raw, ctx.pluginId);
-          },
-          _pluginId: entry.id,
-          _pluginKey: entry.pluginKey,
-          _pluginSource: entry.source,
-        });
+        const execute = async (_toolCallId, params, signalOrRuntimeCtx, _onUpdate, piCtx) => {
+          await this.activatePlugin(entry.id, { event: `onToolCall:${mod.name}`, toolName: mod.name }, { pluginKey: entry.pluginKey });
+          const { ctx: runtimeCtx, hasExplicitCtx } = normalizeToolRuntimeContext(signalOrRuntimeCtx, piCtx);
+          const sessionPath = runtimeCtx?.sessionPath
+            || getToolSessionPath(runtimeCtx)
+            || (!hasExplicitCtx ? this._getSessionPath?.() : null)
+            || null;
+          const sessionCtx = { sessionPath };
+          const mergedCtx = hasExplicitCtx
+            ? { ...ctx, ...runtimeCtx, ...sessionCtx }
+            : { ...ctx, ...sessionCtx };
+          const raw = await origExecute(params, mergedCtx);
+          return normalizePluginToolResult(raw, ctx.pluginId);
+        };
+        for (const pluginId of pluginIdsForEntry(entry)) {
+          this._tools.push({
+            name: `${pluginId}_${mod.name}`,
+            description: mod.description,
+            parameters: mod.parameters ?? {},
+            ...(mod.promptSnippet ? { promptSnippet: mod.promptSnippet } : {}),
+            ...(mod.promptGuidelines ? { promptGuidelines: mod.promptGuidelines } : {}),
+            ...(typeof mod.isEnabledForAgentConfig === "function" ? { isEnabledForAgentConfig: mod.isEnabledForAgentConfig } : {}),
+            execute,
+            _pluginId: pluginId,
+            _pluginKey: entry.pluginKey,
+            _pluginSource: entry.source,
+          });
+        }
       } catch (err) {
         log.error(`tool "${file}" in "${entry.id}" failed to load: ${err.message}`);
       }
@@ -1034,7 +1060,7 @@ export class PluginManager {
       source: entry.source,
       app,
     });
-    this._refreshRouteRegistryForId(entry.id);
+    this._refreshRouteRegistryForEntry(entry);
   }
 
   // ── Task 8: Extension loader ─────────────────────────────────────────────
@@ -1288,7 +1314,7 @@ export class PluginManager {
 
       if (disabledList.includes(desc.id)) {
         entry.status = "disabled";
-        this._refreshRouteRegistryForId(entry.id);
+        this._refreshRouteRegistryForEntry(entry);
         return entry;
       }
 
@@ -1296,13 +1322,13 @@ export class PluginManager {
         entry.status = "incompatible";
         entry.error = desc.formatIssue.message;
         this._bus?.emit({ type: "plugin_ui_changed" });
-        this._refreshRouteRegistryForId(entry.id);
+        this._refreshRouteRegistryForEntry(entry);
         return entry;
       }
 
       if (desc.trust === "full-access" && !this._isFullAccessAllowed(entry, options)) {
         entry.status = "restricted";
-        this._refreshRouteRegistryForId(entry.id);
+        this._refreshRouteRegistryForEntry(entry);
         return entry;
       }
 
@@ -1311,7 +1337,7 @@ export class PluginManager {
         entry.status = "incompatible";
         entry.error = `requires app v${minVer}+, current v${this._appVersion}`;
         this._bus?.emit({ type: "plugin_ui_changed" });
-        this._refreshRouteRegistryForId(entry.id);
+        this._refreshRouteRegistryForEntry(entry);
         return entry;
       }
 
@@ -1323,7 +1349,7 @@ export class PluginManager {
         entry.status = "failed";
         entry.error = err.message;
       }
-      this._refreshRouteRegistryForId(entry.id);
+      this._refreshRouteRegistryForEntry(entry);
       this._bus?.emit({ type: "plugin_ui_changed" });
       return entry;
     });
@@ -1349,7 +1375,7 @@ export class PluginManager {
       } else {
         log.warn("removePlugin: preferencesManager unavailable, disabled list not updated");
       }
-      this._refreshRouteRegistryForId(entry.id);
+      this._refreshRouteRegistryForEntry(entry);
       this._bus?.emit({ type: "plugin_ui_changed" });
       return entry.pluginDir;
     });
@@ -1377,7 +1403,7 @@ export class PluginManager {
       } else {
         log.warn("disablePlugin: preferencesManager unavailable, preference not persisted");
       }
-      this._refreshRouteRegistryForId(entry.id);
+      this._refreshRouteRegistryForEntry(entry);
       this._bus?.emit({ type: "plugin_ui_changed" });
     });
   }
@@ -1416,7 +1442,7 @@ export class PluginManager {
         entry.status = "failed";
         entry.error = err.message;
       }
-      this._refreshRouteRegistryForId(entry.id);
+      this._refreshRouteRegistryForEntry(entry);
       this._bus?.emit({ type: "plugin_ui_changed" });
       return entry;
     });
@@ -1443,11 +1469,11 @@ export class PluginManager {
             entry.status = "failed";
             entry.error = err.message;
           }
-          this._refreshRouteRegistryForId(entry.id);
+          this._refreshRouteRegistryForEntry(entry);
         } else if (!allow && entry.status === "loaded") {
           await this.unloadPlugin(entry.id, { pluginKey: entry.pluginKey });
           entry.status = "restricted";
-          this._refreshRouteRegistryForId(entry.id);
+          this._refreshRouteRegistryForEntry(entry);
         }
       }
       this._bus?.emit({ type: "plugin_ui_changed" });
@@ -1488,7 +1514,7 @@ export class PluginManager {
     await this._cleanupPluginEntry(entry);
 
     entry.status = "unloaded";
-    this._refreshRouteRegistryForId(entry.id);
+    this._refreshRouteRegistryForEntry(entry);
   }
 
   // ── Public getters (route 层通过这些方法访问，不穿透私有字段) ──

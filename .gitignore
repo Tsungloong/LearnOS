@@ -3,6 +3,7 @@ agents/
 user/
 inbox/
 tmp/
+.tmp/
 test-results/
 homepage/
 archived/

@@ -33,8 +33,8 @@ afterEach(() => {
   }
 });
 
-describe("LearnOS transition release contract", () => {
-  it("keeps legacy education helper scripts available during P4 migration", () => {
+describe("LearnOS compatibility release contract", () => {
+  it("adds education release helper scripts to package.json", () => {
     const pkg = readJson(path.join(ROOT, "package.json"));
 
     expect(pkg.scripts["test:education"]).toContain("scripts/test-education-matrix.mjs");
@@ -44,28 +44,29 @@ describe("LearnOS transition release contract", () => {
     expect(pkg.scripts["dist:win:education"]).toContain("npm run dist:win");
   });
 
-  it("keeps the manual smoke checklist aligned to the LearnOS transition loop", () => {
+  it("keeps the manual smoke checklist aligned to the conversation-bound education loop", () => {
     expect(EDUCATION_SMOKE_STEPS).toEqual([
-      "Open the LearnOS teaching workspace",
-      "Confirm the current learner is self",
-      "Create or trigger a realistic learning signal",
-      "Confirm profile projection stays separate from long-term persona",
-      "Generate a learning path and assessment",
-      "Generate or preview a resource pack",
-      "Adopt one next-turn strategy",
-      "Confirm the strategy is consumed once",
+      "打开教育工作台",
+      "建立学习画像投影",
+      "生成学习路径和评估",
+      "查看反思镜和能力差异",
+      "触发严格阈值的侧边建议",
+      "采纳一次性下一轮策略",
+      "确认策略消费且不污染长期记忆",
     ]);
 
     const checklist = fs.readFileSync(path.join(ROOT, "docs", "testing", "education-smoke-checklist.md"), "utf-8");
-    expect(checklist).toContain("LearnOS Transition Smoke Checklist");
-    expect(checklist).toContain("Confirm the current learner is treated as `self`");
+    expect(checklist).toContain("# LearnOS Transition Smoke Checklist");
+    expect(checklist).toContain("current learner is treated as `self`");
     expect(checklist).toContain("Generate or preview a resource pack");
     expect(checklist).toContain("Adopt one next-turn strategy");
-    expect(checklist).toContain("Legacy Hana or education-plugin names are treated as compatibility details");
-    expect(checklist).not.toContain("Hana education edition");
+    expect(checklist).toContain("confirm the strategy is consumed once");
+    expect(checklist).toContain("Do not claim a manual smoke pass from automated tests alone");
+    expect(checklist).not.toContain("New Agent");
+    expect(checklist).not.toContain("delivery-only resource pack");
   });
 
-  it("keeps the education matrix around the existing compatibility layers", async () => {
+  it("defines an education matrix around prefix-based RC gate layers instead of a fixed sample list", async () => {
     const matrixConfig = await import("../scripts/test-education-matrix-config.mjs");
     const allTests = matrixConfig.collectEducationMatrixTests(ROOT);
 
@@ -79,14 +80,59 @@ describe("LearnOS transition release contract", () => {
       "agent-loop",
     ]);
 
+    expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "bridge")).toMatchObject({
+      directory: "tests",
+      prefix: "bridge-",
+      extensions: [".test.ts"],
+    });
+    expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "plugin")).toMatchObject({
+      directory: "tests",
+      prefix: "plugin-",
+      extensions: [".test.ts", ".test.tsx"],
+    });
+    expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "memory")).toMatchObject({
+      directory: "tests",
+      prefix: "memory-",
+      extensions: [".test.ts"],
+    });
+    expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "workflow")).toMatchObject({
+      directory: "tests",
+      prefix: "workflow-",
+      extensions: [".test.ts"],
+    });
+    expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "desktop-settings")).toMatchObject({
+      kind: "explicit",
+      paths: ["desktop/src/react/settings/tabs/__tests__/PluginsTab.test.tsx"],
+    });
+    expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "workbench-dom")).toMatchObject({
+      kind: "explicit",
+      paths: ["tests/education-core-page-dom.test.ts"],
+    });
+    expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "agent-loop")).toMatchObject({
+      kind: "explicit",
+      paths: ["tests/education-agent-loop.test.ts"],
+    });
+
     expect(allTests).toContain("tests/plugin-sdk-examples.test.ts");
     expect(allTests).toContain("tests/bridge-handle-message.test.ts");
+    expect(allTests).toContain("tests/memory-routes.test.ts");
+    expect(allTests).toContain("tests/workflow-tool.test.ts");
     expect(allTests).toContain("desktop/src/react/settings/tabs/__tests__/PluginsTab.test.tsx");
     expect(allTests).toContain("tests/education-core-page-dom.test.ts");
     expect(allTests).toContain("tests/education-agent-loop.test.ts");
+
+    const pluginCoverage = allTests.filter((file: string) => file.startsWith("tests/plugin-"));
+    const bridgeCoverage = allTests.filter((file: string) => file.startsWith("tests/bridge-"));
+    const memoryCoverage = allTests.filter((file: string) => file.startsWith("tests/memory-"));
+    const workflowCoverage = allTests.filter((file: string) => file.startsWith("tests/workflow-"));
+
+    expect(pluginCoverage.length).toBeGreaterThan(5);
+    expect(bridgeCoverage.length).toBeGreaterThan(5);
+    expect(memoryCoverage.length).toBeGreaterThan(2);
+    expect(workflowCoverage.length).toBeGreaterThan(5);
   });
 
-  it("executes the smoke helper and writes a valid LearnOS transition status template", () => {
+  it("executes the smoke helper and writes a valid status template even when build does not exist", () => {
     const tempBuildDir = fs.mkdtempSync(path.join(BUILD_DIR, "education-smoke-contract-"));
     restoreActions.push(() => {
       fs.rmSync(tempBuildDir, { recursive: true, force: true });
@@ -101,15 +147,21 @@ describe("LearnOS transition release contract", () => {
 
     const smokeStatus = readJson(tempSmokeStatusPath);
     expect(smokeStatus.manualStatus).toBe(EDUCATION_SMOKE_STATUS.NOT_RUN);
-    expect(smokeStatus.sourceOfTruth).toBe("learnos-transition-checklist");
+    expect(smokeStatus.sourceOfTruth).toBe("manual-checklist");
     expect(smokeStatus.prerequisites).toEqual(expect.arrayContaining([
       "Run npm run dev:renderer in one terminal and keep it alive",
       "Run npm run start:vite in another terminal",
     ]));
+    expect(smokeStatus.steps).toHaveLength(EDUCATION_SMOKE_STEPS.length);
     expect(smokeStatus.steps.map((step: { name: string }) => step.name)).toEqual(EDUCATION_SMOKE_STEPS);
+    for (const step of smokeStatus.steps) {
+      expect(step.status).toBe(EDUCATION_SMOKE_STATUS.NOT_RUN);
+      expect(typeof step.evidence).toBe("string");
+      expect(typeof step.notes).toBe("string");
+    }
   });
 
-  it("executes the RC helper and writes markdown with LearnOS transition status", () => {
+  it("executes the RC helper and writes markdown with manual verification status from generated smoke state", () => {
     const smokeBackup = fs.existsSync(SMOKE_STATUS_PATH) ? fs.readFileSync(SMOKE_STATUS_PATH) : null;
     const rcBackup = fs.existsSync(RC_PATH) ? fs.readFileSync(RC_PATH) : null;
     restoreActions.push(() => {
@@ -130,7 +182,7 @@ describe("LearnOS transition release contract", () => {
       SMOKE_STATUS_PATH,
       `${JSON.stringify({
         manualStatus: EDUCATION_SMOKE_STATUS.BLOCKED,
-        sourceOfTruth: "learnos-transition-checklist:test",
+        sourceOfTruth: "manual-checklist:test",
       }, null, 2)}\n`,
       "utf-8",
     );
@@ -139,12 +191,15 @@ describe("LearnOS transition release contract", () => {
 
     expect(stdout).toContain("education-release-candidate.md");
     const markdown = fs.readFileSync(RC_PATH, "utf-8");
-    expect(markdown).toContain("# Education Edition release candidate");
-    expect(markdown).toContain("LearnOS P4-core migration");
+    expect(markdown).toContain("# LearnOS compatibility release candidate");
+    expect(markdown).toContain("- Variant: LearnOS root with education compatibility entry points.");
+    expect(markdown).toContain("LearnOS teaching smoke pass");
     expect(markdown).toContain("## manual verification status");
     expect(markdown).toContain("- Status: blocked");
-    expect(markdown).toContain("- Source: learnos-transition-checklist:test");
+    expect(markdown).toContain("- Source: manual-checklist:test");
     expect(markdown).toContain("- Evidence file: `build/education-smoke-status.json`");
+    expect(markdown).toContain("6. If Windows packaging is needed, run `npm run dist:win:education`.");
+    expect(markdown).not.toMatch(/manual verification status[\s\S]*\n3\. If Windows packaging is needed/);
   });
 
   it("fails with a targeted error when the smoke status JSON is malformed", () => {

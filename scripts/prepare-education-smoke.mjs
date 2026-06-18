@@ -12,12 +12,12 @@ const OUTPUT_PATH = path.join(BUILD_DIR, "education-smoke-status.json");
 const template = {
   generatedAt: new Date().toISOString(),
   manualStatus: EDUCATION_SMOKE_STATUS.NOT_RUN,
-  sourceOfTruth: "learnos-transition-checklist",
+  sourceOfTruth: "manual-checklist",
   prerequisites: [
     "Run npm run test:education",
     "Run npm run dev:renderer in one terminal and keep it alive",
     "Run npm run start:vite in another terminal",
-    "Follow docs/testing/education-smoke-checklist.md for the LearnOS transition smoke pass",
+    "Follow docs/testing/education-smoke-checklist.md around the LearnOS teaching workspace",
   ],
   steps: EDUCATION_SMOKE_STEPS.map((name) => ({
     name,
@@ -38,5 +38,5 @@ console.log("[education-smoke] Next steps:");
 console.log("1. Run npm run test:education");
 console.log("2. Run npm run dev:renderer");
 console.log("3. Run npm run start:vite");
-console.log("4. Complete the LearnOS transition steps in docs/testing/education-smoke-checklist.md.");
+console.log("4. Complete the LearnOS teaching smoke steps in docs/testing/education-smoke-checklist.md.");
 console.log("5. Update manualStatus from not-run to passed/blocked only when the status file contains real UI/API evidence.");

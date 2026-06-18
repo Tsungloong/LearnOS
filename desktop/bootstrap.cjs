@@ -3,7 +3,7 @@ const os = require("os");
 const path = require("path");
 const { app, dialog } = require("electron");
 
-let diagnosticsDir = path.join(os.tmpdir(), "hanako-desktop-launch");
+let diagnosticsDir = path.join(os.tmpdir(), "learnos-desktop-launch");
 let launchIntegrity = null;
 
 function serializeError(err) {
@@ -117,8 +117,13 @@ process.on("unhandledRejection", (reason) => {
 
 let hanakoHome = null;
 try {
-  const { resolveHanakoHome } = require("../shared/hana-runtime-paths.cjs");
-  hanakoHome = resolveHanakoHome(process.env.HANA_HOME);
+  const { resolveRuntimeHome } = require("../shared/hana-runtime-paths.cjs");
+  const { prepareLearnOSHome } = require("../shared/runtime-home-migration.cjs");
+  hanakoHome = prepareLearnOSHome({
+    input: process.env.LEARNOS_HOME || process.env.HANA_HOME,
+    importLegacy: process.env.LEARNOS_IMPORT_HANA_HOME === "1",
+  }).learnosHome || resolveRuntimeHome(process.env.LEARNOS_HOME || process.env.HANA_HOME);
+  process.env.LEARNOS_HOME = hanakoHome;
   process.env.HANA_HOME = hanakoHome;
   diagnosticsDir = path.join(hanakoHome, "diagnostics", "desktop-launch");
 } catch (err) {
@@ -127,8 +132,8 @@ try {
     error: serializeError(err),
   });
   showBootstrapError(
-    "HanaAgent Launch Failed",
-    `HanaAgent failed before HANA_HOME could be resolved.\n\n${err?.message || err}\n\nDiagnostic file:\n${diagnosticPath || diagnosticsDir}`,
+    "LearnOS Launch Failed",
+    `LearnOS failed before LEARNOS_HOME could be resolved.\n\n${err?.message || err}\n\nDiagnostic file:\n${diagnosticPath || diagnosticsDir}`,
   );
   exitAfterBootstrapFailure();
 }
@@ -165,7 +170,7 @@ function verifyWindowsInstallSurfaceBeforeMain() {
     diagnosticPath,
   });
   const detail = launchIntegrity.formatInstallSurfaceError(result, diagnosticPath);
-  showBootstrapError("HanaAgent Launch Failed", detail);
+  showBootstrapError("LearnOS Launch Failed", detail);
   exitAfterBootstrapFailure();
   return false;
 }
@@ -194,8 +199,8 @@ function loadDesktopMain() {
     appendLaunchLog("desktop-main-load-failed", { ...payload, diagnosticPath });
     writeLaunchMarker("desktop-main-load-failed", { diagnosticPath });
     showBootstrapError(
-      "HanaAgent Launch Failed",
-      `HanaAgent failed before the desktop main process finished loading.\n\n${err?.message || err}\n\nDiagnostic file:\n${diagnosticPath || diagnosticsDir}`,
+      "LearnOS Launch Failed",
+      `LearnOS failed before the desktop main process finished loading.\n\n${err?.message || err}\n\nDiagnostic file:\n${diagnosticPath || diagnosticsDir}`,
     );
     exitAfterBootstrapFailure();
   }

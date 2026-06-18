@@ -13,6 +13,7 @@ describe("desktop launch bootstrap contract", () => {
     expect(packageJson.build?.files).toContain("desktop/bootstrap.cjs");
     expect(packageJson.build?.files).toContain("desktop/src/shared/launch-integrity.cjs");
     expect(packageJson.build?.files).toContain("shared/hana-runtime-paths.cjs");
+    expect(packageJson.build?.files).toContain("shared/runtime-home-migration.cjs");
     expect(packageJson.build?.files).toContain("desktop/main.bundle.cjs");
   });
 
@@ -35,5 +36,9 @@ describe("desktop launch bootstrap contract", () => {
     expect(markerIndex).toBeLessThan(loadIndex);
     expect(source).toContain("main.bundle.cjs");
     expect(source).toContain("main.cjs");
+    expect(source).toContain("resolveRuntimeHome");
+    expect(source).toContain("prepareLearnOSHome");
+    expect(source).toContain("process.env.LEARNOS_HOME");
+    expect(source).toContain("LearnOS Launch Failed");
   });
 });
