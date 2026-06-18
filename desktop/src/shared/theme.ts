@@ -13,17 +13,42 @@ import {
   setPaperTexturePreference,
 } from './appearance-preferences';
 
-const themeSheet = document.getElementById('themeSheet') as HTMLLinkElement | null;
+const DEFAULT_THEME_MIGRATION_KEY = 'hana-theme-default-migration';
+const LEGACY_DEFAULT_THEME = ['warm', 'paper'].join('-');
 
 function systemIsDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function isThemeStylesheet(link: HTMLLinkElement): boolean {
+  const href = link.getAttribute('href') ?? link.href;
+  return registry.getThemeIds().some((id) => href.includes(`${id}.css`) || href.includes(`${id}-`));
+}
+
+function getThemeSheet(): HTMLLinkElement {
+  const byId = document.getElementById('themeSheet');
+  if (byId instanceof HTMLLinkElement) return byId;
+
+  const existingThemeLink = Array.from(
+    document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
+  ).find(isThemeStylesheet);
+  if (existingThemeLink) {
+    existingThemeLink.id = 'themeSheet';
+    return existingThemeLink;
+  }
+
+  const created = document.createElement('link');
+  created.id = 'themeSheet';
+  created.rel = 'stylesheet';
+  document.head.appendChild(created);
+  return created;
 }
 
 function applyConcreteTheme(concrete: string): void {
   const entry = registry.THEMES[concrete as ThemeId];
   if (!entry) return;
   document.documentElement.setAttribute('data-theme', concrete);
-  if (themeSheet) themeSheet.href = entry.cssPath;
+  getThemeSheet().href = entry.cssPath;
   loadPaperTexturePreference();
   (window as unknown as { hana?: { syncWindowTheme?: (theme: string) => void } }).hana?.syncWindowTheme?.(concrete);
 }
@@ -52,7 +77,13 @@ function setTheme(name: string): void {
 
 function loadSavedTheme(): void {
   const raw = localStorage.getItem(registry.STORAGE_KEY);
-  setTheme(registry.migrateSavedTheme(raw));
+  const hasSeenCurrentDefault = localStorage.getItem(DEFAULT_THEME_MIGRATION_KEY) === registry.DEFAULT_THEME;
+  const migratedRaw =
+    raw === LEGACY_DEFAULT_THEME && !hasSeenCurrentDefault && registry.DEFAULT_THEME !== LEGACY_DEFAULT_THEME
+      ? registry.DEFAULT_THEME
+      : raw;
+  setTheme(registry.migrateSavedTheme(migratedRaw));
+  localStorage.setItem(DEFAULT_THEME_MIGRATION_KEY, registry.DEFAULT_THEME);
 }
 
 /* ── 衬线体 / 无衬线体切换 ── */

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "defaultUserId": "user_91eb1e6c-dc86-4798-876d-e947d695b28a",
+  "users": [
+    {
+      "userId": "user_91eb1e6c-dc86-4798-876d-e947d695b28a",
+      "kind": "legacy_owner",
+      "displayName": "Local User",
+      "profileSource": "legacy_user_profile",
+      "createdAt": "2026-06-18T13:43:33.368Z",
+      "updatedAt": "2026-06-18T13:43:33.368Z"
+    }
+  ],
+  "createdAt": "2026-06-18T13:43:33.368Z",
+  "updatedAt": "2026-06-18T13:43:33.368Z"
+}

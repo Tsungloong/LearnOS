@@ -39,6 +39,7 @@ describe("LearnOS compatibility release contract", () => {
 
     expect(pkg.scripts["test:education"]).toContain("scripts/test-education-matrix.mjs");
     expect(pkg.scripts["smoke:education"]).toContain("scripts/prepare-education-smoke.mjs");
+    expect(pkg.scripts["smoke:education:gui"]).toContain("scripts/run-learnos-gui-smoke.mjs");
     expect(pkg.scripts["rc:education"]).toContain("scripts/prepare-education-rc.mjs");
     expect(pkg.scripts["dist:win:education"]).toContain("npm run rc:education");
     expect(pkg.scripts["dist:win:education"]).toContain("npm run dist:win");
@@ -139,19 +140,36 @@ describe("LearnOS compatibility release contract", () => {
     });
     fs.rmSync(tempBuildDir, { recursive: true, force: true });
     const tempSmokeStatusPath = path.join(tempBuildDir, "education-smoke-status.json");
+    const tempSmokeEnvPs1Path = path.join(tempBuildDir, "learnos-smoke-env.ps1");
+    const tempSmokeEnvCmdPath = path.join(tempBuildDir, "learnos-smoke-env.cmd");
 
     const stdout = runNodeScript(SMOKE_SCRIPT, { HANA_EDUCATION_BUILD_DIR: tempBuildDir });
 
     expect(stdout).toContain("Prepared manual smoke template");
+    expect(stdout).toContain("learnos-smoke-env.ps1");
     expect(fs.existsSync(tempSmokeStatusPath)).toBe(true);
+    expect(fs.existsSync(tempSmokeEnvPs1Path)).toBe(true);
+    expect(fs.existsSync(tempSmokeEnvCmdPath)).toBe(true);
 
     const smokeStatus = readJson(tempSmokeStatusPath);
+    const smokeEnvPs1 = fs.readFileSync(tempSmokeEnvPs1Path, "utf-8");
+    const smokeEnvCmd = fs.readFileSync(tempSmokeEnvCmdPath, "utf-8");
     expect(smokeStatus.manualStatus).toBe(EDUCATION_SMOKE_STATUS.NOT_RUN);
     expect(smokeStatus.sourceOfTruth).toBe("manual-checklist");
+    expect(smokeStatus.runtimeIsolation.learnosHome).toBe(path.join(tempBuildDir, "learnos-smoke-home"));
+    expect(smokeStatus.runtimeIsolation.hanaHome).toBe(smokeStatus.runtimeIsolation.learnosHome);
+    expect(smokeStatus.runtimeIsolation.legacyImportEnabled).toBe(false);
     expect(smokeStatus.prerequisites).toEqual(expect.arrayContaining([
+      `Run . ${path.join(tempBuildDir, "learnos-smoke-env.ps1")} in each PowerShell smoke terminal`,
       "Run npm run dev:renderer in one terminal and keep it alive",
       "Run npm run start:vite in another terminal",
     ]));
+    expect(smokeEnvPs1).toContain("$env:LEARNOS_HOME=");
+    expect(smokeEnvPs1).toContain("$env:HANA_HOME=$env:LEARNOS_HOME");
+    expect(smokeEnvPs1).toContain("$env:LEARNOS_IMPORT_HANA_HOME='0'");
+    expect(smokeEnvCmd).toContain("set \"LEARNOS_HOME=");
+    expect(smokeEnvCmd).toContain("set \"HANA_HOME=%LEARNOS_HOME%\"");
+    expect(smokeEnvCmd).toContain("set \"LEARNOS_IMPORT_HANA_HOME=0\"");
     expect(smokeStatus.steps).toHaveLength(EDUCATION_SMOKE_STEPS.length);
     expect(smokeStatus.steps.map((step: { name: string }) => step.name)).toEqual(EDUCATION_SMOKE_STEPS);
     for (const step of smokeStatus.steps) {
@@ -161,7 +179,7 @@ describe("LearnOS compatibility release contract", () => {
     }
   });
 
-  it("executes the RC helper and writes markdown with manual verification status from generated smoke state", () => {
+  it("executes the RC helper and uses manual verification as the fallback status", () => {
     const smokeBackup = fs.existsSync(SMOKE_STATUS_PATH) ? fs.readFileSync(SMOKE_STATUS_PATH) : null;
     const rcBackup = fs.existsSync(RC_PATH) ? fs.readFileSync(RC_PATH) : null;
     restoreActions.push(() => {
@@ -193,13 +211,101 @@ describe("LearnOS compatibility release contract", () => {
     const markdown = fs.readFileSync(RC_PATH, "utf-8");
     expect(markdown).toContain("# LearnOS compatibility release candidate");
     expect(markdown).toContain("- Variant: LearnOS root with education compatibility entry points.");
-    expect(markdown).toContain("LearnOS teaching smoke pass");
-    expect(markdown).toContain("## manual verification status");
+    expect(markdown).toContain("isolated LearnOS onboarding smoke pass");
+    expect(markdown).toContain("deeper teaching workflow checks");
+    expect(markdown).toContain("## verification status");
     expect(markdown).toContain("- Status: blocked");
+    expect(markdown).toContain("- Mode: manual verification");
     expect(markdown).toContain("- Source: manual-checklist:test");
     expect(markdown).toContain("- Evidence file: `build/education-smoke-status.json`");
-    expect(markdown).toContain("6. If Windows packaging is needed, run `npm run dist:win:education`.");
-    expect(markdown).not.toMatch(/manual verification status[\s\S]*\n3\. If Windows packaging is needed/);
+    expect(markdown).toContain("2. Run `npm run smoke:education:gui` to execute the automated isolated GUI smoke.");
+    expect(markdown).toContain("7. If Windows packaging is needed, run `npm run dist:win:education`.");
+    expect(markdown).not.toMatch(/verification status[\s\S]*\n3\. If Windows packaging is needed/);
+  });
+
+  it("uses automated GUI smoke evidence as the RC verification status when present", () => {
+    const smokeBackup = fs.existsSync(SMOKE_STATUS_PATH) ? fs.readFileSync(SMOKE_STATUS_PATH) : null;
+    const rcBackup = fs.existsSync(RC_PATH) ? fs.readFileSync(RC_PATH) : null;
+    restoreActions.push(() => {
+      if (smokeBackup === null) {
+        fs.rmSync(SMOKE_STATUS_PATH, { force: true });
+      } else {
+        fs.writeFileSync(SMOKE_STATUS_PATH, smokeBackup);
+      }
+      if (rcBackup === null) {
+        fs.rmSync(RC_PATH, { force: true });
+      } else {
+        fs.writeFileSync(RC_PATH, rcBackup);
+      }
+    });
+
+    fs.mkdirSync(BUILD_DIR, { recursive: true });
+    fs.writeFileSync(
+      SMOKE_STATUS_PATH,
+      `${JSON.stringify({
+        automatedStatus: EDUCATION_SMOKE_STATUS.PASSED,
+        manualStatus: EDUCATION_SMOKE_STATUS.NOT_RUN,
+        sourceOfTruth: "automated-gui-cdp",
+        runtimeIsolation: {
+          learnosHome: "build/learnos-gui-smoke-home",
+          hanaHome: "build/learnos-gui-smoke-home",
+          legacyImportEnabled: false,
+        },
+        checks: [
+          { name: "welcome-visible-brand", status: EDUCATION_SMOKE_STATUS.PASSED },
+          { name: "name-step-visible-brand", status: EDUCATION_SMOKE_STATUS.PASSED },
+          { name: "launch-marker-home", status: EDUCATION_SMOKE_STATUS.PASSED },
+          { name: "real-legacy-home-unchanged", status: EDUCATION_SMOKE_STATUS.PASSED },
+        ],
+        artifacts: {
+          screenshot: "build/learnos-gui-smoke-artifacts/onboarding-name-step.png",
+        },
+      }, null, 2)}\n`,
+      "utf-8",
+    );
+
+    const stdout = runNodeScript(RC_SCRIPT);
+
+    expect(stdout).toContain("education-release-candidate.md");
+    const markdown = fs.readFileSync(RC_PATH, "utf-8");
+    expect(markdown).toContain("## verification status");
+    expect(markdown).toContain("- Status: passed");
+    expect(markdown).toContain("- Mode: automated GUI smoke");
+    expect(markdown).toContain("- Source: automated-gui-cdp");
+    expect(markdown).toContain("- Evidence file: `build/education-smoke-status.json`");
+    expect(markdown).toContain("- Runtime home: `build/learnos-gui-smoke-home`");
+    expect(markdown).toContain("- Compatibility home: `build/learnos-gui-smoke-home`");
+    expect(markdown).toContain("- Legacy import enabled: false");
+    expect(markdown).toContain("- Screenshot: `build/learnos-gui-smoke-artifacts/onboarding-name-step.png`");
+    expect(markdown).toContain("`welcome-visible-brand`");
+    expect(markdown).toContain("`name-step-visible-brand`");
+    expect(markdown).toContain("`launch-marker-home`");
+    expect(markdown).toContain("`real-legacy-home-unchanged`");
+    expect(markdown).toContain("Manual checklist evidence is still required for full teaching-workflow sign-off.");
+  });
+
+  it("keeps P4 status documents aligned to the automated GUI smoke gate", () => {
+    const rootReport = fs.readFileSync(
+      path.join(ROOT, "docs", "learnos-program", "p4-independence", "p4-root-promotion-report.md"),
+      "utf-8",
+    );
+    const corePlan = fs.readFileSync(
+      path.join(ROOT, "docs", "learnos-program", "p4-independence", "p4-core-plan.md"),
+      "utf-8",
+    );
+    const checklist = fs.readFileSync(path.join(ROOT, "docs", "testing", "education-smoke-checklist.md"), "utf-8");
+
+    for (const document of [rootReport, corePlan, checklist]) {
+      expect(document).not.toContain("do not treat GUI smoke as a routine gate");
+      expect(document).not.toContain("Runtime-home isolation is not strict enough");
+      expect(document).not.toContain("missing isolated smoke helper");
+    }
+
+    expect(rootReport).toContain("sourceOfTruth: automated-gui-cdp");
+    expect(corePlan).toContain("`npm run smoke:education:gui`");
+    expect(corePlan).toContain("automatedStatus");
+    expect(corePlan).toContain("automated-gui-cdp");
+    expect(checklist).toContain("automated-gui-cdp");
   });
 
   it("fails with a targeted error when the smoke status JSON is malformed", () => {

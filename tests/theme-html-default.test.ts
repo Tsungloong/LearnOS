@@ -10,7 +10,9 @@ const ROOT = path.resolve(__dirname, '..');
 
 const HTMLS = [
   'desktop/src/index.html',
+  'desktop/src/mobile.html',
   'desktop/src/onboarding.html',
+  'desktop/src/quick-chat.html',
   'desktop/src/settings.html',
   'desktop/src/viewer-window.html',
   'desktop/src/browser-viewer.html',

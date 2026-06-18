@@ -6,6 +6,7 @@ export interface ThemeEntry {
 }
 
 export type ThemeId =
+  | 'swiss-grid'
   | 'warm-paper'
   | 'midnight'
   | 'high-contrast'
@@ -31,8 +32,8 @@ export interface ResolvedTheme {
 }
 
 export const STORAGE_KEY: 'hana-theme';
-export const DEFAULT_THEME: 'warm-paper';
-export const AUTO_LIGHT_DEFAULT: 'warm-paper';
+export const DEFAULT_THEME: 'swiss-grid';
+export const AUTO_LIGHT_DEFAULT: 'swiss-grid';
 export const AUTO_DARK_DEFAULT: 'midnight';
 export const PAPER_TEXTURE_BLOCKED_THEME_IDS: ReadonlyArray<ThemeId>;
 export const AUTO_OPTION: ThemeUIOption;

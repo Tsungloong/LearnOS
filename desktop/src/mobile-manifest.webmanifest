@@ -1,11 +1,11 @@
 {
-  "name": "HanaAgent",
-  "short_name": "HanaAgent",
+  "name": "LearnOS",
+  "short_name": "LearnOS",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f7f1e7",
-  "theme_color": "#f7f1e7",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "./icon.png",

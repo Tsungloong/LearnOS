@@ -41,4 +41,15 @@ describe("desktop launch bootstrap contract", () => {
     expect(source).toContain("process.env.LEARNOS_HOME");
     expect(source).toContain("LearnOS Launch Failed");
   });
+
+  it("normalizes legacy HANA_HOME to the active LearnOS runtime home before server startup continues", () => {
+    const source = fs.readFileSync(path.join(root, "server", "index.ts"), "utf-8");
+    const learnosIndex = source.indexOf("process.env.LEARNOS_HOME = hanakoHome");
+    const hanaIndex = source.indexOf("process.env.HANA_HOME = hanakoHome");
+
+    expect(learnosIndex).toBeGreaterThan(-1);
+    expect(hanaIndex).toBeGreaterThan(-1);
+    expect(source).not.toContain("process.env.HANA_HOME = process.env.HANA_HOME || hanakoHome");
+    expect(learnosIndex).toBeLessThan(hanaIndex);
+  });
 });

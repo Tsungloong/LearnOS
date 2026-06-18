@@ -60,7 +60,7 @@ describe("desktop launch integrity helper", () => {
       "HanaAgent.exe",
       "resources/app.asar",
       "resources/app-update.yml",
-      "resources/server/hana-server.exe",
+      "resources/server/learnos-server.exe",
       "resources/server/bootstrap.js",
       "resources/server/bundle/index.js",
       "resources/server/node_modules/better-sqlite3/build/Release/better_sqlite3.node",
@@ -77,7 +77,7 @@ describe("desktop launch integrity helper", () => {
     writeFile(tmp, "HanaAgent.exe");
     writeFile(resourcesPath, "app.asar");
     writeFile(resourcesPath, "app-update.yml");
-    writeFile(resourcesPath, "server/hana-server.exe");
+    writeFile(resourcesPath, "server/learnos-server.exe");
     writeFile(resourcesPath, "server/bootstrap.js");
     writeFile(resourcesPath, "server/bundle/index.js");
     writeFile(resourcesPath, "server/node_modules/better-sqlite3/build/Release/better_sqlite3.node");
@@ -102,6 +102,40 @@ describe("desktop launch integrity helper", () => {
     ]);
   });
 
+  it("accepts the legacy Hana packaged server exe as a compatibility fallback", () => {
+    const helper = loadHelper();
+    if (!helper) return;
+
+    const tmp = makeTempDir();
+    const resourcesPath = path.join(tmp, "resources");
+    writeFile(tmp, "HanaAgent.exe");
+    writeFile(resourcesPath, "app.asar");
+    writeFile(resourcesPath, "app-update.yml");
+    writeFile(resourcesPath, "server/hana-server.exe");
+    writeFile(resourcesPath, "server/bootstrap.js");
+    writeFile(resourcesPath, "server/bundle/index.js");
+    writeFile(resourcesPath, "server/node_modules/better-sqlite3/build/Release/better_sqlite3.node");
+    writeFile(resourcesPath, "git/cmd/git.exe");
+    writeFile(resourcesPath, "git/usr/bin/bash.exe");
+
+    const result = helper.checkWindowsInstallSurface({
+      execPath: path.join(tmp, "HanaAgent.exe"),
+      resourcesPath,
+    });
+
+    expect(result).toMatchObject({ ok: true, missing: [] });
+    const serverCheck = result.checked.find(item => item.id === "server-exe");
+    expect(serverCheck).toMatchObject({
+      label: "resources/server/learnos-server.exe",
+      relativePath: "resources/server/learnos-server.exe",
+      exists: true,
+    });
+    expect(serverCheck.paths).toEqual(expect.arrayContaining([
+      expect.stringContaining("resources/server/learnos-server.exe"),
+      expect.stringContaining("resources/server/hana-server.exe"),
+    ]));
+  });
+
   it("records legacy unpacked app directory diagnostics without accepting it as a fallback", () => {
     const helper = loadHelper();
     if (!helper) return;
@@ -112,7 +146,7 @@ describe("desktop launch integrity helper", () => {
     writeFile(resourcesPath, "app/desktop/bootstrap.cjs");
     writeFile(resourcesPath, "app/package.json");
     writeFile(resourcesPath, "app-update.yml");
-    writeFile(resourcesPath, "server/hana-server.exe");
+    writeFile(resourcesPath, "server/learnos-server.exe");
     writeFile(resourcesPath, "server/bootstrap.js");
     writeFile(resourcesPath, "server/bundle/index.js");
     writeFile(resourcesPath, "server/node_modules/better-sqlite3/build/Release/better_sqlite3.node");

@@ -1,0 +1,348 @@
+/*
+ * LearnOS Theme: Swiss Grid Rationalist
+ * White field, black structure, gray metadata, red signal.
+ */
+
+[data-theme="swiss-grid"],
+:root:not([data-theme]) {
+    --sg-ink: #1A1A1A;
+    --sg-graphite: #666666;
+    --sg-mid: #999999;
+    --sg-line: #E8E8E8;
+    --sg-paper: #FFFFFF;
+    --sg-red: #D9251D;
+
+    --bg: #FFFFFF;
+    --bg-card: #FFFFFF;
+    --bg-glass: rgba(255, 255, 255, 0.96);
+    --bg-secondary: #F5F5F5;
+    --bg-hover: #F2F2F2;
+
+    --accent: var(--sg-red);
+    --accent-hover: #B51D17;
+    --accent-light: rgba(217, 37, 29, 0.08);
+    --accent-bg: rgba(217, 37, 29, 0.06);
+    --accent-rgb: 217, 37, 29;
+
+    --text: var(--sg-ink);
+    --text-primary: var(--sg-ink);
+    --text-light: var(--sg-graphite);
+    --text-muted: var(--sg-mid);
+    --text-secondary: var(--sg-graphite);
+
+    --border: var(--sg-line);
+    --border-muted: var(--sg-line);
+    --shadow: transparent;
+    --overlay-subtle: rgba(0, 0, 0, 0.025);
+    --overlay-light: rgba(0, 0, 0, 0.08);
+    --overlay-medium: rgba(0, 0, 0, 0.12);
+    --overlay-strong: rgba(0, 0, 0, 0.22);
+
+    --green: var(--sg-graphite);
+    --green-rgb: 102, 102, 102;
+    --coral: var(--sg-red);
+    --coral-rgb: 217, 37, 29;
+    --danger: var(--sg-red);
+    --danger-rgb: 217, 37, 29;
+
+    --sidebar-bg: #F7F7F7;
+    --jian-note-bg: #FFFFFF;
+    --jian-note-border: var(--sg-line);
+
+    --hana-text: var(--sg-ink);
+    --mood-bg: rgba(217, 37, 29, 0.06);
+    --mood-text: var(--sg-red);
+    --mood-border: rgba(217, 37, 29, 0.24);
+    --tool-bg: rgba(0, 0, 0, 0.04);
+    --tool-text: var(--sg-graphite);
+    --user-bg: rgba(0, 0, 0, 0.04);
+    --drop-overlay-bg: rgba(255, 255, 255, 0.92);
+    --attach-bg: rgba(0, 0, 0, 0.04);
+
+    --font-ui: Arial, Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-serif: Arial, Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-mono: Consolas, "Courier New", ui-monospace, monospace;
+
+    --radius-sm: 0px;
+    --radius-md: 0px;
+    --radius-lg: 0px;
+    --radius-input: 0px;
+    --radius-card: 0px;
+    --radius-chat-card: 0px;
+    --radius-chat-card-inner: 0px;
+    --border-width: 1px;
+    --panel-card-radius: 0px;
+    --panel-card-border: 1px solid var(--sg-line);
+    --panel-card-shadow: none;
+
+    --link: var(--sg-red);
+    --link-hover: #B51D17;
+    --link-rgb: 217, 37, 29;
+    --tooltip-bg: var(--sg-ink);
+    --tooltip-text: var(--sg-paper);
+    --tooltip-border: transparent;
+    --tooltip-shadow: transparent;
+
+    --paper-texture-card-blend-mode: normal;
+
+    --select-arrow: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23666666' fill='none' stroke-width='1.5' stroke-linecap='square'/%3E%3C/svg%3E");
+}
+
+html[data-theme="swiss-grid"] body {
+    letter-spacing: 0;
+}
+
+html[data-theme="swiss-grid"] body.paper-texture,
+html[data-theme="swiss-grid"] body.paper-texture .titlebar,
+html[data-theme="swiss-grid"] body.paper-texture .sidebar,
+html[data-theme="swiss-grid"] body.paper-texture::before {
+    background-image: none;
+}
+
+html[data-theme="swiss-grid"] .titlebar,
+html[data-theme="swiss-grid"] .sidebar,
+html[data-theme="swiss-grid"] .jian-sidebar,
+html[data-theme="swiss-grid"] .settings-nav,
+html[data-theme="swiss-grid"] .viewer-toolbar,
+html[data-theme="swiss-grid"] .toolbar {
+    border-color: var(--sg-line);
+}
+
+html[data-theme="swiss-grid"] .titlebar,
+html[data-theme="swiss-grid"] .settings-header,
+html[data-theme="swiss-grid"] .sidebar-header,
+html[data-theme="swiss-grid"] .cml-list-header,
+html[data-theme="swiss-grid"] .settings-section-title,
+html[data-theme="swiss-grid"] .sidebar-title,
+html[data-theme="swiss-grid"] .session-date-label {
+    font-family: var(--font-mono);
+    letter-spacing: 0.02em;
+}
+
+html[data-theme="swiss-grid"] .settings-section-title {
+    justify-content: flex-start;
+    text-align: left;
+    color: var(--sg-ink);
+}
+
+html[data-theme="swiss-grid"] .settings-section-title::before {
+    display: none;
+}
+
+html[data-theme="swiss-grid"] .settings-section-title::after {
+    max-width: none;
+    background: var(--sg-ink);
+}
+
+html[data-theme="swiss-grid"] .settings-tab-title,
+html[data-theme="swiss-grid"] .settings-header-tab-title,
+html[data-theme="swiss-grid"] .onboarding-title {
+    font-family: Arial Black, Arial, Helvetica, sans-serif;
+    font-weight: 900;
+    letter-spacing: 0;
+    text-transform: uppercase;
+}
+
+html[data-theme="swiss-grid"] .theme-card,
+html[data-theme="swiss-grid"] .font-card,
+html[data-theme="swiss-grid"] .settings-folder-browse,
+html[data-theme="swiss-grid"] .settings-folder-clear,
+html[data-theme="swiss-grid"] .settings-input,
+html[data-theme="swiss-grid"] .settings-textarea,
+html[data-theme="swiss-grid"] .settings-row-control button,
+html[data-theme="swiss-grid"] .provider-card,
+html[data-theme="swiss-grid"] .ob-provider-trigger,
+html[data-theme="swiss-grid"] .ob-input,
+html[data-theme="swiss-grid"] .model-list,
+html[data-theme="swiss-grid"] .tutorial-card,
+html[data-theme="swiss-grid"] .yuan-chip,
+html[data-theme="swiss-grid"] .jian-card,
+html[data-theme="swiss-grid"] .msg-card,
+html[data-theme="swiss-grid"] .input-wrapper,
+html[data-theme="swiss-grid"] .browser-floating-card,
+html[data-theme="swiss-grid"] .hana-toast,
+html[data-theme="swiss-grid"] .browser-tab,
+html[data-theme="swiss-grid"] .card-frame,
+html[data-theme="swiss-grid"] .cml-picker,
+html[data-theme="swiss-grid"] .cml-col-list,
+html[data-theme="swiss-grid"] .cml-edit-panel-input,
+html[data-theme="swiss-grid"] .mdw-trigger,
+html[data-theme="swiss-grid"] .mdw-popup,
+html[data-theme="swiss-grid"] .mdw-custom-input,
+html[data-theme="swiss-grid"] .ss-layout-card,
+html[data-theme="swiss-grid"] .ss-layout-preview {
+    border-radius: 0;
+    box-shadow: none;
+}
+
+html[data-theme="swiss-grid"] .input-wrapper,
+html[data-theme="swiss-grid"] .jian-card,
+html[data-theme="swiss-grid"] .browser-floating-card,
+html[data-theme="swiss-grid"] .hana-toast,
+html[data-theme="swiss-grid"] .cml-picker,
+html[data-theme="swiss-grid"] .mdw-popup,
+html[data-theme="swiss-grid"] .card-frame {
+    border: 1px solid var(--sg-line);
+}
+
+html[data-theme="swiss-grid"] .settings-nav-item,
+html[data-theme="swiss-grid"] .sidebar-action-btn,
+html[data-theme="swiss-grid"] .tb-toggle,
+html[data-theme="swiss-grid"] .tb-btn,
+html[data-theme="swiss-grid"] .wc-btn,
+html[data-theme="swiss-grid"] .ob-btn,
+html[data-theme="swiss-grid"] .cml-add-btn,
+html[data-theme="swiss-grid"] .mdw-option,
+html[data-theme="swiss-grid"] .hana-toggle {
+    border-radius: 0;
+}
+
+html[data-theme="swiss-grid"] .settings-nav-item.active,
+html[data-theme="swiss-grid"] .session-item.active,
+html[data-theme="swiss-grid"] .provider-card.selected,
+html[data-theme="swiss-grid"] .theme-card.active,
+html[data-theme="swiss-grid"] .font-card.active,
+html[data-theme="swiss-grid"] .model-item.selected,
+html[data-theme="swiss-grid"] .mdw-option.selected,
+html[data-theme="swiss-grid"] .ss-layout-card.active {
+    color: var(--sg-red);
+    border-color: var(--sg-red);
+    outline-color: var(--sg-red);
+    background: rgba(217, 37, 29, 0.06);
+}
+
+html[data-theme="swiss-grid"] [class*="input-wrapper"],
+html[data-theme="swiss-grid"] [class*="input-surface"],
+html[data-theme="swiss-grid"] [class*="learnosModePill"],
+html[data-theme="swiss-grid"] [class*="welcomeAgentChip"],
+html[data-theme="swiss-grid"] [class*="welcomeAvatar"],
+html[data-theme="swiss-grid"] [class*="attach-btn"],
+html[data-theme="swiss-grid"] [class*="plan-mode-btn"],
+html[data-theme="swiss-grid"] [class*="model-pill"],
+html[data-theme="swiss-grid"] [class*="send-btn"],
+html[data-theme="swiss-grid"] .sidebar-bridge-card {
+    border-radius: 0;
+    box-shadow: none;
+}
+
+html[data-theme="swiss-grid"] [class*="input-wrapper"] {
+    border: 1px solid var(--sg-line);
+}
+
+html[data-theme="swiss-grid"] [class*="learnosModePill"] {
+    border-color: transparent;
+    background: transparent;
+    color: var(--sg-mid);
+}
+
+html[data-theme="swiss-grid"] [class*="learnosModePillActive"] {
+    border-color: rgba(217, 37, 29, 0.24);
+    background: rgba(217, 37, 29, 0.06);
+    color: var(--sg-red);
+}
+
+html[data-theme="swiss-grid"] [class*="send-btn"] {
+    background: var(--sg-red);
+    border-color: var(--sg-red);
+    color: var(--sg-paper);
+}
+
+html[data-theme="swiss-grid"] .onboarding-dot {
+    background: var(--sg-line);
+}
+
+html[data-theme="swiss-grid"] .onboarding-dot.done {
+    background: var(--sg-mid);
+}
+
+html[data-theme="swiss-grid"] .onboarding-dot.active {
+    background: var(--sg-red);
+}
+
+html[data-theme="swiss-grid"] .ob-btn-primary,
+html[data-theme="swiss-grid"] .cml-edit-panel-btn.primary,
+html[data-theme="swiss-grid"] .crop-btn-confirm,
+html[data-theme="swiss-grid"] .ob-finish-btn {
+    background: var(--sg-ink);
+    color: var(--sg-paper);
+}
+
+html[data-theme="swiss-grid"] .ob-btn-secondary,
+html[data-theme="swiss-grid"] .quick-chat-reset-button,
+html[data-theme="swiss-grid"] .ob-test-btn,
+html[data-theme="swiss-grid"] .ob-key-toggle {
+    background: var(--sg-paper);
+    border: 1px solid var(--sg-ink);
+    color: var(--sg-ink);
+}
+
+html[data-theme="swiss-grid"] .hana-toggle {
+    border: 1px solid var(--sg-ink);
+    background: var(--sg-paper);
+}
+
+html[data-theme="swiss-grid"] .hana-toggle::after {
+    border-radius: 0;
+    background: var(--sg-ink);
+}
+
+html[data-theme="swiss-grid"] .hana-toggle.on {
+    background: var(--sg-red);
+    border-color: var(--sg-red);
+}
+
+html[data-theme="swiss-grid"] .resize-handle-right:hover,
+html[data-theme="swiss-grid"] .resize-handle-right.active,
+html[data-theme="swiss-grid"] .status-dot,
+html[data-theme="swiss-grid"] .sidebar-bridge-dot.connected,
+html[data-theme="swiss-grid"] .agent-card-badge {
+    background: var(--sg-red);
+}
+
+html[data-theme="swiss-grid"] .agent-card-inner,
+html[data-theme="swiss-grid"] .agent-card-badge,
+html[data-theme="swiss-grid"] .agent-card-overlay,
+html[data-theme="swiss-grid"] .yuan-chip-avatar,
+html[data-theme="swiss-grid"] .onboarding-avatar {
+    border-radius: 0;
+    box-shadow: none;
+}
+
+html[data-theme="swiss-grid"] .md-content h1,
+html[data-theme="swiss-grid"] .md-content h2,
+html[data-theme="swiss-grid"] .md-content h3 {
+    font-family: Arial Black, Arial, Helvetica, sans-serif;
+    letter-spacing: 0;
+    text-align: left;
+}
+
+html[data-theme="swiss-grid"] .md-content blockquote,
+html[data-theme="swiss-grid"] .md-content .markdown-callout {
+    border-left: 1px solid var(--sg-red);
+    border-radius: 0;
+    background: rgba(217, 37, 29, 0.04);
+}
+
+html[data-theme="swiss-grid"] .md-content table,
+html[data-theme="swiss-grid"] .md-content th,
+html[data-theme="swiss-grid"] .md-content td,
+html[data-theme="swiss-grid"] .md-content pre {
+    border-color: var(--sg-line);
+    border-radius: 0;
+}
+
+html[data-theme="swiss-grid"] .drop-overlay-inner {
+    border-color: var(--sg-red);
+    border-radius: 0;
+}
+
+html[data-theme="swiss-grid"] ::selection {
+    background: rgba(217, 37, 29, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-theme="swiss-grid"] * {
+        transition-duration: 0.01ms;
+        animation-duration: 0.01ms;
+    }
+}

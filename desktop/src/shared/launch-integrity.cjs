@@ -152,9 +152,12 @@ function buildWindowsInstallSurfaceChecks({ execPath, resourcesPath } = {}) {
     },
     {
       id: "server-exe",
-      label: "resources/server/hana-server.exe",
-      relativePath: "resources/server/hana-server.exe",
-      paths: [path.join(serverRoot, "hana-server.exe")],
+      label: "resources/server/learnos-server.exe",
+      relativePath: "resources/server/learnos-server.exe",
+      paths: [
+        path.join(serverRoot, "learnos-server.exe"),
+        path.join(serverRoot, "hana-server.exe"),
+      ],
     },
     {
       id: "server-bootstrap",
@@ -245,7 +248,7 @@ function formatInstallSurfaceError(result, diagnosticPath) {
   const lines = missing.map(item => `- ${item.relativePath}`);
   const diagnosticLine = diagnosticPath ? `\n\nDiagnostic file:\n${diagnosticPath}` : "";
   return [
-    "HanaAgent installation is incomplete.",
+    "LearnOS installation is incomplete.",
     "",
     "Missing or unreadable files:",
     ...lines,

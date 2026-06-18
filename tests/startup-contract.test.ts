@@ -90,8 +90,41 @@ describe("local startup contract", () => {
 
     expect(buildServer).toContain("bundle/cli.js");
     expect(buildServer).toContain('path.join(ROOT, "cli", "entry.ts")');
-    expect(buildServer).toContain('path.join(outDir, "hana")');
-    expect(buildServer).toContain('path.join(outDir, "hana.cmd")');
+    expect(buildServer).toContain('const legacyCliWrapperName = isWin ? "hana.cmd" : "hana";');
+    expect(buildServer).toContain('writeCmdWrapper(legacyCliWrapperName, "hana-server.exe", "bundle\\\\cli.js");');
+    expect(buildServer).toContain("[legacyCliWrapperName, cliWrapperContent]");
+  });
+
+  it("desktop packaged launch prefers the LearnOS server and keeps Hana fallback semantics", () => {
+    const mainCjs = fs.readFileSync(path.join(ROOT, "desktop", "main.cjs"), "utf-8");
+
+    expect(mainCjs).toContain('const PACKAGED_SERVER_CANDIDATES = ["learnos-server", "hana-server"];');
+    expect(mainCjs).toContain("resolvePackagedServerLaunch");
+    expect(mainCjs).toContain('const bin = path.join(serverRoot, platform === "win32" ? `${baseName}.exe` : baseName);');
+    expect(mainCjs).toContain('isLegacyAlias: baseName !== "learnos-server"');
+    expect(mainCjs).toContain("const launch = resolvePackagedServerLaunch(bundledServerRoot);");
+    expect(mainCjs).toContain("serverBin = launch.bin");
+    expect(mainCjs).toContain('serverArgs = launch.expectsBootstrapArg ? [path.join(bundledServerRoot, "bootstrap.js")] : [];');
+    expect(mainCjs).toContain("learnos-server.exe exists (primary)");
+    expect(mainCjs).toContain("hana-server.exe exists (Hana fallback alias)");
+    expect(mainCjs).toContain('run learnos-server.cmd (or hana-server.cmd fallback)');
+  });
+
+  it("desktop visible shell fallbacks use LearnOS branding", () => {
+    const mainCjs = fs.readFileSync(path.join(ROOT, "desktop", "main.cjs"), "utf-8");
+    const mainBundle = fs.readFileSync(path.join(ROOT, "desktop", "main.bundle.cjs"), "utf-8");
+
+    for (const source of [mainCjs, mainBundle]) {
+      expect(source).toContain("LearnOS Quick Chat");
+      expect(source).toContain("Show LearnOS");
+      expect(source).toContain("LearnOS failed to start");
+      expect(source).toContain("LearnOS Server");
+      expect(source).not.toContain("Hana Quick Chat");
+      expect(source).not.toContain('title: "Hana"');
+      expect(source).not.toContain("Show HanaAgent");
+      expect(source).not.toContain("HanaAgent failed to start");
+      expect(source).not.toContain("HanaAgent Server");
+    }
   });
 
   it("server dependency install explicitly enables native package scripts", () => {

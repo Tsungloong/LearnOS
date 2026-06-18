@@ -42,6 +42,9 @@ CRCCheck off
     !insertmacro hanakoFindProcess Hanako.exe ${_RETURN}
   ${EndIf}
   ${If} ${_RETURN} != 0
+    !insertmacro hanakoFindProcess learnos-server.exe ${_RETURN}
+  ${EndIf}
+  ${If} ${_RETURN} != 0
     !insertmacro hanakoFindProcess hana-server.exe ${_RETURN}
   ${EndIf}
 !macroend
@@ -63,6 +66,7 @@ CRCCheck off
 !macro hanakoKillRunningProcesses _FORCE
   !insertmacro hanakoKillProcess HanaAgent.exe ${_FORCE}
   !insertmacro hanakoKillProcess Hanako.exe ${_FORCE}
+  !insertmacro hanakoKillProcess learnos-server.exe ${_FORCE}
   !insertmacro hanakoKillProcess hana-server.exe ${_FORCE}
 !macroend
 
@@ -76,10 +80,13 @@ CRCCheck off
   Push $0
   Push $R2
   StrCpy $R2 ""
-  !insertmacro hanakoRequireInstallSurfaceFile "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "HanaAgent.exe"
+  !insertmacro hanakoRequireInstallSurfaceFile "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "${APP_EXECUTABLE_FILENAME}"
   !insertmacro hanakoRequireInstallSurfaceFile "$INSTDIR\resources\app.asar" "resources\app.asar"
   !insertmacro hanakoRequireInstallSurfaceFile "$INSTDIR\resources\app-update.yml" "resources\app-update.yml"
-  !insertmacro hanakoRequireInstallSurfaceFile "$INSTDIR\resources\server\hana-server.exe" "resources\server\hana-server.exe"
+  ; Prefer LearnOS primary server identity while retaining the Hana alias fallback.
+  IfFileExists "$INSTDIR\resources\server\learnos-server.exe" +3 0
+    IfFileExists "$INSTDIR\resources\server\hana-server.exe" +2 0
+      StrCpy $R2 "$R2$\r$\n- resources\server\learnos-server.exe or resources\server\hana-server.exe: $INSTDIR\resources\server\learnos-server.exe or $INSTDIR\resources\server\hana-server.exe"
   !insertmacro hanakoRequireInstallSurfaceFile "$INSTDIR\resources\server\bootstrap.js" "resources\server\bootstrap.js"
   !insertmacro hanakoRequireInstallSurfaceFile "$INSTDIR\resources\server\bundle\index.js" "resources\server\bundle\index.js"
   !insertmacro hanakoRequireInstallSurfaceFile "$INSTDIR\resources\server\node_modules\better-sqlite3\build\Release\better_sqlite3.node" "better-sqlite3 native addon"
@@ -89,13 +96,13 @@ CRCCheck off
       StrCpy $R2 "$R2$\r$\n- PortableGit bash.exe: $INSTDIR\resources\git\bin\bash.exe or $INSTDIR\resources\git\usr\bin\bash.exe"
 
   ${If} $R2 != ""
-    DetailPrint "HanaAgent install surface self-check failed."
+    DetailPrint "LearnOS install surface self-check failed."
     FileOpen $0 "$INSTDIR\hanaagent-install-diagnostics.log" w
-    FileWrite $0 "HanaAgent install surface self-check failed.$\r$\n"
+    FileWrite $0 "LearnOS install surface self-check failed.$\r$\n"
     FileWrite $0 "Install dir: $INSTDIR$\r$\n"
     FileWrite $0 "Missing or unreadable files:$R2$\r$\n"
     FileClose $0
-    MessageBox MB_OK|MB_ICONSTOP "HanaAgent installation is incomplete. Missing or unreadable files:$R2$\r$\n$\r$\nDiagnostic file:$\r$\n$INSTDIR\hanaagent-install-diagnostics.log"
+    MessageBox MB_OK|MB_ICONSTOP "LearnOS installation is incomplete. Missing or unreadable files:$R2$\r$\n$\r$\nDiagnostic file:$\r$\n$INSTDIR\hanaagent-install-diagnostics.log"
     SetErrorLevel 1
     !insertmacro hanakoInstallTimingMark "installSurfaceSelfCheck" "failed"
     !insertmacro hanakoPersistInstallTiming
@@ -105,7 +112,7 @@ CRCCheck off
   ${Else}
     Delete "$INSTDIR\hanaagent-install-diagnostics.log"
     Delete "$INSTDIR\hanako-install-diagnostics.log"
-    DetailPrint "HanaAgent install surface self-check passed."
+    DetailPrint "LearnOS install surface self-check passed."
   ${EndIf}
   Pop $R2
   Pop $0
@@ -298,7 +305,7 @@ CRCCheck off
   ${IfNot} ${isUpdated}
   !insertmacro hanakoFindRunningProcesses $R0
   ${If} $R0 == 0
-    DetailPrint "Detected HanaAgent.exe, Hanako.exe, or hana-server.exe; closing them before install."
+    DetailPrint "Detected HanaAgent.exe, Hanako.exe, learnos-server.exe, or hana-server.exe; closing them before install."
     !insertmacro hanakoKillRunningProcesses 0
     Sleep 500
 
@@ -313,9 +320,9 @@ CRCCheck off
       !insertmacro hanakoFindRunningProcesses $R0
       ${If} $R0 == 0
         IntOp $R1 $R1 + 1
-        DetailPrint "Waiting for HanaAgent.exe, Hanako.exe, or hana-server.exe to close."
+        DetailPrint "Waiting for HanaAgent.exe, Hanako.exe, learnos-server.exe, or hana-server.exe to close."
         ${If} $R1 > 2
-          DetailPrint "HanaAgent.exe, Hanako.exe, or hana-server.exe still running; asking user to retry."
+          DetailPrint "HanaAgent.exe, Hanako.exe, learnos-server.exe, or hana-server.exe still running; asking user to retry."
           MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY hanako_retry_close
           Quit
           hanako_retry_close:

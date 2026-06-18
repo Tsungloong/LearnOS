@@ -119,6 +119,7 @@ describe("Windows NSIS installer contract", () => {
 
     expect(macro).toContain("HanaAgent.exe");
     expect(macro).toContain("Hanako.exe");
+    expect(macro).toContain("learnos-server.exe");
     expect(macro).toContain("hana-server.exe");
     expect(macro).toContain("appCannotBeClosed");
     expect(macro).toContain("MB_RETRYCANCEL");
@@ -155,11 +156,15 @@ describe("Windows NSIS installer contract", () => {
     expect(verify).toContain('$INSTDIR\\${APP_EXECUTABLE_FILENAME}');
     expect(verify).toContain('$INSTDIR\\resources\\app.asar');
     expect(verify).toContain('$INSTDIR\\resources\\app-update.yml');
+    expect(verify).toContain('$INSTDIR\\resources\\server\\learnos-server.exe');
     expect(verify).toContain('$INSTDIR\\resources\\server\\hana-server.exe');
+    expect(verify).toContain('resources\\server\\learnos-server.exe or resources\\server\\hana-server.exe');
     expect(verify).toContain('$INSTDIR\\resources\\server\\bootstrap.js');
     expect(verify).toContain('$INSTDIR\\resources\\server\\bundle\\index.js');
     expect(verify).toContain('$INSTDIR\\resources\\server\\node_modules\\better-sqlite3\\build\\Release\\better_sqlite3.node');
     expect(verify).toContain('$INSTDIR\\resources\\git\\cmd\\git.exe');
+    expect(verify).toContain('LearnOS installation is incomplete');
+    expect(verify).not.toContain('HanaAgent installation is incomplete');
     expect(verify).toContain('MessageBox MB_OK|MB_ICONSTOP');
     expect(verify).toContain('Quit');
   });

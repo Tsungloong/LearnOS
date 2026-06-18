@@ -1,9 +1,9 @@
 /**
- * HanaAgent Desktop — Electron 主进程
+ * LearnOS Desktop — Electron 主进程
  *
  * 职责：
  * 1. 创建启动窗口（splash）
- * 2. spawn() 启动 HanaAgent Server
+ * 2. spawn() 启动 LearnOS Server
  * 3. 等待 server 就绪 + 主窗口初始化完成
  * 4. 关闭 splash，显示主窗口
  * 5. 优雅关闭
@@ -106,7 +106,7 @@ const APP_USER_MODEL_ID = "ai.learnos.app"; // Keep in sync with package.json bu
   const preloadPath = path.join(__dirname, "preload.bundle.cjs");
   if (!fs.existsSync(preloadPath)) {
     const msg = `Missing preload bundle:\n${preloadPath}\n\nBuild is incomplete. Run 'npm run build:preload' or rebuild the installer.`;
-    try { dialog.showErrorBox("HanaAgent failed to start", msg); } catch {}
+    try { dialog.showErrorBox("LearnOS failed to start", msg); } catch {}
     console.error("[desktop] " + redactLogText(msg));
     process.exit(1);
   }
@@ -675,6 +675,7 @@ async function migrateSetupCompleteViaServerIfNeeded() {
 let _serverLogs = [];
 let _lastServerSpawn = null;
 let _lastServerProgressAtMs = null;
+const PACKAGED_SERVER_CANDIDATES = ["learnos-server", "hana-server"];
 
 function isPidAliveForDiagnostics(pid) {
   if (!pid) return false;
@@ -684,6 +685,21 @@ function isPidAliveForDiagnostics(pid) {
 function hasChildExitObserved(proc) {
   if (!proc) return true;
   return proc.exitCode !== null || proc.signalCode !== null;
+}
+
+function resolvePackagedServerLaunch(serverRoot, platform = process.platform) {
+  for (const baseName of PACKAGED_SERVER_CANDIDATES) {
+    const bin = path.join(serverRoot, platform === "win32" ? `${baseName}.exe` : baseName);
+    if (fs.existsSync(bin)) {
+      return {
+        bin,
+        baseName,
+        expectsBootstrapArg: platform === "win32",
+        isLegacyAlias: baseName !== "learnos-server",
+      };
+    }
+  }
+  return null;
 }
 
 async function waitForProcessExit(proc, pid, timeoutMs) {
@@ -894,9 +910,7 @@ async function startServer() {
   // 自动更新（NSIS overlay + Defender 扫描锁）会让新版本文件落地有几秒到几分钟延迟。
   // 这里事先做退避检查，避免后续 spawn 出 ERR_MODULE_NOT_FOUND。
   const bundledServerRoot = path.join(process.resourcesPath || "", "server");
-  const isBundledMode =
-    fs.existsSync(path.join(bundledServerRoot, "hana-server")) ||
-    fs.existsSync(path.join(bundledServerRoot, "hana-server.exe"));
+  const isBundledMode = !!resolvePackagedServerLaunch(bundledServerRoot);
   if (isBundledMode) {
     const ready = await ensureServerFilesReady(bundledServerRoot);
     if (!ready.ok) {
@@ -989,17 +1003,14 @@ async function _spawnServerOnce(serverInfoPath) {
   // 选择 server 启动方式
   let serverBin, serverArgs;
   const bundledServerRoot = path.join(process.resourcesPath || "", "server");
-  const bundledServer = path.join(bundledServerRoot, "hana-server");
-  if (fs.existsSync(bundledServer) || fs.existsSync(bundledServer + ".exe")) {
+  const launch = resolvePackagedServerLaunch(bundledServerRoot);
+  if (launch) {
     // 打包模式：使用 extraResources 里的独立 server
-    // macOS/Linux：hana-server 是 shell wrapper，内部调用 bootstrap.js，无需额外参数
-    // Windows：hana-server.exe 是裸 Node 二进制（改名），需要显式传入 bootstrap.js
-    const bin = process.platform === "win32" ? bundledServer + ".exe" : bundledServer;
+    // macOS/Linux: learnos-server/hana-server are shell wrappers and call bootstrap.js.
+    // Windows: learnos-server.exe/hana-server.exe are bare Node binaries and need bootstrap.js.
     const entry = path.join(bundledServerRoot, "bundle", "index.js");
-    serverBin = bin;
-    serverArgs = process.platform === "win32"
-      ? [path.join(bundledServerRoot, "bootstrap.js")]
-      : [];
+    serverBin = launch.bin;
+    serverArgs = launch.expectsBootstrapArg ? [path.join(bundledServerRoot, "bootstrap.js")] : [];
     serverEnv.HANA_ROOT = bundledServerRoot;
     serverEnv.HANA_SERVER_ENTRY = entry;
     // Desktop renderer starts in pending-new-session mode; chat session warmup
@@ -1109,14 +1120,14 @@ function monitorServer() {
       } catch (err) {
         console.error("[desktop] Server 重启失败:", err.message);
         writeCrashLog(`Server 重启失败: ${err.message}`);
-        dialog.showErrorBox("HanaAgent Server", mt("dialog.serverRestartFailed", {
+        dialog.showErrorBox("LearnOS Server", mt("dialog.serverRestartFailed", {
           version: app?.getVersion?.() || "unknown",
           error: err.message,
         }));
       }
     } else {
       writeCrashLog(`Server 多次崩溃 (${reason})，放弃重启`);
-      dialog.showErrorBox("HanaAgent Server", mt("dialog.serverMultipleCrash", {
+      dialog.showErrorBox("LearnOS Server", mt("dialog.serverMultipleCrash", {
         version: app?.getVersion?.() || "unknown",
         reason,
       }));
@@ -1136,7 +1147,7 @@ function showPrimaryWindow() {
 /**
  * 创建系统托盘图标
  * - 双击：显示主窗口
- * - 右键菜单：显示 HanaAgent / 设置 / 退出
+ * - 右键菜单：显示 LearnOS / 设置 / 退出
  */
 function createTray() {
   const isDev = !app.isPackaged;
@@ -1158,10 +1169,10 @@ function createTray() {
     if (process.platform === "darwin") icon.setTemplateImage(true);
   }
   tray = new Tray(icon);
-  tray.setToolTip(isDev ? "HanaAgent (dev)" : "HanaAgent");
+  tray.setToolTip(isDev ? "LearnOS (dev)" : "LearnOS");
 
   const buildMenu = () => Menu.buildFromTemplate([
-    { label: mt("tray.show", null, "Show HanaAgent"), click: () => showPrimaryWindow() },
+    { label: mt("tray.show", null, "Show LearnOS"), click: () => showPrimaryWindow() },
     { label: mt("tray.settings", null, "Settings"), click: () => createSettingsWindow() },
     { type: "separator" },
     { label: mt("tray.quit", null, "Quit"), click: () => { isExitingServer = true; isQuitting = true; app.quit(); } },
@@ -1189,7 +1200,8 @@ function buildServerCrashDiagnostics() {
   const items = [
     ``,
     `--- Diagnostics ---`,
-    `HANA_HOME: ${hanakoHome}`,
+    `LEARNOS_HOME: ${hanakoHome}`,
+    `HANA_HOME compatibility alias: ${hanakoHome}`,
     `Server dir: ${serverDir}`,
     `Packaged: ${!!isPackaged}`,
     `bundle/index.js exists: ${fs.existsSync(bundlePath)}`,
@@ -1212,14 +1224,18 @@ function buildServerCrashDiagnostics() {
 
   // Windows: 检查 server 二进制、手动调试 wrapper 和 PortableGit
   if (process.platform === "win32" && isPackaged) {
-    const exePath = path.join(serverDir, "hana-server.exe");
-    const cmdPath = path.join(serverDir, "hana-server.cmd");
+    const primaryExePath = path.join(serverDir, "learnos-server.exe");
+    const legacyExePath = path.join(serverDir, "hana-server.exe");
+    const primaryCmdPath = path.join(serverDir, "learnos-server.cmd");
+    const legacyCmdPath = path.join(serverDir, "hana-server.cmd");
     const gitRoot = path.join(process.resourcesPath, "git");
-    items.push(`hana-server.exe exists: ${fs.existsSync(exePath)}`);
-    items.push(`hana-server.cmd exists (manual debug): ${fs.existsSync(cmdPath)}`);
+    items.push(`learnos-server.exe exists (primary): ${fs.existsSync(primaryExePath)}`);
+    items.push(`hana-server.exe exists (Hana fallback alias): ${fs.existsSync(legacyExePath)}`);
+    items.push(`learnos-server.cmd exists (manual debug): ${fs.existsSync(primaryCmdPath)}`);
+    items.push(`hana-server.cmd exists (manual debug fallback alias): ${fs.existsSync(legacyCmdPath)}`);
     items.push(`PortableGit dir exists: ${fs.existsSync(gitRoot)}`);
     items.push(``);
-    items.push(`Manual debug: open cmd.exe, cd to "${serverDir}", run hana-server.cmd`);
+    items.push(`Manual debug: open cmd.exe, cd to "${serverDir}", run learnos-server.cmd (or hana-server.cmd fallback)`);
   }
 
   items.push(buildGpuStartupDiagnostics({ hanakoHome, policy: gpuStartupPolicy, app }));
@@ -1254,8 +1270,8 @@ function writeCrashLog(errorMessage) {
   const diagnostics = buildServerCrashDiagnostics();
 
   const content = redactMainLogText([
-    `=== HanaAgent Crash Log ===`,
-    `HanaAgent: v${app?.getVersion?.() || "unknown"}`,
+    `=== LearnOS Crash Log ===`,
+    `LearnOS: v${app?.getVersion?.() || "unknown"}`,
     `Time: ${timestamp}`,
     `Error: ${errorMessage}`,
     `Platform: ${process.platform} ${process.arch}`,
@@ -1295,7 +1311,7 @@ function createSplashWindow() {
     height: 280,
     resizable: false,
     frame: false,
-    title: "HanaAgent",
+    title: "LearnOS",
     ...titleBarOpts({ x: 12, y: 12 }),
     transparent: true,
     show: false,
@@ -1513,7 +1529,7 @@ function createQuickChatWindow() {
     skipTaskbar: process.platform !== "darwin",
     frame: false,
     alwaysOnTop: true,
-    title: "Hana Quick Chat",
+    title: "LearnOS Quick Chat",
     transparent: true,
     backgroundColor: "#00000000",
     hasShadow: false,
@@ -1650,7 +1666,7 @@ function createMainWindow() {
     height: saved?.height || 820,
     minWidth: 420,
     minHeight: 500,
-    title: "HanaAgent",
+    title: "LearnOS",
     ...titleBarOpts({ x: 16, y: 16 }),
     backgroundColor: getThemeBackgroundColor(initialTheme),
     show: false,
@@ -3197,7 +3213,7 @@ function createOnboardingWindow(query = {}) {
     height: 780,
     resizable: false,
     frame: false,
-    title: "HanaAgent",
+    title: "LearnOS",
     ...titleBarOpts({ x: 16, y: 16 }),
     backgroundColor: getThemeBackgroundColor(initialTheme),
     show: false,
@@ -3701,7 +3717,7 @@ function buildScreenshotHTML(payload) {
   ${bodyHTML}
   <footer class="watermark">
     <img class="watermark-logo" src="${logoUrl}" />
-    <span class="watermark-text">HanaAgent</span>
+    <span class="watermark-text">LearnOS</span>
   </footer>
 </body>
 </html>`;
@@ -3994,7 +4010,7 @@ wrapIpcOn("settings-changed", (_event, type, data) => {
     // 重建托盘菜单，使标签跟随新 locale
     if (tray && !tray.isDestroyed()) {
       const buildMenu = () => Menu.buildFromTemplate([
-        { label: mt("tray.show", null, "Show HanaAgent"), click: () => showPrimaryWindow() },
+        { label: mt("tray.show", null, "Show LearnOS"), click: () => showPrimaryWindow() },
         { label: mt("tray.settings", null, "Settings"), click: () => createSettingsWindow() },
         { type: "separator" },
         { label: mt("tray.quit", null, "Quit"), click: () => { isExitingServer = true; isQuitting = true; app.quit(); } },
@@ -4487,7 +4503,7 @@ wrapIpcBestEffortHandler("show-notification", (_event, title, body, agentId, raw
   if (!Notification.isSupported()) return { shown: false, reason: "unsupported" };
   /** @type {Electron.NotificationConstructorOptions} */
   const options = {
-    title: title || "Hana",
+    title: title || "LearnOS",
     body: body || "",
     silent: false,
   };
@@ -4578,7 +4594,7 @@ wrapIpcBestEffortHandler("app-ready", (event) => {
     const settings = systemPreferences.getNotificationSettings?.();
     const status = settings?.authorizationStatus;
     if (settings && status === "not-determined") {
-      const notif = new Notification({ title: "Hana", body: mt("notification.ready", null, "Notifications enabled"), silent: true });
+      const notif = new Notification({ title: "LearnOS", body: mt("notification.ready", null, "Notifications enabled"), silent: true });
       notif.show();
     }
   }
@@ -4617,7 +4633,7 @@ app.whenReady().then(async () => {
         startupId: desktopStartupId,
       });
     }
-    console.log("[desktop] 启动 HanaAgent Server...");
+    console.log("[desktop] 启动 LearnOS Server...");
     await startServer();
     if (process.platform === "win32") {
       markGpuStartupPhase({
@@ -4711,7 +4727,7 @@ app.whenReady().then(async () => {
     const crashInfo = writeCrashLog(err.message);
     const detail = buildLaunchFailureDialogDetail(err, crashInfo);
     dialog.showErrorBox(
-      mt("dialog.launchFailedTitle", null, "HanaAgent Launch Failed"),
+      mt("dialog.launchFailedTitle", null, "LearnOS Launch Failed"),
       mt("dialog.launchFailedBody", {
         version: app?.getVersion?.() || "unknown",
         detail,

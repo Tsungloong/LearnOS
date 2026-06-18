@@ -204,7 +204,7 @@ const migration = prepareLearnOSHome({
 });
 const hanakoHome = migration.learnosHome;
 process.env.LEARNOS_HOME = hanakoHome;
-process.env.HANA_HOME = process.env.HANA_HOME || hanakoHome;
+process.env.HANA_HOME = hanakoHome;
 ensureHanaPiSdkDirs(hanakoHome);
 configureProcessPiSdkEnv(hanakoHome);
 

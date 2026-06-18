@@ -22,7 +22,8 @@ LearnOS source of truth:
 - The nested `learnos/` directory layout.
 - Cutout-only status language that described the repository as a
   non-destructive copy.
-- The old root `build/education-smoke-status.json` generated status file.
+- The old pre-promotion contents of `build/education-smoke-status.json`; the
+  path itself remains the current smoke evidence file.
 - The old root `plugins/.gitkeep`, now unnecessary because plugin sources are
   present.
 - Old root-only reference documents not present in the verified cutout:
@@ -57,18 +58,21 @@ as archived history rather than as active P4 source material.
   final product-documentation pass.
 - Publish metadata still points at the old upstream target until a LearnOS
   release destination is chosen.
-- Server distribution still emits a `hana` wrapper in some build paths; the
-  final shape should make `learnos` primary and keep `hana` only as an alias.
-- Installer, diagnostics, locale strings, and launch-failure copy still contain
-  Hana/Hanako wording in several compatibility paths.
+- Server distribution wrapper generation now emits `learnos` and
+  `learnos-server` as primary entries while retaining `hana` and `hana-server`
+  aliases. Desktop packaged launch and Windows install self-check now prefer
+  the LearnOS server exe while retaining the Hana fallback; the remaining risk
+  is a full installer, signing, and publish validation run.
+- Installer, diagnostics, and launch-failure copy still contain Hana/Hanako
+  wording in several compatibility paths. User-visible onboarding, splash,
+  mobile shell, and locale product labels have LearnOS contract coverage.
 - Internal identifiers such as `hanakoHome` and the `hana-runtime-paths` module
   name are intentionally deferred to avoid a risky global rename before tests
   cover the full behavior surface.
-- Runtime-home isolation is not strict enough for developer smoke runs. A
-  temporary `LEARNOS_HOME` keeps writes out of the user's real `.hanako`, but
-  compatibility code can still compute or probe legacy `.hanako` paths, and
-  first-run seeding still creates `agents/hanako` inside the temporary home.
-  Treat this as an isolation-spec issue before more GUI smoke runs.
+- Runtime-home compatibility naming is intentionally still visible in selected
+  internal paths, but developer smoke runs now isolate `LEARNOS_HOME`,
+  `HANA_HOME`, Electron `userData`, ports, and single-instance state inside a
+  temporary LearnOS runtime home.
 - Git status is expected to be large until the root promotion is staged with
   rename detection.
 
@@ -85,11 +89,29 @@ Run from the promoted repository root on 2026-06-18:
   warnings.
 - `npm run build:server`: passed with existing upstream dependency deprecation
   warnings.
-- Electron smoke with temporary `LEARNOS_HOME`: reached `main-loaded`, but the
-  smoke process left a temporary SQLite file locked during cleanup. Because this
-  raised local Hana isolation concerns, do not treat GUI smoke as a routine gate
-  again until `runtime-home-isolation-spec.md` is satisfied.
+- `npm run smoke:education:gui`: passed as an automated GUI/CDP smoke gate. It
+  prepared an isolated LearnOS runtime home, launched Vite and Electron on
+  dedicated ports, verified LearnOS onboarding identity and render health,
+  wrote `build/education-smoke-status.json` with
+  `sourceOfTruth: automated-gui-cdp`, captured
+  `build/learnos-gui-smoke-artifacts/onboarding-name-step.png`, and cleaned up
+  the smoke home.
+- Focused P4 verification after GUI smoke: `npm run typecheck` passed, and the
+  LearnOS P4 contract subset passed with 67 tests across 13 files.
 
 ## Isolation Follow-Up
 
 See `docs/learnos-program/p4-independence/runtime-home-isolation-spec.md`.
+
+## Remaining P4 Work
+
+- Run deeper manual teaching-workflow smoke through course/resource/reflection
+  loops; automated GUI smoke currently covers first-run onboarding identity.
+- Decide final LearnOS publish metadata, app id ownership, signing, and
+  installer distribution targets.
+- Verify the LearnOS-primary packaged server/CLI wrappers through full
+  installer, signing, and publish release flows; desktop launch and install
+  self-check already enforce LearnOS-first server identity with the Hana alias
+  compatibility contract.
+- Sweep diagnostics, launch-failure, update, and installer surfaces for
+  LearnOS-first copy with compatibility wording only where needed.

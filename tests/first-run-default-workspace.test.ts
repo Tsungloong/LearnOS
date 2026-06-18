@@ -22,7 +22,7 @@ describe("first run default workspace", () => {
       path.join(productDir, "config.example.yaml"),
       [
         "agent:",
-        "  name: Hanako",
+        "  name: LearnOS",
         "  yuan: hanako",
         "user:",
         '  name: ""',
@@ -40,27 +40,33 @@ describe("first run default workspace", () => {
     vi.resetModules();
   });
 
-  it("seeds hanako with the desktop OH-WorkSpace, enabled memory, and disabled patrol defaults", async () => {
+  it("seeds a LearnOS default assistant with the desktop OH-WorkSpace, enabled memory, and disabled patrol defaults", async () => {
     const { ensureFirstRun } = await import("../core/first-run.ts");
 
     ensureFirstRun(hanakoHome, productDir);
 
     const workspace = path.join(homeDir, "Desktop", "OH-WorkSpace");
-    const cfgPath = path.join(hanakoHome, "agents", "hanako", "config.yaml");
+    const cfgPath = path.join(hanakoHome, "agents", "learnos", "config.yaml");
     const cfg = YAML.load(fs.readFileSync(cfgPath, "utf-8"));
 
     expect(fs.statSync(workspace).isDirectory()).toBe(true);
+    expect(cfg.agent.name).toBe("LearnOS");
+    expect(cfg.agent.yuan).toBe("hanako");
     expect(cfg.desk.home_folder).toBe(workspace);
     expect(cfg.desk.heartbeat_enabled).toBe(false);
     expect(cfg.desk.heartbeat_interval).toBe(31);
     expect(cfg.memory.enabled).toBe(true);
+    expect(fs.existsSync(path.join(hanakoHome, "agents", "hanako"))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(path.join(hanakoHome, "user", "preferences.json"), "utf-8"))).toMatchObject({
+      primaryAgent: "learnos",
+    });
   });
 
-  it("keeps userName as a dynamic identity placeholder for first-run Hanako", async () => {
+  it("keeps userName as a dynamic identity placeholder for first-run LearnOS", async () => {
     fs.mkdirSync(path.join(productDir, "identity-templates"), { recursive: true });
     fs.writeFileSync(
-      path.join(productDir, "identity-templates", "hanako.md"),
-      "# {{agentName}}\n\n{{userName}}的个人助手。\n",
+      path.join(productDir, "identity-templates", "learnos.md"),
+      "# {{agentName}}\n\n{{userName}}'s learning partner.\n",
       "utf-8",
     );
     const { ensureFirstRun } = await import("../core/first-run.ts");
@@ -68,15 +74,27 @@ describe("first run default workspace", () => {
     ensureFirstRun(hanakoHome, productDir);
 
     const identity = fs.readFileSync(
-      path.join(hanakoHome, "agents", "hanako", "identity.md"),
+      path.join(hanakoHome, "agents", "learnos", "identity.md"),
       "utf-8",
     );
     expect(identity).toContain("# {{agentName}}");
-    expect(identity).toContain("{{userName}}的个人助手");
-    expect(identity).not.toContain("\n\n的个人助手");
+    expect(identity).toContain("{{userName}}'s learning partner.");
+    expect(identity).not.toContain("\n\n's learning partner.");
   });
 
-  it("repairs a half-initialized default hanako agent directory", async () => {
+  it("repairs a half-initialized default learnos agent directory", async () => {
+    fs.mkdirSync(path.join(hanakoHome, "agents", "learnos", "memory"), { recursive: true });
+    const { ensureFirstRun } = await import("../core/first-run.ts");
+
+    ensureFirstRun(hanakoHome, productDir);
+
+    const cfgPath = path.join(hanakoHome, "agents", "learnos", "config.yaml");
+    const cfg = YAML.load(fs.readFileSync(cfgPath, "utf-8"));
+    expect(cfg.agent.name).toBe("LearnOS");
+    expect(fs.statSync(path.join(hanakoHome, "agents", "learnos", "sessions")).isDirectory()).toBe(true);
+  });
+
+  it("repairs a half-initialized legacy hanako agent directory without creating learnos", async () => {
     fs.mkdirSync(path.join(hanakoHome, "agents", "hanako", "memory"), { recursive: true });
     const { ensureFirstRun } = await import("../core/first-run.ts");
 
@@ -84,12 +102,15 @@ describe("first run default workspace", () => {
 
     const cfgPath = path.join(hanakoHome, "agents", "hanako", "config.yaml");
     const cfg = YAML.load(fs.readFileSync(cfgPath, "utf-8"));
-    expect(cfg.agent.name).toBe("Hanako");
+    expect(cfg.agent.name).toBe("LearnOS");
     expect(fs.statSync(path.join(hanakoHome, "agents", "hanako", "sessions")).isDirectory()).toBe(true);
+    expect(fs.existsSync(path.join(hanakoHome, "agents", "learnos"))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(path.join(hanakoHome, "user", "preferences.json"), "utf-8"))).toMatchObject({
+      primaryAgent: "hanako",
+    });
   });
 
   it("keeps startup alive and reports non-default agent directories without config.yaml", async () => {
-    // 历史脏目录：旧版物理删除残留 / phone projection 复活的目录，只有 phone/，没有 config.yaml
     fs.mkdirSync(path.join(hanakoHome, "agents", "kon", "phone", "conversations"), { recursive: true });
     const { ensureFirstRun } = await import("../core/first-run.ts");
 
@@ -98,13 +119,9 @@ describe("first run default workspace", () => {
     expect(report.invalidAgentDirs).toEqual([
       { id: "kon", reason: "config_missing" },
     ]);
-    // 默认 agent 正常播种，启动不被脏目录阻断
-    const cfgPath = path.join(hanakoHome, "agents", "hanako", "config.yaml");
-    expect(fs.existsSync(cfgPath)).toBe(true);
-    // 不往脏目录里喂 pinned.md，避免把垃圾目录越喂越像 agent 目录
+    expect(fs.existsSync(path.join(hanakoHome, "agents", "learnos", "config.yaml"))).toBe(true);
     expect(fs.existsSync(path.join(hanakoHome, "agents", "kon", "pinned.md"))).toBe(false);
-    // 有效 agent 仍然补齐 pinned.md
-    expect(fs.existsSync(path.join(hanakoHome, "agents", "hanako", "pinned.md"))).toBe(true);
+    expect(fs.existsSync(path.join(hanakoHome, "agents", "learnos", "pinned.md"))).toBe(true);
   });
 
   it("keeps startup alive and reports non-default agent directories with unreadable config.yaml", async () => {
@@ -118,12 +135,11 @@ describe("first run default workspace", () => {
     expect(report.invalidAgentDirs).toHaveLength(1);
     expect(report.invalidAgentDirs[0].id).toBe("broken-agent");
     expect(report.invalidAgentDirs[0].reason).toBe("config_unreadable");
-    // 坏 config 原样保留，不动用户数据
     expect(fs.readFileSync(path.join(brokenDir, "config.yaml"), "utf-8")).toBe("agent: [unclosed\n");
-    expect(fs.existsSync(path.join(hanakoHome, "agents", "hanako", "config.yaml"))).toBe(true);
+    expect(fs.existsSync(path.join(hanakoHome, "agents", "learnos", "config.yaml"))).toBe(true);
   });
 
-  it("backs up an unreadable default hanako config before reseeding", async () => {
+  it("backs up an unreadable legacy hanako config before reseeding", async () => {
     const hanakoDir = path.join(hanakoHome, "agents", "hanako");
     fs.mkdirSync(hanakoDir, { recursive: true });
     fs.writeFileSync(path.join(hanakoDir, "config.yaml"), "agent: [unclosed\n", "utf-8");
@@ -132,11 +148,39 @@ describe("first run default workspace", () => {
     const report = ensureFirstRun(hanakoHome, productDir);
 
     const cfg = YAML.load(fs.readFileSync(path.join(hanakoDir, "config.yaml"), "utf-8"));
-    expect(cfg.agent.name).toBe("Hanako");
+    expect(cfg.agent.name).toBe("LearnOS");
     expect(report.repairedDefaultAgent).toBe(true);
     const backups = fs.readdirSync(hanakoDir).filter((name) => name.startsWith("config.yaml.broken-"));
     expect(backups).toHaveLength(1);
     expect(fs.readFileSync(path.join(hanakoDir, backups[0]), "utf-8")).toBe("agent: [unclosed\n");
+  });
+
+  it("uses an existing valid legacy hanako agent as primary without seeding learnos", async () => {
+    const hanakoDir = path.join(hanakoHome, "agents", "hanako");
+    fs.mkdirSync(hanakoDir, { recursive: true });
+    fs.writeFileSync(path.join(hanakoDir, "config.yaml"), "agent:\n  name: Hanako\n", "utf-8");
+    const { ensureFirstRun } = await import("../core/first-run.ts");
+
+    ensureFirstRun(hanakoHome, productDir);
+
+    expect(fs.existsSync(path.join(hanakoHome, "agents", "learnos"))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(path.join(hanakoHome, "user", "preferences.json"), "utf-8"))).toMatchObject({
+      primaryAgent: "hanako",
+    });
+  });
+
+  it("uses an existing valid custom agent as primary without inventing learnos", async () => {
+    const customDir = path.join(hanakoHome, "agents", "custom-agent");
+    fs.mkdirSync(customDir, { recursive: true });
+    fs.writeFileSync(path.join(customDir, "config.yaml"), "agent:\n  name: Custom\n", "utf-8");
+    const { ensureFirstRun } = await import("../core/first-run.ts");
+
+    ensureFirstRun(hanakoHome, productDir);
+
+    expect(fs.existsSync(path.join(hanakoHome, "agents", "learnos"))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(path.join(hanakoHome, "user", "preferences.json"), "utf-8"))).toMatchObject({
+      primaryAgent: "custom-agent",
+    });
   });
 
   it("does not report valid or tombstoned agent directories as invalid", async () => {

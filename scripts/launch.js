@@ -24,7 +24,7 @@ switch (mode) {
     args = [".", "--dev", ...extra];
     break;
   case "electron-vite":
-    process.env.VITE_DEV_URL = "http://localhost:5173";
+    process.env.VITE_DEV_URL = process.env.VITE_DEV_URL || "http://localhost:5173";
     bin = require("electron");
     args = [".", "--dev", ...extra];
     break;

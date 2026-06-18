@@ -12,9 +12,11 @@
  *
  * 产出结构：
  *   dist-server/{platform}-{arch}/
- *     hana-server             ← shell wrapper（设置 HANA_ROOT 并启动）
- *     hana                    ← shell wrapper（server-first CLI）
- *     node                    ← Node.js runtime
+ *     learnos-server          ← primary shell wrapper（sets HANA_ROOT and starts server）
+ *     learnos                 ← primary shell wrapper（server-first CLI）
+ *     hana-server             ← legacy shell wrapper alias
+ *     hana                    ← legacy shell wrapper alias
+ *     node                    ← Node.js runtime (POSIX)
  *     bundle/                 ← Vite bundle 产出
  *       index.js              ← 入口（~750KB）
  *       cli.js                ← server-first CLI 入口
@@ -146,12 +148,20 @@ if (!fs.existsSync(cachedNodeBin)) {
   console.log(`[build-server] using cached Node.js ${NODE_VERSION}`);
 }
 
-// 复制 node 二进制到 dist
-// Windows 上改名为 hana-server.exe，让 main.cjs 的 bundled server 检测能命中，
-// 同时在任务管理器中显示为 hana-server.exe 而非 node.exe（便于 NSIS 安装脚本按名杀进程）
-const destNode = path.join(outDir, isWin ? "hana-server.exe" : "node");
-fs.copyFileSync(cachedNodeBin, destNode);
-if (!isWin) fs.chmodSync(destNode, 0o755);
+// 复制 node 二进制到 dist.
+// Windows keeps the legacy hana-server.exe because existing launch and
+// installer checks still depend on it, while learnos-server.exe is the
+// primary runtime name for new packaged distributions.
+if (isWin) {
+  const primaryNode = path.join(outDir, "learnos-server.exe");
+  const legacyNode = path.join(outDir, "hana-server.exe");
+  fs.copyFileSync(cachedNodeBin, primaryNode);
+  fs.copyFileSync(primaryNode, legacyNode);
+} else {
+  const destNode = path.join(outDir, "node");
+  fs.copyFileSync(cachedNodeBin, destNode);
+  fs.chmodSync(destNode, 0o755);
+}
 console.log("[build-server] Node.js runtime ready");
 
 // helper: 用目标 Node 跑命令
@@ -619,18 +629,31 @@ fs.writeFileSync(
 );
 
 // ── 10. Wrapper 脚本 ──
+const primaryServerWrapperName = isWin ? "learnos-server.cmd" : "learnos-server";
+const legacyServerWrapperName = isWin ? "hana-server.cmd" : "hana-server";
+const primaryCliWrapperName = isWin ? "learnos.cmd" : "learnos";
+const legacyCliWrapperName = isWin ? "hana.cmd" : "hana";
+
 if (isWin) {
-  fs.writeFileSync(
-    path.join(outDir, "hana-server.cmd"),
-    '@echo off\r\nset "HANA_ROOT=%~dp0"\r\nset "HANA_SERVER_ENTRY=%~dp0bundle\\index.js"\r\n"%~dp0hana-server.exe" "%~dp0bootstrap.js" %*\r\n',
-  );
-  fs.writeFileSync(
-    path.join(outDir, "hana.cmd"),
-    '@echo off\r\nset "HANA_ROOT=%~dp0"\r\nset "HANA_SERVER_ENTRY=%~dp0bundle\\index.js"\r\n"%~dp0hana-server.exe" "%~dp0bundle\\cli.js" %*\r\n',
-  );
+  const writeCmdWrapper = (fileName, runtimeExe, entryPath) => {
+    fs.writeFileSync(
+      path.join(outDir, fileName),
+      [
+        "@echo off",
+        'set "HANA_ROOT=%~dp0"',
+        'set "HANA_SERVER_ENTRY=%~dp0bundle\\index.js"',
+        `"%~dp0${runtimeExe}" "%~dp0${entryPath}" %*`,
+        "",
+      ].join("\r\n"),
+    );
+  };
+
+  writeCmdWrapper(primaryServerWrapperName, "learnos-server.exe", "bootstrap.js");
+  writeCmdWrapper(primaryCliWrapperName, "learnos-server.exe", "bundle\\cli.js");
+  writeCmdWrapper(legacyServerWrapperName, "hana-server.exe", "bootstrap.js");
+  writeCmdWrapper(legacyCliWrapperName, "hana-server.exe", "bundle\\cli.js");
 } else {
-  const wrapper = path.join(outDir, "hana-server");
-  fs.writeFileSync(wrapper, [
+  const serverWrapperContent = [
     "#!/bin/sh",
     'DIR="$(cd "$(dirname "$0")" && pwd)"',
     'export HANA_ROOT="$DIR"',
@@ -642,19 +665,27 @@ if (isWin) {
     "ulimit -n 65536 2>/dev/null || ulimit -n 8192 2>/dev/null || true",
     'exec "$DIR/node" "$DIR/bootstrap.js" "$@"',
     "",
-  ].join("\n"));
-  fs.chmodSync(wrapper, 0o755);
+  ].join("\n");
 
-  const cliWrapper = path.join(outDir, "hana");
-  fs.writeFileSync(cliWrapper, [
+  const cliWrapperContent = [
     "#!/bin/sh",
     'DIR="$(cd "$(dirname "$0")" && pwd)"',
     'export HANA_ROOT="$DIR"',
     'export HANA_SERVER_ENTRY="$DIR/bundle/index.js"',
     'exec "$DIR/node" "$DIR/bundle/cli.js" "$@"',
     "",
-  ].join("\n"));
-  fs.chmodSync(cliWrapper, 0o755);
+  ].join("\n");
+
+  for (const [fileName, content] of [
+    [primaryServerWrapperName, serverWrapperContent],
+    [legacyServerWrapperName, serverWrapperContent],
+    [primaryCliWrapperName, cliWrapperContent],
+    [legacyCliWrapperName, cliWrapperContent],
+  ]) {
+    const wrapper = path.join(outDir, fileName);
+    fs.writeFileSync(wrapper, content);
+    fs.chmodSync(wrapper, 0o755);
+  }
 }
 console.log("[build-server] wrapper created");
 

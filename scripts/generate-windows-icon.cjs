@@ -6,8 +6,16 @@ const { PNG } = require("pngjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const SOURCE = path.join(ROOT, "desktop", "src", "icon.png");
-const TARGET = path.join(ROOT, "desktop", "src", "icon.ico");
-const SIZES = [256, 128, 64, 48, 32, 24, 16];
+const APP_ICON_TARGET = path.join(ROOT, "desktop", "src", "icon.ico");
+const ASSETS_DIR = path.join(ROOT, "desktop", "src", "assets");
+const APP_ICON_SIZES = [256, 128, 64, 48, 32, 24, 16];
+const TRAY_ICON_SIZES = [64, 48, 32, 24, 16];
+const TRAY_TEMPLATE_SIZES = [
+  ["tray-template.png", 16, false],
+  ["tray-template@2x.png", 32, false],
+  ["tray-dev-template.png", 16, true],
+  ["tray-dev-template@2x.png", 32, true],
+];
 const CORNER_RADIUS_RATIO = 0.225;
 
 function clamp(value, min, max) {
@@ -71,7 +79,14 @@ function sampleArea(source, left, top, right, bottom) {
   ];
 }
 
-function renderLayer(source, size) {
+function circleCoverage(x, y, size, radiusRatio = 0.48) {
+  const center = size / 2;
+  const radius = size * radiusRatio;
+  const distance = Math.hypot(x + 0.5 - center, y + 0.5 - center);
+  return clamp(radius + 0.5 - distance, 0, 1);
+}
+
+function renderLayer(source, size, { mask = "rounded", template = false, devBadge = false } = {}) {
   const png = new PNG({ width: size, height: size, colorType: 6 });
   const sourceSize = Math.min(source.width, source.height);
   const sourceX = (source.width - sourceSize) / 2;
@@ -85,17 +100,59 @@ function renderLayer(source, size) {
       const right = sourceX + ((x + 1) / size) * sourceSize;
       const bottom = sourceY + ((y + 1) / size) * sourceSize;
       const [r, g, b, a] = sampleArea(source, left, top, right, bottom);
-      const coverage = alphaForRoundedRect(x, y, size, radius);
+      const coverage = mask === "circle"
+        ? circleCoverage(x, y, size)
+        : mask === "none"
+          ? 1
+          : alphaForRoundedRect(x, y, size, radius);
       const index = (y * size + x) * 4;
+      const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 
-      png.data[index] = r;
-      png.data[index + 1] = g;
-      png.data[index + 2] = b;
-      png.data[index + 3] = Math.round(a * coverage);
+      png.data[index] = template ? 0 : r;
+      png.data[index + 1] = template ? 0 : g;
+      png.data[index + 2] = template ? 0 : b;
+      png.data[index + 3] = template
+        ? Math.round(a * coverage * clamp((luminance - 0.03) / 0.45, 0, 1))
+        : Math.round(a * coverage);
     }
   }
 
+  if (devBadge) paintDevBadge(png, { template });
+
   return PNG.sync.write(png, { colorType: 6 });
+}
+
+function paintDevBadge(png, { template = false } = {}) {
+  const size = png.width;
+  const radius = Math.max(2.2, size * 0.17);
+  const borderRadius = radius + Math.max(1.2, size * 0.045);
+  const cx = size - radius - Math.max(1, size * 0.06);
+  const cy = size - radius - Math.max(1, size * 0.06);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const distance = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      const borderCoverage = clamp(borderRadius + 0.5 - distance, 0, 1);
+      const fillCoverage = clamp(radius + 0.5 - distance, 0, 1);
+      const index = (y * size + x) * 4;
+
+      if (borderCoverage > 0) {
+        const alpha = Math.round(255 * borderCoverage);
+        png.data[index] = template ? 0 : 255;
+        png.data[index + 1] = template ? 0 : 255;
+        png.data[index + 2] = template ? 0 : 255;
+        png.data[index + 3] = Math.max(png.data[index + 3], alpha);
+      }
+
+      if (fillCoverage > 0) {
+        const alpha = Math.round(255 * fillCoverage);
+        png.data[index] = template ? 0 : 245;
+        png.data[index + 1] = template ? 0 : 166;
+        png.data[index + 2] = template ? 0 : 35;
+        png.data[index + 3] = Math.max(png.data[index + 3], alpha);
+      }
+    }
+  }
 }
 
 function createIco(layers) {
@@ -130,9 +187,28 @@ function createIco(layers) {
 
 function main() {
   const source = PNG.sync.read(fs.readFileSync(SOURCE));
-  const layers = SIZES.map((size) => ({ size, data: renderLayer(source, size) }));
-  fs.writeFileSync(TARGET, createIco(layers));
-  console.log(`Generated ${path.relative(ROOT, TARGET)} (${SIZES.join(", ")} px)`);
+  const appLayers = APP_ICON_SIZES.map((size) => ({ size, data: renderLayer(source, size) }));
+  fs.writeFileSync(APP_ICON_TARGET, createIco(appLayers));
+  console.log(`Generated ${path.relative(ROOT, APP_ICON_TARGET)} (${APP_ICON_SIZES.join(", ")} px)`);
+
+  for (const [fileName, devBadge] of [
+    ["tray.ico", false],
+    ["tray-dev.ico", true],
+  ]) {
+    const target = path.join(ASSETS_DIR, fileName);
+    const layers = TRAY_ICON_SIZES.map((size) => ({
+      size,
+      data: renderLayer(source, size, { mask: "circle", devBadge }),
+    }));
+    fs.writeFileSync(target, createIco(layers));
+    console.log(`Generated ${path.relative(ROOT, target)} (${TRAY_ICON_SIZES.join(", ")} px)`);
+  }
+
+  for (const [fileName, size, devBadge] of TRAY_TEMPLATE_SIZES) {
+    const target = path.join(ASSETS_DIR, fileName);
+    fs.writeFileSync(target, renderLayer(source, size, { mask: "none", template: true, devBadge }));
+    console.log(`Generated ${path.relative(ROOT, target)} (${size} px)`);
+  }
 }
 
 main();

@@ -45,6 +45,26 @@ describe("Windows icon contract", () => {
     expect(pkg.scripts["dist:win"]).toContain("npm run generate:windows-icon");
   });
 
+  it("keeps the Windows tray icon generated from the app visual identity", () => {
+    const script = fs.readFileSync(path.join(ROOT, "scripts", "generate-windows-icon.cjs"), "utf-8");
+    const entries = readIcoEntries(path.join(ROOT, "desktop", "src", "assets", "tray.ico"));
+    const devEntries = readIcoEntries(path.join(ROOT, "desktop", "src", "assets", "tray-dev.ico"));
+    const sizes = entries.map((entry) => entry.width).sort((a, b) => b - a);
+    const devSizes = devEntries.map((entry) => entry.width).sort((a, b) => b - a);
+
+    expect(script).toContain('"tray.ico"');
+    expect(script).toContain('"tray-dev.ico"');
+    expect(script).toContain('"tray-template.png"');
+    expect(script).toContain('"tray-template@2x.png"');
+    expect(sizes).toEqual([64, 48, 32, 24, 16]);
+    expect(devSizes).toEqual([64, 48, 32, 24, 16]);
+    for (const entry of [...entries, ...devEntries]) {
+      expect(entry.width).toBe(entry.height);
+      expect(entry.bitDepth).toBe(32);
+      expect(entry.pngColorType).toBe(6);
+    }
+  });
+
   it("keeps Windows app icon layers transparent for rounded taskbar rendering", () => {
     const entries = readIcoEntries(path.join(ROOT, "desktop", "src", "icon.ico"));
     const sizes = entries.map((entry) => entry.width).sort((a, b) => b - a);

@@ -114,6 +114,15 @@ describe('MobileApp', () => {
     expect(screen.getByLabelText('mobile.auth.deviceField')).toBeInTheDocument();
   });
 
+  it('brands the initial mobile loading screen as LearnOS', () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+
+    render(<MobileApp />);
+
+    expect(screen.getByRole('heading', { name: 'LearnOS' })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/HanaAgent|Hanako/);
+  });
+
   it('can submit a username and password login without sending a device credential', async () => {
     let sessionCalls = 0;
     fetchMock.mockImplementation((input: RequestInfo | URL, options?: RequestInit) => {
@@ -260,6 +269,28 @@ describe('MobileApp', () => {
     });
     expect(document.documentElement.style.getPropertyValue('--editor-markdown-font-size')).toBe('18px');
     expect(document.documentElement.style.getPropertyValue('--editor-markdown-line-height')).toBe('1.75');
+  });
+
+  it('falls back to LearnOS naming when mobile bootstrap omits agent identity', async () => {
+    fetchMock.mockImplementation((input: RequestInfo | URL, options?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/api/web-auth/session')) {
+        return Promise.resolve(jsonResponse({ authenticated: true, principal: principal(['chat', 'resources.read', 'files.read', 'files.write']) }));
+      }
+      return Promise.resolve(jsonResponse(jsonResponseForMobile(url, options, {
+        bootstrap: {
+          agentName: '',
+          currentAgentId: null,
+          agents: [],
+        },
+      })));
+    });
+
+    render(<MobileApp />);
+    await waitForMobileChatReady();
+
+    expect(useStore.getState().agentName).toBe('LearnOS');
+    expect(document.body).not.toHaveTextContent(/HanaAgent|Hanako/);
   });
 
   it('opens the settings modal from the mobile platform settings event', async () => {

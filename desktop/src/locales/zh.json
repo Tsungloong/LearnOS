@@ -960,6 +960,8 @@
     "appearance": {
       "title": "外观",
       "theme": "主题",
+      "swissGrid": "瑞士网格",
+      "swissGridMode": "理性主义网格",
       "warmPaper": "暖纸",
       "warmPaperMode": "白天",
       "midnight": "青夜",
@@ -1178,7 +1180,7 @@
         "title": "通知",
         "turnCompletion": "轮次完成通知",
         "turnCompletionNever": "从不",
-        "turnCompletionWhenUnfocused": "焦点不在 HanaAgent 时",
+        "turnCompletionWhenUnfocused": "焦点不在 LearnOS 时",
         "turnCompletionWhenSessionUnfocused": "焦点不在完成任务的 Session 时"
       }
     },
@@ -1193,7 +1195,7 @@
       "updateChecking": "正在检查更新…",
       "updateDownloading": "{agentName}正在准备新家 {percent}%",
       "updateReadyInstall": "v{version} 已就绪",
-      "updateInstalling": "正在安装更新，HanaAgent 会自动重启…",
+      "updateInstalling": "正在安装更新，LearnOS 会自动重启…",
       "updateInstallManualHint": "点「重启更新」后安装，直接退出不会自动安装",
       "updateInstall": "重启更新",
       "updateInstallNow": "重启立即更新",
@@ -1201,7 +1203,7 @@
       "updateError": "检查更新失败",
       "updateLatest": "已是最新版本",
       "updateCheckBtn": "检查更新",
-      "updateNeedInstall": "请先将 HanaAgent 移动到应用程序文件夹",
+      "updateNeedInstall": "请先将 LearnOS 移动到应用程序文件夹",
       "updateDiskSpace": "磁盘空间不足，无法下载更新",
       "launchAtLogin": "开机自启",
       "keepAwake": "锁屏时保持运行",
@@ -1213,7 +1215,7 @@
       "mobileAccess": "手机访问",
       "desktopAccess": "电脑访问",
       "lanToggle": "允许局域网设备访问",
-      "lanHint": "开启后，同一局域网内的手机和电脑可以访问这台 HanaAgent Server",
+      "lanHint": "开启后，同一局域网内的手机和电脑可以访问这台 LearnOS Server",
       "port": "固定端口",
       "portHint": "用于收藏夹和二维码；修改后需要重启 Hana 生效",
       "mobileUrl": "手机访问地址",
@@ -1248,7 +1250,7 @@
       "desktopKeyFailed": "生成失败",
       "connectLanServer": "连接局域网服务器",
       "remoteServerUrl": "服务器地址",
-      "remoteServerUrlHint": "填入另一台电脑或 NAS 上 HanaAgent Server 的地址",
+      "remoteServerUrlHint": "填入另一台电脑或 NAS 上 LearnOS Server 的地址",
       "remoteServerKey": "访问密钥",
       "remoteServerKeyHint": "填入那台服务器设置页生成的电脑访问密钥",
       "remoteServerConnected": "已连接局域网服务器",
@@ -2019,8 +2021,8 @@
   },
   "onboarding": {
     "welcome": {
-      "title": "你好，我是 {name} ✿",
-      "subtitle": "我是你的个人 AI 助手。\n来做一些简单的设置，让我们开始吧。",
+      "title": "LearnOS",
+      "subtitle": "把卡住的地方说出来。\n先选语言，然后把学习环境准备好。",
       "next": "开始设置"
     },
     "remote": {
@@ -2033,11 +2035,11 @@
     },
     "name": {
       "title": "名字与记忆",
-      "subtitle": "先让我知道该怎么称呼你，也给这个 Agent 一个名字。",
+      "subtitle": "先让我知道该怎么称呼你，也给学习伙伴一个名字。",
       "userLabel": "我该怎么称呼你？",
       "placeholder": "你的名字",
-      "agentLabel": "这个 Agent 叫什么？",
-      "agentPlaceholder": "小花",
+      "agentLabel": "学习伙伴叫什么？",
+      "agentPlaceholder": "启发教师",
       "memoryTitle": "记忆系统",
       "memoryHint": "开启后，系统会在对话结束时整理聊天内容，形成记忆。因为记忆会经常更新，会导致模型缓存命中率降低，关掉记忆时通常会更省钱。",
       "back": "上一步",
@@ -2494,7 +2496,7 @@
     "skillMissingName": "SKILL.md 中缺少 name 字段",
     "skillNameInvalid": "技能名称无效（\"{name}\"）。仅允许字母、数字、下划线和短横线。",
     "skillPathMustBeAbsolute": "路径必须是绝对路径: {path}",
-    "skillCannotAddSelfDir": "不能添加 HanaAgent 自身的技能目录",
+    "skillCannotAddSelfDir": "不能添加 LearnOS 自身的技能目录",
     "skillInvalidName": "无效的技能名称",
     "skillExternalCannotDelete": "外部兼容技能无法从此处删除",
     "skillNotExists": "技能不存在",
@@ -2669,7 +2671,7 @@
   },
   "main": {
     "tray": {
-      "show": "显示 HanaAgent",
+      "show": "显示 LearnOS",
       "settings": "设置",
       "quit": "退出"
     },
@@ -2677,17 +2679,17 @@
       "selectFolder": "选择工作文件夹",
       "selectSkill": "选择技能",
       "selectPlugin": "选择插件",
-      "launchFailedTitle": "HanaAgent 启动失败",
-      "launchFailedBody": "HanaAgent v{version}\n\n{detail}\n\n详细日志已保存到：\n{logPath}\n\n请将此截图或日志文件发送给开发者。",
-      "serverRestartFailed": "HanaAgent v{version}\n\nServer 崩溃后重启失败。\n{error}\n\n请重新启动应用。",
-      "serverMultipleCrash": "HanaAgent v{version}\n\nServer 多次崩溃 ({reason})。\n\n请重新启动应用。",
+      "launchFailedTitle": "LearnOS 启动失败",
+      "launchFailedBody": "LearnOS v{version}\n\n{detail}\n\n详细日志已保存到：\n{logPath}\n\n请将此截图或日志文件发送给开发者。",
+      "serverRestartFailed": "LearnOS v{version}\n\nServer 崩溃后重启失败。\n{error}\n\n请重新启动应用。",
+      "serverMultipleCrash": "LearnOS v{version}\n\nServer 多次崩溃 ({reason})。\n\n请重新启动应用。",
       "serverStartTimeout": "Server 启动超时",
       "serverKilledBySignal": "Server 被信号终止 ({signal})",
       "serverExitedWithCode": "Server 退出，code: {code}",
-      "serverFilesNotReady": "自动更新刚完成，新版本文件还在落地（缺少 {missing}），已等待 {waited}s 仍未就绪。请稍后重新启动 HanaAgent。",
-      "serverModuleMissing": "Server 启动时找不到模块 {module}。\n通常是自动更新刚完成、新版本文件还在写入磁盘导致的。\n建议：等待 1-2 分钟后重新启动 HanaAgent；若反复出现，请前往 GitHub 反馈。",
-      "installFailedTitle": "HanaAgent 更新",
-      "installFailedBody": "更新安装失败：\n{error}\n\n请重启 HanaAgent 后重试，或前往设置页面手动检查更新。"
+      "serverFilesNotReady": "自动更新刚完成，新版本文件还在落地（缺少 {missing}），已等待 {waited}s 仍未就绪。请稍后重新启动 LearnOS。",
+      "serverModuleMissing": "Server 启动时找不到模块 {module}。\n通常是自动更新刚完成、新版本文件还在写入磁盘导致的。\n建议：等待 1-2 分钟后重新启动 LearnOS；若反复出现，请前往 GitHub 反馈。",
+      "installFailedTitle": "LearnOS 更新",
+      "installFailedBody": "更新安装失败：\n{error}\n\n请重启 LearnOS 后重试，或前往设置页面手动检查更新。"
     },
     "notification": {
       "ready": "通知已就绪"
@@ -2786,7 +2788,7 @@
     "inputHelp": "输入 /help 查看命令列表"
   },
   "sandbox": {
-    "blocked": "[安全策略] {reason}\n\n此操作被 HanaAgent 的沙盒安全策略阻止，表示命令越过了路径或权限边界。先检查当前工作台、具体路径写法，以及目标文件是否本来就应该放在允许的工作台或 session 路径内。请向用户说明被拦截的路径和原因；只有用户明确决定时，再讨论是否修改沙盒设置。",
+    "blocked": "[安全策略] {reason}\n\n此操作被 LearnOS 的沙盒安全策略阻止，表示命令越过了路径或权限边界。先检查当前工作台、具体路径写法，以及目标文件是否本来就应该放在允许的工作台或 session 路径内。请向用户说明被拦截的路径和原因；只有用户明确决定时，再讨论是否修改沙盒设置。",
     "noSudo": "禁止使用 sudo",
     "noSu": "禁止使用 su 切换用户",
     "noChmod": "禁止修改文件权限",

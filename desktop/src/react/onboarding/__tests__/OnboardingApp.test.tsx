@@ -26,8 +26,8 @@ function createDeferred<T>(): Deferred<T> {
 
 const TRANSLATIONS: Record<string, Record<string, string>> = {
   zh: {
-    'onboarding.welcome.title': '欢迎',
-    'onboarding.welcome.subtitle': '开始设置',
+    'onboarding.welcome.title': 'LearnOS',
+    'onboarding.welcome.subtitle': '把卡住的地方说出来。\n先选语言，然后把学习环境准备好。',
     'onboarding.welcome.next': '下一步',
     'onboarding.remote.link': '已有服务器？使用局域网连接',
     'onboarding.remote.url': '服务器地址',
@@ -38,8 +38,8 @@ const TRANSLATIONS: Record<string, Record<string, string>> = {
     'common.cancel': '取消',
   },
   en: {
-    'onboarding.welcome.title': 'Welcome',
-    'onboarding.welcome.subtitle': 'Start setup',
+    'onboarding.welcome.title': 'LearnOS',
+    'onboarding.welcome.subtitle': 'Say where you are stuck.\nChoose a language, then set up your learning space.',
     'onboarding.welcome.next': 'Next',
     'onboarding.remote.link': 'Already have a server? Connect over LAN',
     'onboarding.remote.url': 'Server URL',
@@ -107,7 +107,8 @@ describe('OnboardingApp locale switching', () => {
   it('renders the newly selected locale only after that locale has loaded', async () => {
     render(<OnboardingApp preview skipToTutorial={false} />);
 
-    expect(await screen.findByRole('heading', { name: '欢迎' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'LearnOS' })).toBeInTheDocument();
+    expect(document.body).toHaveTextContent('把卡住的地方说出来');
 
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
 
@@ -117,8 +118,16 @@ describe('OnboardingApp locale switching', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument();
+      expect(document.body).toHaveTextContent('Say where you are stuck');
     });
+  });
+
+  it('presents LearnOS on the first-run welcome screen without legacy branding', async () => {
+    render(<OnboardingApp preview skipToTutorial={false} />);
+
+    expect(await screen.findByRole('heading', { name: 'LearnOS' })).toBeInTheDocument();
+    expect(document.body).toHaveTextContent('把卡住的地方说出来');
+    expect(document.body).not.toHaveTextContent(/HanaAgent|Hanako/);
   });
 
   it('lets first-run users connect to an existing LAN server from the welcome page', async () => {

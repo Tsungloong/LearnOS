@@ -1,37 +1,45 @@
-# Education Edition release candidate
+# LearnOS compatibility release candidate
 
-This file path is retained for compatibility while LearnOS P4-core migration is pending.
+Generated: 2026-06-18T13:49:19.511Z
 
-Generated: 2026-06-17T15:15:13.324Z
+Product direction: LearnOS independent mainline
 
 ## Scope
-- Product direction: LearnOS independent mainline.
-- Compatibility baseline: keep old education helper scripts working during P4-core migration.
-- Manual verification entry: run `npm run dev:renderer` first, then `npm run start:vite` for the LearnOS transition smoke pass.
+- Variant: LearnOS root with education compatibility entry points.
+- Packaging baseline: keep the existing electron-builder flow and call `npm run dist:win` after release checks.
+- Automated GUI smoke entry: run `npm run smoke:education:gui` for the isolated LearnOS onboarding smoke pass.
+- Manual verification entry: run `npm run smoke:education`, load the generated environment, then run `npm run dev:renderer` and `npm run start:vite` for deeper teaching workflow checks.
 
 ## Required references
 - Migration guide: `docs/migrations/education-edition.md`
 - Smoke checklist: `docs/testing/education-smoke-checklist.md`
-- LearnOS P4 plan: `docs/learnos-program/p4-independence/p4-core-plan.md`
 - Layered test matrix: `npm run test:education`
 - Smoke helper: `npm run smoke:education`
+- Automated GUI smoke: `npm run smoke:education:gui`
 
 ## Gate
 1. Run `npm run test:education`.
-2. Run `npm run smoke:education` if the legacy smoke status file is needed.
-3. Run `npm run dev:renderer` and keep it alive.
-4. Run `npm run start:vite` and execute the LearnOS transition smoke checklist.
-5. Record manual evidence before packaging sign-off.
-6. If Windows packaging is needed, run `npm run dist:win:education` until the script is renamed for LearnOS.
+2. Run `npm run smoke:education:gui` to execute the automated isolated GUI smoke.
+3. Run `npm run smoke:education` to generate the manual verification template when deeper teaching workflow evidence is needed.
+4. Run `npm run dev:renderer` and keep it alive.
+5. Run `npm run start:vite` and execute the smoke checklist.
+6. Confirm the status file came from the latest automated GUI smoke; add manual evidence only for deeper teaching-workflow sign-off.
+7. If Windows packaging is needed, run `npm run dist:win:education`.
 
-## manual verification status
-- Status: not-run
-- Source: learnos-transition-checklist
+## verification status
+- Status: passed
+- Mode: automated GUI smoke
+- Source: automated-gui-cdp
 - Evidence file: `build/education-smoke-status.json`
-- Current note: local Electron manual verification is not-run until the status file is updated with run results.
+- Current note: release verification is passed from automated GUI smoke. Manual checklist evidence is still required for full teaching-workflow sign-off.
+- Runtime home: `D:\codex-workspace\LearnOS\build\learnos-gui-smoke-home-1781790473398-1880`
+- Compatibility home: `D:\codex-workspace\LearnOS\build\learnos-gui-smoke-home-1781790473398-1880`
+- Legacy import enabled: false
+- Screenshot: `D:\codex-workspace\LearnOS\build\learnos-gui-smoke-artifacts\onboarding-name-step.png`
+- Checks: `renderer-ready`, `electron-cdp-target`, `welcome-visible-brand`, `name-step-visible-brand`, `screenshot`, `launch-marker-home`, `real-legacy-home-unchanged`, `console-clean`
 
 ## known limitations
-- The file path and helper script names still say `education` for compatibility.
-- `plugins/education-core/` remains the implementation location until LearnOS core aliases are added.
-- `dist:win:education` reuses the current `dist:win` chain until packaging scripts are renamed for LearnOS.
+- This release candidate assumes the teaching workflow stays inside `plugins/education-core/` while LearnOS product identity is promoted around it.
+- The smoke pass is prepared around `dev:renderer` plus `start:vite`; it does not replace full installer-level manual validation on every target OS.
+- `dist:win:education` reuses the current `dist:win` chain, so signing, notarization, and store-specific release steps still depend on the existing packaging environment.
 

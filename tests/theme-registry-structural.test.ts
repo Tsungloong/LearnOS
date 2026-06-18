@@ -24,12 +24,14 @@ const SKIP_DIRS = [
 // Files explicitly allowed to contain theme id string literals.
 // - theme-registry.cjs / .d.cts: the single source of truth itself
 // - Tests that reference ids directly for white-box validation
+// - settings/helpers.ts: settings UI layer owns its theme-list priority order
 // - onboarding/constants.ts: onboarding UI layer owns its own theme-list UX decision
-//   (auto at position 3 + new-warm-paper excluded is a product/UX choice,
+//   (auto near the front is a product/UX choice,
 //   not a data-mirroring bug; see Task 8 of theme-registry refactor plan)
 const ALLOWED_FILES = new Set([
   'desktop/src/shared/theme-registry.cjs',
   'desktop/src/shared/theme-registry.d.cts',
+  'desktop/src/react/settings/helpers.ts',
   'desktop/src/react/onboarding/constants.ts',
   'tests/theme-registry.test.js',
   'tests/theme-registry-structural.test.js',

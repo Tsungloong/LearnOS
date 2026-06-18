@@ -1,0 +1,156 @@
+[
+  {
+    "type": "debug",
+    "args": [
+      {
+        "type": "string",
+        "value": "[vite] connecting..."
+      }
+    ],
+    "executionContextId": 1,
+    "timestamp": 1781790479666.884,
+    "stackTrace": {
+      "callFrames": [
+        {
+          "functionName": "",
+          "scriptId": "9",
+          "url": "http://127.0.0.1:19508/@vite/client",
+          "lineNumber": 732,
+          "columnNumber": 8
+        }
+      ]
+    }
+  },
+  {
+    "type": "debug",
+    "args": [
+      {
+        "type": "string",
+        "value": "[vite] connected."
+      }
+    ],
+    "executionContextId": 1,
+    "timestamp": 1781790479682.24,
+    "stackTrace": {
+      "callFrames": [
+        {
+          "functionName": "handleMessage",
+          "scriptId": "9",
+          "url": "http://127.0.0.1:19508/@vite/client",
+          "lineNumber": 826,
+          "columnNumber": 11
+        },
+        {
+          "functionName": "",
+          "scriptId": "9",
+          "url": "http://127.0.0.1:19508/@vite/client",
+          "lineNumber": 457,
+          "columnNumber": 41
+        },
+        {
+          "functionName": "dequeue",
+          "scriptId": "9",
+          "url": "http://127.0.0.1:19508/@vite/client",
+          "lineNumber": 479,
+          "columnNumber": 7
+        },
+        {
+          "functionName": "",
+          "scriptId": "9",
+          "url": "http://127.0.0.1:19508/@vite/client",
+          "lineNumber": 471,
+          "columnNumber": 8
+        },
+        {
+          "functionName": "enqueue",
+          "scriptId": "9",
+          "url": "http://127.0.0.1:19508/@vite/client",
+          "lineNumber": 465,
+          "columnNumber": 9
+        },
+        {
+          "functionName": "",
+          "scriptId": "9",
+          "url": "http://127.0.0.1:19508/@vite/client",
+          "lineNumber": 457,
+          "columnNumber": 27
+        },
+        {
+          "functionName": "onMessage",
+          "scriptId": "9",
+          "url": "http://127.0.0.1:19508/@vite/client",
+          "lineNumber": 304,
+          "columnNumber": 5
+        },
+        {
+          "functionName": "",
+          "scriptId": "9",
+          "url": "http://127.0.0.1:19508/@vite/client",
+          "lineNumber": 412,
+          "columnNumber": 4
+        }
+      ]
+    }
+  },
+  {
+    "type": "info",
+    "args": [
+      {
+        "type": "string",
+        "value": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools"
+      },
+      {
+        "type": "string",
+        "value": "font-weight:bold"
+      }
+    ],
+    "executionContextId": 1,
+    "timestamp": 1781790479798.298,
+    "stackTrace": {
+      "callFrames": [
+        {
+          "functionName": "",
+          "scriptId": "21",
+          "url": "http://127.0.0.1:19508/@fs/D:/codex-workspace/LearnOS/node_modules/.vite/deps/react-dom_client.js?v=54fc9c48",
+          "lineNumber": 20102,
+          "columnNumber": 53
+        },
+        {
+          "functionName": "node_modules/react-dom/cjs/react-dom-client.development.js",
+          "scriptId": "21",
+          "url": "http://127.0.0.1:19508/@fs/D:/codex-workspace/LearnOS/node_modules/.vite/deps/react-dom_client.js?v=54fc9c48",
+          "lineNumber": 20176,
+          "columnNumber": 6
+        },
+        {
+          "functionName": "__require2",
+          "scriptId": "25",
+          "url": "http://127.0.0.1:19508/@fs/D:/codex-workspace/LearnOS/node_modules/.vite/deps/chunk-TM6AOUSD.js?v=54fc9c48",
+          "lineNumber": 13,
+          "columnNumber": 49
+        },
+        {
+          "functionName": "node_modules/react-dom/client.js",
+          "scriptId": "21",
+          "url": "http://127.0.0.1:19508/@fs/D:/codex-workspace/LearnOS/node_modules/.vite/deps/react-dom_client.js?v=54fc9c48",
+          "lineNumber": 20187,
+          "columnNumber": 23
+        },
+        {
+          "functionName": "__require2",
+          "scriptId": "25",
+          "url": "http://127.0.0.1:19508/@fs/D:/codex-workspace/LearnOS/node_modules/.vite/deps/chunk-TM6AOUSD.js?v=54fc9c48",
+          "lineNumber": 13,
+          "columnNumber": 49
+        },
+        {
+          "functionName": "",
+          "scriptId": "21",
+          "url": "http://127.0.0.1:19508/@fs/D:/codex-workspace/LearnOS/node_modules/.vite/deps/react-dom_client.js?v=54fc9c48",
+          "lineNumber": 20191,
+          "columnNumber": 15
+        }
+      ]
+    }
+  }
+]

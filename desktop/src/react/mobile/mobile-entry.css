@@ -1395,3 +1395,109 @@ body.resizing .jian-sidebar-inner {
 .drop-overlay {
     -webkit-app-region: no-drag;
 }
+
+html[data-theme="swiss-grid"] {
+    --sg-ink: #1A1A1A;
+    --sg-graphite: #666666;
+    --sg-mid: #999999;
+    --sg-line: #E8E8E8;
+    --sg-paper: #FFFFFF;
+    --sg-red: #D9251D;
+    --bg: #FFFFFF;
+    --bg-card: #FFFFFF;
+    --bg-secondary: #F5F5F5;
+    --bg-hover: #F2F2F2;
+    --accent: var(--sg-red);
+    --accent-hover: #B51D17;
+    --accent-light: rgba(217, 37, 29, 0.08);
+    --accent-bg: rgba(217, 37, 29, 0.06);
+    --accent-rgb: 217, 37, 29;
+    --text: var(--sg-ink);
+    --text-light: var(--sg-graphite);
+    --text-muted: var(--sg-mid);
+    --border: var(--sg-line);
+    --shadow: transparent;
+    --overlay-subtle: rgba(0, 0, 0, 0.025);
+    --overlay-light: rgba(0, 0, 0, 0.08);
+    --overlay-medium: rgba(0, 0, 0, 0.12);
+    --font-ui: Arial, Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-serif: Arial, Helvetica, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-mono: Consolas, "Courier New", ui-monospace, monospace;
+    --radius-sm: 0px;
+    --radius-md: 0px;
+    --radius-lg: 0px;
+    --radius-input: 0px;
+    --radius-card: 0px;
+    --radius-chat-card: 0px;
+    --panel-card-radius: 0px;
+    --panel-card-border: 1px solid var(--sg-line);
+    --panel-card-shadow: none;
+    --sidebar-bg: #F7F7F7;
+    --user-bg: rgba(0, 0, 0, 0.04);
+    --drop-overlay-bg: rgba(255, 255, 255, 0.92);
+}
+
+html[data-theme="swiss-grid"] body.paper-texture,
+html[data-theme="swiss-grid"] body.paper-texture .titlebar,
+html[data-theme="swiss-grid"] body.paper-texture .sidebar,
+html[data-theme="swiss-grid"] body.paper-texture::before {
+    background-image: none;
+}
+
+html[data-theme="swiss-grid"] .titlebar,
+html[data-theme="swiss-grid"] .sidebar,
+html[data-theme="swiss-grid"] .jian-sidebar,
+html[data-theme="swiss-grid"] .input-wrapper,
+html[data-theme="swiss-grid"] .jian-card,
+html[data-theme="swiss-grid"] .msg-card,
+html[data-theme="swiss-grid"] .browser-floating-card,
+html[data-theme="swiss-grid"] .hana-toast,
+html[data-theme="swiss-grid"] .provider-card,
+html[data-theme="swiss-grid"] .ob-input {
+    border-radius: 0;
+    box-shadow: none;
+}
+
+html[data-theme="swiss-grid"] .onboarding-title,
+html[data-theme="swiss-grid"] .md-content h1,
+html[data-theme="swiss-grid"] .md-content h2,
+html[data-theme="swiss-grid"] .md-content h3 {
+    font-family: Arial Black, Arial, Helvetica, sans-serif;
+    letter-spacing: 0;
+    text-align: left;
+}
+
+html[data-theme="swiss-grid"] .tb-center-title,
+html[data-theme="swiss-grid"] .sidebar-title,
+html[data-theme="swiss-grid"] .session-date-label {
+    font-family: var(--font-mono);
+    letter-spacing: 0.02em;
+}
+
+html[data-theme="swiss-grid"] .settings-nav-item.active,
+html[data-theme="swiss-grid"] .session-item.active,
+html[data-theme="swiss-grid"] .provider-card.selected {
+    color: var(--sg-red);
+    border-color: var(--sg-red);
+    background: rgba(217, 37, 29, 0.06);
+}
+
+html[data-theme="swiss-grid"] .resize-handle-left::after {
+    background: var(--sg-red);
+    -webkit-mask-image: none;
+    mask-image: none;
+}
+
+html[data-theme="swiss-grid"] .drop-overlay-inner,
+html[data-theme="swiss-grid"] .browser-floating-card,
+html[data-theme="swiss-grid"] .hana-toast,
+html[data-theme="swiss-grid"] .context-menu {
+    border-radius: 0;
+    box-shadow: none;
+}
+
+html[data-theme="swiss-grid"] .browser-floating-card,
+html[data-theme="swiss-grid"] .hana-toast,
+html[data-theme="swiss-grid"] .context-menu {
+    border: 1px solid var(--sg-line);
+}

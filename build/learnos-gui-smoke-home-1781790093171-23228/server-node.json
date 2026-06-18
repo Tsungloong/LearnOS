@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "serverId": "server_c0f8e9c2-2185-47bb-90f6-44374732e88f",
+  "serverNodeId": "server_c0f8e9c2-2185-47bb-90f6-44374732e88f",
+  "nodeKind": "local",
+  "transport": "loopback",
+  "execution": {
+    "kind": "local_process"
+  },
+  "label": "Local Hana",
+  "createdAt": "2026-06-18T13:41:39.947Z",
+  "updatedAt": "2026-06-18T13:41:39.947Z"
+}

@@ -9,10 +9,12 @@ direction is LearnOS.
 ## Before Running
 
 - Run `npm run test:education`.
-- Run `npm run smoke:education` if the old smoke status file is still needed by
-  compatibility scripts.
-- Run `npm run dev:renderer`.
-- Run `npm run start:vite`.
+- Run `npm run smoke:education:gui` for the repeatable P4 GUI gate. It prepares
+  an isolated LearnOS runtime home, starts the renderer and Electron, verifies
+  the onboarding path through CDP, and writes automated evidence to
+  `build/education-smoke-status.json`.
+- Run `npm run smoke:education` only when the old manual smoke status template
+  is still needed by compatibility scripts.
 
 ## Manual Smoke Steps
 
@@ -34,6 +36,8 @@ direction is LearnOS.
 Record evidence in whichever verification artifact is active for the current
 phase:
 
+- Routine P4 GUI gate: generated `build/education-smoke-status.json` with
+  `sourceOfTruth: automated-gui-cdp`
 - P4 root promotion phase:
   `docs/learnos-program/p4-independence/p4-root-promotion-report.md`
 - P4-core phase: `docs/learnos-program/p4-independence/p4-core-plan.md`
@@ -44,6 +48,7 @@ Do not claim a manual smoke pass from automated tests alone.
 ## Pass Criteria
 
 - `npm run test:education` passes.
+- `npm run smoke:education:gui` passes for the first-run/onboarding GUI path.
 - Electron can open the LearnOS teaching workspace.
 - The manual smoke steps above have concrete evidence.
 - Legacy Hana or education-plugin names are treated as compatibility details,

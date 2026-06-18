@@ -174,9 +174,9 @@ export const OUTPUT_PRESETS = [
 ];
 
 const _ids = registry.getThemeIds();
+const PRIORITY_THEMES = ['swiss-grid', 'midnight'] as const;
 export const VALID_THEMES = [
-  _ids[0],                    // warm-paper
-  _ids[1],                    // midnight
-  registry.AUTO_OPTION.id,    // auto (第 3 位，保持原顺序)
-  ..._ids.slice(2),           // high-contrast, grass-aroma, contemplation, absolutely, delve, deep-think, new-warm-paper
+  ...PRIORITY_THEMES,
+  registry.AUTO_OPTION.id,
+  ..._ids.filter(id => !PRIORITY_THEMES.includes(id as (typeof PRIORITY_THEMES)[number])),
 ];

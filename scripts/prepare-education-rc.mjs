@@ -14,6 +14,7 @@ const requiredFiles = [
   "docs/testing/education-smoke-checklist.md",
   "scripts/test-education-matrix.mjs",
   "scripts/prepare-education-smoke.mjs",
+  "scripts/run-learnos-gui-smoke.mjs",
 ];
 
 for (const relPath of requiredFiles) {
@@ -41,38 +42,70 @@ if (fs.existsSync(SMOKE_STATUS_PATH)) {
   }
 }
 
+const automatedStatus = smokeStatus.automatedStatus ?? null;
 const manualStatus = smokeStatus.manualStatus ?? EDUCATION_SMOKE_STATUS.NOT_RUN;
+const verificationStatus = automatedStatus ?? manualStatus;
+const verificationKind = automatedStatus ? "automated GUI smoke" : "manual verification";
 const sourceOfTruth = smokeStatus.sourceOfTruth ?? "manual-checklist";
+const runtimeIsolation = smokeStatus.runtimeIsolation ?? null;
+const screenshotArtifact = smokeStatus.artifacts?.screenshot ?? null;
+const checkNames = Array.isArray(smokeStatus.checks)
+  ? smokeStatus.checks.map((check) => check?.id ?? check?.name).filter(Boolean)
+  : [];
+
+const verificationDetails = [];
+if (runtimeIsolation?.learnosHome) {
+  verificationDetails.push(`- Runtime home: \`${runtimeIsolation.learnosHome}\``);
+}
+if (runtimeIsolation?.hanaHome) {
+  verificationDetails.push(`- Compatibility home: \`${runtimeIsolation.hanaHome}\``);
+}
+if (typeof runtimeIsolation?.legacyImportEnabled === "boolean") {
+  verificationDetails.push(`- Legacy import enabled: ${runtimeIsolation.legacyImportEnabled}`);
+}
+if (screenshotArtifact) {
+  verificationDetails.push(`- Screenshot: \`${screenshotArtifact}\``);
+}
+if (checkNames.length > 0) {
+  verificationDetails.push(`- Checks: ${checkNames.map((name) => `\`${name}\``).join(", ")}`);
+}
 
 const lines = [
   "# LearnOS compatibility release candidate",
   "",
   `Generated: ${new Date().toISOString()}`,
   "",
+  "Product direction: LearnOS independent mainline",
+  "",
   "## Scope",
   "- Variant: LearnOS root with education compatibility entry points.",
   "- Packaging baseline: keep the existing electron-builder flow and call `npm run dist:win` after release checks.",
-  "- Manual verification entry: run `npm run dev:renderer` first, then `npm run start:vite` for the LearnOS teaching smoke pass.",
+  "- Automated GUI smoke entry: run `npm run smoke:education:gui` for the isolated LearnOS onboarding smoke pass.",
+  "- Manual verification entry: run `npm run smoke:education`, load the generated environment, then run `npm run dev:renderer` and `npm run start:vite` for deeper teaching workflow checks.",
   "",
   "## Required references",
   "- Migration guide: `docs/migrations/education-edition.md`",
   "- Smoke checklist: `docs/testing/education-smoke-checklist.md`",
   "- Layered test matrix: `npm run test:education`",
   "- Smoke helper: `npm run smoke:education`",
+  "- Automated GUI smoke: `npm run smoke:education:gui`",
   "",
   "## Gate",
   "1. Run `npm run test:education`.",
-  "2. Run `npm run smoke:education` to generate the manual verification template.",
-  "3. Run `npm run dev:renderer` and keep it alive.",
-  "4. Run `npm run start:vite` and execute the smoke checklist.",
-  "5. Update the smoke status file with evidence before packaging sign-off.",
-  "6. If Windows packaging is needed, run `npm run dist:win:education`.",
+  "2. Run `npm run smoke:education:gui` to execute the automated isolated GUI smoke.",
+  "3. Run `npm run smoke:education` to generate the manual verification template when deeper teaching workflow evidence is needed.",
+  "4. Run `npm run dev:renderer` and keep it alive.",
+  "5. Run `npm run start:vite` and execute the smoke checklist.",
+  "6. Confirm the status file came from the latest automated GUI smoke; add manual evidence only for deeper teaching-workflow sign-off.",
+  "7. If Windows packaging is needed, run `npm run dist:win:education`.",
   "",
-  "## manual verification status",
-  `- Status: ${manualStatus}`,
+  "## verification status",
+  `- Status: ${verificationStatus}`,
+  `- Mode: ${verificationKind}`,
   `- Source: ${sourceOfTruth}`,
   "- Evidence file: `build/education-smoke-status.json`",
-  `- Current note: local Electron manual verification is ${manualStatus} until the status file is updated with run results.`,
+  `- Current note: release verification is ${verificationStatus} from ${verificationKind}. Manual checklist evidence is still required for full teaching-workflow sign-off.`,
+  ...verificationDetails,
   "",
   "## known limitations",
   "- This release candidate assumes the teaching workflow stays inside `plugins/education-core/` while LearnOS product identity is promoted around it.",

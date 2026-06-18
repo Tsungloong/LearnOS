@@ -1,0 +1,88 @@
+{
+  "generatedAt": "2026-06-18T13:48:06.960Z",
+  "automatedStatus": "passed",
+  "sourceOfTruth": "automated-gui-cdp",
+  "automation": {
+    "script": "scripts/run-learnos-gui-smoke.mjs",
+    "startedAt": "2026-06-18T13:47:53.397Z",
+    "finishedAt": "2026-06-18T13:48:06.960Z",
+    "cdpPort": 19509,
+    "rendererPort": 19508,
+    "serverPort": 19510,
+    "pids": [
+      15272,
+      22584
+    ],
+    "cleanupNote": "smoke home removed"
+  },
+  "runtimeIsolation": {
+    "learnosHome": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-home-1781790473398-1880",
+    "hanaHome": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-home-1781790473398-1880",
+    "realLegacyHome": "C:\\Users\\Li\\.hanako",
+    "legacyImportEnabled": false,
+    "realLegacyHomeSnapshot": {
+      "exists": true,
+      "mtimeMs": 1781492514109.684,
+      "size": 0,
+      "isDirectory": true
+    }
+  },
+  "checks": [
+    {
+      "id": "renderer-ready",
+      "status": "passed",
+      "evidence": "http://127.0.0.1:19508/onboarding.html",
+      "notes": ""
+    },
+    {
+      "id": "electron-cdp-target",
+      "status": "passed",
+      "evidence": "http://127.0.0.1:19508/onboarding.html",
+      "notes": ""
+    },
+    {
+      "id": "welcome-visible-brand",
+      "status": "passed",
+      "evidence": "Welcome body is non-empty and LearnOS branded.",
+      "notes": ""
+    },
+    {
+      "id": "name-step-visible-brand",
+      "status": "passed",
+      "evidence": "Name step is non-empty and has no legacy product text.",
+      "notes": ""
+    },
+    {
+      "id": "screenshot",
+      "status": "passed",
+      "evidence": "build\\learnos-gui-smoke-artifacts\\onboarding-name-step.png",
+      "notes": ""
+    },
+    {
+      "id": "launch-marker-home",
+      "status": "passed",
+      "evidence": "build\\learnos-gui-smoke-artifacts\\launch-marker.json",
+      "notes": ""
+    },
+    {
+      "id": "real-legacy-home-unchanged",
+      "status": "passed",
+      "evidence": "C:\\Users\\Li\\.hanako",
+      "notes": ""
+    },
+    {
+      "id": "console-clean",
+      "status": "passed",
+      "evidence": "3 console/log events captured.",
+      "notes": ""
+    }
+  ],
+  "artifacts": {
+    "screenshot": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-artifacts\\onboarding-name-step.png",
+    "consoleLog": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-artifacts\\console.json",
+    "launchMarker": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-artifacts\\launch-marker.json",
+    "rendererLog": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-artifacts\\renderer.log",
+    "electronLog": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-artifacts\\electron.log"
+  },
+  "blocker": ""
+}

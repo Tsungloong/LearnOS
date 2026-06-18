@@ -872,7 +872,7 @@
         "title": "通知",
         "turnCompletion": "ターン完了通知",
         "turnCompletionNever": "通知しない",
-        "turnCompletionWhenUnfocused": "HanaAgent にフォーカスがないとき",
+        "turnCompletionWhenUnfocused": "LearnOS にフォーカスがないとき",
         "turnCompletionWhenSessionUnfocused": "完了した Session にフォーカスしていないとき"
       }
     },
@@ -902,6 +902,8 @@
     "appearance": {
       "title": "外観",
       "theme": "テーマ",
+      "swissGrid": "スイスグリッド",
+      "swissGridMode": "合理主義グリッド",
       "warmPaper": "温紙",
       "warmPaperMode": "ライト",
       "midnight": "蒼夜",
@@ -1073,7 +1075,7 @@
       "updateChecking": "アップデートを確認中…",
       "updateDownloading": "{agentName}が新しいお家を準備中 {percent}%",
       "updateReadyInstall": "v{version} インストール準備完了",
-      "updateInstalling": "アップデートをインストール中です。HanaAgent は自動で再起動します…",
+      "updateInstalling": "アップデートをインストール中です。LearnOS は自動で再起動します…",
       "updateInstallManualHint": "「再起動して更新」を押すとインストールします。終了だけでは自動インストールしません",
       "updateInstall": "再起動して更新",
       "updateInstallNow": "今すぐ再起動して更新",
@@ -1081,7 +1083,7 @@
       "updateError": "アップデートの確認に失敗しました",
       "updateLatest": "最新バージョンです",
       "updateCheckBtn": "アップデートを確認",
-      "updateNeedInstall": "先に HanaAgent をアプリケーションフォルダに移動してください",
+      "updateNeedInstall": "先に LearnOS をアプリケーションフォルダに移動してください",
       "updateDiskSpace": "ディスク容量不足のため、アップデートをダウンロードできません",
       "launchAtLogin": "ログイン時に起動",
       "keepAwake": "ロック中も実行を継続",
@@ -1093,7 +1095,7 @@
       "mobileAccess": "モバイルアクセス",
       "desktopAccess": "コンピューターアクセス",
       "lanToggle": "LAN デバイスを許可",
-      "lanHint": "同じ LAN 上のスマートフォンやコンピューターからこの HanaAgent Server にアクセスできます",
+      "lanHint": "同じ LAN 上のスマートフォンやコンピューターからこの LearnOS Server にアクセスできます",
       "port": "固定ポート",
       "portHint": "ブックマークと QR コードに使います。変更後は Hana の再起動が必要です",
       "mobileUrl": "モバイル URL",
@@ -1128,7 +1130,7 @@
       "desktopKeyFailed": "生成に失敗しました",
       "connectLanServer": "LAN サーバーに接続",
       "remoteServerUrl": "サーバー URL",
-      "remoteServerUrlHint": "別のコンピューターまたは NAS の HanaAgent Server URL を入力します",
+      "remoteServerUrlHint": "別のコンピューターまたは NAS の LearnOS Server URL を入力します",
       "remoteServerKey": "アクセスキー",
       "remoteServerKeyHint": "そのサーバーの設定ページで生成したコンピューターアクセスキーを入力します",
       "remoteServerConnected": "LAN サーバーに接続しました",
@@ -1829,8 +1831,8 @@
   },
   "onboarding": {
     "welcome": {
-      "title": "こんにちは、{name} です ✿",
-      "subtitle": "あなた専用の AI アシスタントです。\n簡単なセットアップから始めましょう。",
+      "title": "LearnOS",
+      "subtitle": "つまずいていることを話してください。\n言語を選び、学習環境を整えましょう。",
       "next": "はじめる"
     },
     "remote": {
@@ -1843,11 +1845,11 @@
     },
     "name": {
       "title": "名前とメモリ",
-      "subtitle": "あなたをどう呼べばいいか、この Agent の名前も教えてください。",
+      "subtitle": "あなたをどう呼べばいいかと、学習パートナーの名前を教えてください。",
       "userLabel": "なんとお呼びすればいいですか？",
       "placeholder": "あなたの名前",
-      "agentLabel": "この Agent の名前は？",
-      "agentPlaceholder": "Hanako",
+      "agentLabel": "学習パートナーの名前は？",
+      "agentPlaceholder": "対話型教師",
       "memoryTitle": "メモリシステム",
       "memoryHint": "オンにすると、システムは会話終了時に内容を整理してメモリにします。メモリはよく更新されるため、モデルのキャッシュヒット率が下がることがあります。オフにすると通常はより安くなります。",
       "back": "戻る",
@@ -2304,7 +2306,7 @@
     "skillMissingName": "SKILL.md に name フィールドがありません",
     "skillNameInvalid": "スキル名が無効です（\"{name}\"）。英字、数字、アンダースコア、ハイフンのみ使用できます。",
     "skillPathMustBeAbsolute": "パスは絶対パスである必要があります: {path}",
-    "skillCannotAddSelfDir": "HanaAgent 自身のスキルディレクトリは追加できません",
+    "skillCannotAddSelfDir": "LearnOS 自身のスキルディレクトリは追加できません",
     "skillInvalidName": "無効なスキル名です",
     "skillExternalCannotDelete": "外部互換スキルはここからは削除できません",
     "skillNotExists": "スキルが存在しません",
@@ -2478,7 +2480,7 @@
   },
   "main": {
     "tray": {
-      "show": "HanaAgent を表示",
+      "show": "LearnOS を表示",
       "settings": "設定",
       "quit": "終了"
     },
@@ -2486,17 +2488,17 @@
       "selectFolder": "作業フォルダを選択",
       "selectSkill": "スキルを選択",
       "selectPlugin": "プラグインを選択",
-      "launchFailedTitle": "HanaAgent の起動に失敗しました",
-      "launchFailedBody": "HanaAgent v{version}\n\n{detail}\n\n詳細ログの保存先：\n{logPath}\n\nこのスクリーンショットまたはログファイルを開発者にお送りください。",
-      "serverRestartFailed": "HanaAgent v{version}\n\nServer がクラッシュし、再起動に失敗しました。\n{error}\n\nアプリケーションを再起動してください。",
-      "serverMultipleCrash": "HanaAgent v{version}\n\nServer が複数回クラッシュしました ({reason})。\n\nアプリケーションを再起動してください。",
+      "launchFailedTitle": "LearnOS の起動に失敗しました",
+      "launchFailedBody": "LearnOS v{version}\n\n{detail}\n\n詳細ログの保存先：\n{logPath}\n\nこのスクリーンショットまたはログファイルを開発者にお送りください。",
+      "serverRestartFailed": "LearnOS v{version}\n\nServer がクラッシュし、再起動に失敗しました。\n{error}\n\nアプリケーションを再起動してください。",
+      "serverMultipleCrash": "LearnOS v{version}\n\nServer が複数回クラッシュしました ({reason})。\n\nアプリケーションを再起動してください。",
       "serverStartTimeout": "Server の起動がタイムアウトしました",
       "serverKilledBySignal": "Server がシグナルで終了しました ({signal})",
       "serverExitedWithCode": "Server が終了しました。コード: {code}",
-      "serverFilesNotReady": "自動アップデートが完了したばかりで、新バージョンのファイルがまだディスクに書き込まれていません（{missing} が見つかりません）。{waited} 秒待機しましたが完了しませんでした。しばらくしてから HanaAgent を再起動してください。",
-      "serverModuleMissing": "Server 起動失敗：モジュール {module} が見つかりません。\n通常、自動アップデート完了直後にファイルがまだディスクに書き込み中の場合に発生します。\n推奨：1〜2 分待ってから HanaAgent を再起動してください。問題が続く場合は GitHub で報告してください。",
-      "installFailedTitle": "HanaAgent アップデート",
-      "installFailedBody": "アップデートのインストールに失敗しました：\n{error}\n\nHanaAgent を再起動してからもう一度お試しください。または設定ページで手動でアップデートを確認してください。"
+      "serverFilesNotReady": "自動アップデートが完了したばかりで、新バージョンのファイルがまだディスクに書き込まれていません（{missing} が見つかりません）。{waited} 秒待機しましたが完了しませんでした。しばらくしてから LearnOS を再起動してください。",
+      "serverModuleMissing": "Server 起動失敗：モジュール {module} が見つかりません。\n通常、自動アップデート完了直後にファイルがまだディスクに書き込み中の場合に発生します。\n推奨：1〜2 分待ってから LearnOS を再起動してください。問題が続く場合は GitHub で報告してください。",
+      "installFailedTitle": "LearnOS アップデート",
+      "installFailedBody": "アップデートのインストールに失敗しました：\n{error}\n\nLearnOS を再起動してからもう一度お試しください。または設定ページで手動でアップデートを確認してください。"
     },
     "notification": {
       "ready": "通知が有効になりました"
@@ -2595,7 +2597,7 @@
     "inputHelp": "/help でコマンド一覧を表示"
   },
   "sandbox": {
-    "blocked": "[セキュリティ] {reason}\n\nこの操作は HanaAgent のサンドボックスセキュリティポリシーによりブロックされました。これはコマンドがパスまたは権限の境界を越えたことを示します。まず現在のワークスペース、具体的なパス表記、対象ファイルが許可されたワークスペースまたは session パスに属するべきかを確認してください。ブロックされたパスと理由をユーザーに説明し、サンドボックス設定の変更はユーザーが明示的に決めた場合にだけ相談してください。",
+    "blocked": "[セキュリティ] {reason}\n\nこの操作は LearnOS のサンドボックスセキュリティポリシーによりブロックされました。これはコマンドがパスまたは権限の境界を越えたことを示します。まず現在のワークスペース、具体的なパス表記、対象ファイルが許可されたワークスペースまたは session パスに属するべきかを確認してください。ブロックされたパスと理由をユーザーに説明し、サンドボックス設定の変更はユーザーが明示的に決めた場合にだけ相談してください。",
     "noSudo": "sudo の使用は禁止されています",
     "noSu": "su によるユーザー切り替えは禁止されています",
     "noChmod": "ファイル権限の変更は禁止されています",

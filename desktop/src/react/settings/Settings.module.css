@@ -2902,6 +2902,46 @@
     outline-color: var(--accent);
 }
 
+/* Swiss Grid: white field, black structure, red signal */
+.theme-card[data-theme="swiss-grid"] {
+    background: #FFFFFF;
+    border-color: #1A1A1A;
+}
+
+.theme-card[data-theme="swiss-grid"]::before {
+    content: "";
+    position: absolute;
+    inset: 10px 10px auto 10px;
+    height: 1px;
+    background: #E8E8E8;
+}
+
+.theme-card[data-theme="swiss-grid"]::after {
+    content: "";
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 32px;
+    width: 1px;
+    background: #E8E8E8;
+}
+
+.theme-card[data-theme="swiss-grid"] .theme-card-name {
+    position: relative;
+    z-index: 1;
+    color: #1A1A1A;
+    font-family: Arial Black, Arial, Helvetica, sans-serif;
+    letter-spacing: 0;
+    text-transform: uppercase;
+}
+
+.theme-card[data-theme="swiss-grid"] .theme-card-mode {
+    position: relative;
+    z-index: 1;
+    color: #D9251D;
+    font-family: Consolas, "Courier New", monospace;
+}
+
 /* 暖纸：用暖纸主题的真实配色 */
 .theme-card[data-theme="warm-paper"] {
     background: #F8F4ED;
@@ -3056,18 +3096,10 @@
 
 .theme-card[data-theme="auto"] .theme-card-name {
     color: #3B3D3F;
-    background: linear-gradient(90deg, #3B3D3F 40%, #CDD5E0 60%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
 }
 
 .theme-card[data-theme="auto"] .theme-card-mode {
     color: #537D96;
-    background: linear-gradient(90deg, #537D96 40%, #D4915A 60%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
 }
 
 .theme-card-name {
@@ -7314,4 +7346,71 @@ a.about-link:hover {
 .mdw-popup,
 .settings-toast {
     -webkit-app-region: no-drag;
+}
+
+/* Swiss Grid module-level overrides. These live here so CSS Module rules loaded
+   after the theme stylesheet cannot reintroduce soft cards or rounded controls. */
+:global(html[data-theme="swiss-grid"]) .agent-card-inner,
+:global(html[data-theme="swiss-grid"]) .agent-card-badge,
+:global(html[data-theme="swiss-grid"]) .agent-card-overlay,
+:global(html[data-theme="swiss-grid"]) .agent-card-add,
+:global(html[data-theme="swiss-grid"]) .agent-card-action,
+:global(html[data-theme="swiss-grid"]) .agent-create-card,
+:global(html[data-theme="swiss-grid"]) .agent-delete-card,
+:global(html[data-theme="swiss-grid"]) .crop-card,
+:global(html[data-theme="swiss-grid"]) .memory-viewer,
+:global(html[data-theme="swiss-grid"]) .memory-confirm-card,
+:global(html[data-theme="swiss-grid"]) .character-card-detail-panel,
+:global(html[data-theme="swiss-grid"]) .pv-model-edit-card,
+:global(html[data-theme="swiss-grid"]) .pv-model-dropdown-panel,
+:global(html[data-theme="swiss-grid"]) .pv-confirm-dialog,
+:global(html[data-theme="swiss-grid"]) .settings-btn-primary,
+:global(html[data-theme="swiss-grid"]) .settings-btn-secondary,
+:global(html[data-theme="swiss-grid"]) .cml-edit-panel-input,
+:global(html[data-theme="swiss-grid"]) .cml-combo-toggle,
+:global(html[data-theme="swiss-grid"]) .cml-combo-dropdown,
+:global(html[data-theme="swiss-grid"]) .ss-layout-card,
+:global(html[data-theme="swiss-grid"]) .ss-layout-preview,
+:global(html[data-theme="swiss-grid"]) .bridge-agent-avatar,
+:global(html[data-theme="swiss-grid"]) .settings-toast {
+    border-radius: 0;
+    box-shadow: none;
+}
+
+:global(html[data-theme="swiss-grid"]) .settings-btn-primary,
+:global(html[data-theme="swiss-grid"]) .settings-btn-secondary {
+    border: 1px solid var(--sg-ink, #1A1A1A);
+    background: var(--sg-paper, #FFFFFF);
+    color: var(--sg-ink, #1A1A1A);
+    letter-spacing: 0;
+}
+
+:global(html[data-theme="swiss-grid"]) .settings-btn-primary:hover {
+    background: var(--sg-ink, #1A1A1A);
+    color: var(--sg-paper, #FFFFFF);
+    transform: none;
+}
+
+:global(html[data-theme="swiss-grid"]) .settings-btn-secondary:hover,
+:global(html[data-theme="swiss-grid"]) .agent-card-action:hover,
+:global(html[data-theme="swiss-grid"]) .agent-card-add:hover {
+    border-color: var(--sg-red, #D9251D);
+    color: var(--sg-red, #D9251D);
+    background: rgba(217, 37, 29, 0.06);
+    transform: none;
+}
+
+:global(html[data-theme="swiss-grid"]) .agent-card:hover {
+    --lift: 0px;
+}
+
+:global(html[data-theme="swiss-grid"]) .agent-card:hover .agent-card-inner {
+    box-shadow: none;
+    transform: none;
+}
+
+:global(html[data-theme="swiss-grid"]) .cml-edit-panel-input,
+:global(html[data-theme="swiss-grid"]) .cml-combo-toggle,
+:global(html[data-theme="swiss-grid"]) .cml-combo-dropdown {
+    border: 1px solid var(--sg-line, #E8E8E8);
 }

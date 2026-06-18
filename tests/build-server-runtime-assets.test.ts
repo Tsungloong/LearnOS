@@ -9,6 +9,63 @@ import {
   SERVER_RUNTIME_ASSET_FILES,
 } from "../scripts/build-server-runtime-assets.mjs";
 
+describe("build-server wrapper contract", () => {
+  const buildServerScript = fs.readFileSync(
+    path.join(process.cwd(), "scripts", "build-server.mjs"),
+    "utf-8",
+  );
+
+  it("declares LearnOS primary wrapper names and Hana alias wrapper names", () => {
+    expect(buildServerScript).toContain(
+      'const primaryServerWrapperName = isWin ? "learnos-server.cmd" : "learnos-server";',
+    );
+    expect(buildServerScript).toContain(
+      'const legacyServerWrapperName = isWin ? "hana-server.cmd" : "hana-server";',
+    );
+    expect(buildServerScript).toContain(
+      'const primaryCliWrapperName = isWin ? "learnos.cmd" : "learnos";',
+    );
+    expect(buildServerScript).toContain(
+      'const legacyCliWrapperName = isWin ? "hana.cmd" : "hana";',
+    );
+  });
+
+  it("copies the Windows Node runtime to the LearnOS primary exe and Hana legacy exe", () => {
+    expect(buildServerScript).toMatch(
+      /const primaryNode = path\.join\(outDir, "learnos-server\.exe"\);[\s\S]*?const legacyNode = path\.join\(outDir, "hana-server\.exe"\);[\s\S]*?fs\.copyFileSync\(cachedNodeBin, primaryNode\);[\s\S]*?fs\.copyFileSync\(primaryNode, legacyNode\);/,
+    );
+  });
+
+  it("generates Windows LearnOS wrappers and Hana alias wrappers with the expected runtime names", () => {
+    expect(buildServerScript).toContain(
+      'writeCmdWrapper(primaryServerWrapperName, "learnos-server.exe", "bootstrap.js");',
+    );
+    expect(buildServerScript).toContain(
+      'writeCmdWrapper(primaryCliWrapperName, "learnos-server.exe", "bundle\\\\cli.js");',
+    );
+    expect(buildServerScript).toContain(
+      'writeCmdWrapper(legacyServerWrapperName, "hana-server.exe", "bootstrap.js");',
+    );
+    expect(buildServerScript).toContain(
+      'writeCmdWrapper(legacyCliWrapperName, "hana-server.exe", "bundle\\\\cli.js");',
+    );
+    expect(buildServerScript).toContain('set "HANA_ROOT=%~dp0"');
+    expect(buildServerScript).toContain('set "HANA_SERVER_ENTRY=%~dp0bundle\\\\index.js"');
+  });
+
+  it("generates executable POSIX LearnOS wrappers and Hana alias wrappers from the wrapper loop", () => {
+    expect(buildServerScript).toContain("[primaryServerWrapperName, serverWrapperContent]");
+    expect(buildServerScript).toContain("[legacyServerWrapperName, serverWrapperContent]");
+    expect(buildServerScript).toContain("[primaryCliWrapperName, cliWrapperContent]");
+    expect(buildServerScript).toContain("[legacyCliWrapperName, cliWrapperContent]");
+    expect(buildServerScript).toMatch(
+      /for \(const \[fileName, content\] of \[[\s\S]*?const wrapper = path\.join\(outDir, fileName\);[\s\S]*?fs\.writeFileSync\(wrapper, content\);[\s\S]*?fs\.chmodSync\(wrapper, 0o755\);[\s\S]*?\]/,
+    );
+    expect(buildServerScript).toContain('export HANA_ROOT="$DIR"');
+    expect(buildServerScript).toContain('export HANA_SERVER_ENTRY="$DIR/bundle/index.js"');
+  });
+});
+
 describe("server runtime assets", () => {
   let tempDir;
   let rootDir;

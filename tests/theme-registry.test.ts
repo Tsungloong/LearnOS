@@ -26,8 +26,8 @@ describe('theme-registry', () => {
       expect(reg.STORAGE_KEY).toBe('hana-theme');
     });
 
-    it('DEFAULT_THEME 是 "warm-paper"', () => {
-      expect(reg.DEFAULT_THEME).toBe('warm-paper');
+    it('DEFAULT_THEME 是 "swiss-grid"', () => {
+      expect(reg.DEFAULT_THEME).toBe('swiss-grid');
     });
 
     it('AUTO_LIGHT_DEFAULT / AUTO_DARK_DEFAULT 都在 THEMES 表里', () => {
@@ -45,19 +45,19 @@ describe('theme-registry', () => {
   });
 
   describe('THEMES 完整性', () => {
-    it('恰好 10 条', () => {
-      expect(Object.keys(reg.THEMES)).toHaveLength(10);
+    it('恰好 11 条', () => {
+      expect(Object.keys(reg.THEMES)).toHaveLength(11);
     });
 
     it('包含所有已知主题 id', () => {
       expect(Object.keys(reg.THEMES).sort()).toEqual([
         'absolutely', 'contemplation', 'deep-think',
         'delve', 'grass-aroma', 'high-contrast', 'midnight', 'midnight-contrast',
-        'new-warm-paper', 'warm-paper',
+        'new-warm-paper', 'swiss-grid', 'warm-paper',
       ]);
     });
 
-    it.each(['warm-paper', 'midnight', 'high-contrast', 'grass-aroma',
+    it.each(['swiss-grid', 'warm-paper', 'midnight', 'high-contrast', 'grass-aroma',
              'contemplation', 'absolutely', 'delve', 'deep-think', 'new-warm-paper',
              'midnight-contrast'])(
       '"%s" 每条都有完整字段',
@@ -89,6 +89,7 @@ describe('theme-registry', () => {
 
   describe('migrateSavedTheme', () => {
     it('合法主题 id 原样返回', () => {
+      expect(reg.migrateSavedTheme('swiss-grid')).toBe('swiss-grid');
       expect(reg.migrateSavedTheme('warm-paper')).toBe('warm-paper');
       expect(reg.migrateSavedTheme('midnight')).toBe('midnight');
       expect(reg.migrateSavedTheme('new-warm-paper')).toBe('new-warm-paper');
@@ -103,15 +104,15 @@ describe('theme-registry', () => {
     });
 
     it('null / undefined / 空串 → DEFAULT_THEME', () => {
-      expect(reg.migrateSavedTheme(null)).toBe('warm-paper');
-      expect(reg.migrateSavedTheme(undefined)).toBe('warm-paper');
-      expect(reg.migrateSavedTheme('')).toBe('warm-paper');
+      expect(reg.migrateSavedTheme(null)).toBe('swiss-grid');
+      expect(reg.migrateSavedTheme(undefined)).toBe('swiss-grid');
+      expect(reg.migrateSavedTheme('')).toBe('swiss-grid');
     });
 
     it('非法值 → DEFAULT_THEME', () => {
-      expect(reg.migrateSavedTheme('cyberpunk')).toBe('warm-paper');
-      expect(reg.migrateSavedTheme(42)).toBe('warm-paper');
-      expect(reg.migrateSavedTheme({})).toBe('warm-paper');
+      expect(reg.migrateSavedTheme('cyberpunk')).toBe('swiss-grid');
+      expect(reg.migrateSavedTheme(42)).toBe('swiss-grid');
+      expect(reg.migrateSavedTheme({})).toBe('swiss-grid');
     });
   });
 
@@ -131,21 +132,21 @@ describe('theme-registry', () => {
       });
     });
 
-    it('auto + 浅色 → { stored: auto, concrete: warm-paper }', () => {
+    it('auto + 浅色 → { stored: auto, concrete: swiss-grid }', () => {
       expect(reg.resolveSavedTheme('auto', false)).toEqual({
-        stored: 'auto', concrete: 'warm-paper',
+        stored: 'auto', concrete: 'swiss-grid',
       });
     });
 
     it('null + 浅色 → DEFAULT_THEME', () => {
       expect(reg.resolveSavedTheme(null, false)).toEqual({
-        stored: 'warm-paper', concrete: 'warm-paper',
+        stored: 'swiss-grid', concrete: 'swiss-grid',
       });
     });
 
     it('非法值 + 深色 → DEFAULT_THEME（不走 auto）', () => {
       expect(reg.resolveSavedTheme('nope', true)).toEqual({
-        stored: 'warm-paper', concrete: 'warm-paper',
+        stored: 'swiss-grid', concrete: 'swiss-grid',
       });
     });
   });
@@ -155,10 +156,11 @@ describe('theme-registry', () => {
       expect(reg.getThemeIds().sort()).toEqual(Object.keys(reg.THEMES).sort());
     });
 
-    it('getAllUIOptions 含 10 个主题 + auto', () => {
+    it('getAllUIOptions 含 11 个主题 + auto', () => {
       const opts = reg.getAllUIOptions();
-      expect(opts).toHaveLength(11);
+      expect(opts).toHaveLength(12);
       expect(opts.map(o => o.id).sort()).toContain('auto');
+      expect(opts.map(o => o.id).sort()).toContain('swiss-grid');
       expect(opts.map(o => o.id).sort()).toContain('warm-paper');
       opts.forEach(o => {
         expect(o).toHaveProperty('id');

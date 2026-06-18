@@ -41,18 +41,36 @@ state is not reset.
 
 - The observed Electron smoke marker resolved the active runtime home to the
   repository temporary directory, not to the user's real `.hanako`.
+- `npm run smoke:education` now writes a reusable isolated smoke environment:
+  `build/learnos-smoke-env.ps1` and `build/learnos-smoke-env.cmd`. Smoke
+  terminals must load one of these files before starting renderer or Electron
+  processes.
+- Direct server startup normalizes `HANA_HOME` to the resolved LearnOS runtime
+  home after legacy import resolution, so a pre-existing real legacy `HANA_HOME`
+  is not leaked to later server startup code.
+- A fresh GUI smoke was run with `build/learnos-smoke-env.ps1`, Vite renderer,
+  and Electron remote debugging. The Electron launch marker reported
+  `main-loaded` with `hanakoHome` resolved to
+  `build/learnos-smoke-home`, and `server-info.json` was written inside the
+  same temporary home.
+- The GUI smoke verified first-run onboarding page identity, non-blank render,
+  no framework overlay, no relevant console warnings/errors, and a click from
+  the LearnOS welcome screen into the name step. The welcome and name steps no
+  longer showed `HanaAgent` or `Hanako` as visible product text.
+- `npm run smoke:education:gui` is now the repeatable GUI gate for this path. It
+  prepares an isolated runtime home, starts the Vite renderer and Electron with
+  a dedicated CDP port, verifies the LearnOS onboarding welcome and name steps,
+  checks the launch marker runtime home, writes automated evidence to
+  `build/education-smoke-status.json`, and cleans up spawned processes.
 - The remaining risk is compatibility-path access or appearance, especially
-  default `.hanako` path computation and `agents/hanako` seeding inside the temp
-  home.
-- This is a documentation/spec blocker for routine GUI smoke automation, not
-  evidence that the user's real Hana data was reset.
+  default `.hanako` path computation and launch/update/mobile surfaces that
+  still need routine smoke coverage beyond the first-run onboarding path.
 
 ## Suspended Work
 
-- Add an isolated smoke helper that asserts resolved home paths before launch.
-- Rename first-run default seeded agent/content from `hanako` to a LearnOS
-  default, with legacy alias coverage.
-- Add tests that prove `LEARNOS_HOME` smoke does not stat, read, or write the
-  user's real `.hanako` unless legacy import is explicitly enabled.
+- Add broader tests that prove full desktop/server smoke does not stat, read, or
+  write the user's real `.hanako` unless legacy import is explicitly enabled.
 - Update launch diagnostics to label compatibility names clearly so temporary
-  `agents/hanako` does not look like production Hana state.
+  compatibility paths do not look like production Hana state.
+- Extend rendered smoke beyond onboarding into mobile access and settings/update
+  surfaces.

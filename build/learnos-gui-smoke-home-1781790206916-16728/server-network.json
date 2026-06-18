@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "mode": "loopback",
+  "listenHost": "127.0.0.1",
+  "listenPort": 55084,
+  "customRemote": {
+    "enabled": false,
+    "baseUrl": null,
+    "wsUrl": null
+  },
+  "createdAt": "2026-06-18T13:43:26.915Z",
+  "updatedAt": "2026-06-18T13:43:26.915Z"
+}

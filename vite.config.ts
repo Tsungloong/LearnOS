@@ -90,8 +90,7 @@ function injectCsp(): Plugin {
  *
  * 做法：在 HTML 处理前把旧 CSS link 替换成占位符，build 后再还原。
  */
-function preserveLegacyCss(): Plugin {
-  const CSS_PLACEHOLDER_RE = /<!--HANA_CSS:(.*?)-->/g;
+export function preserveLegacyCss(): Plugin {
   return {
     name: 'hana-preserve-legacy-css',
     enforce: 'pre',
@@ -101,32 +100,22 @@ function preserveLegacyCss(): Plugin {
         // 把 <link rel="stylesheet" href="..."> 替换成 HTML 注释占位符
         // 保留 id 等属性
         return html.replace(
-          /<link\s+rel="stylesheet"\s+href="([^"]+)"([^>]*)>/g,
-          (_match, href, rest) => `<!--HANA_CSS:${href}${rest}-->`
+          /<link\b(?=[^>]*\brel=["']stylesheet["'])(?=[^>]*\bhref=["'](?:styles\.css|themes\/[^"']+\.css)["'])[^>]*>/g,
+          (tag) => `<!--HANA_CSS:${tag}-->`
         );
       },
     },
   };
 }
 
-function restoreLegacyCss(): Plugin {
+export function restoreLegacyCss(): Plugin {
   return {
     name: 'hana-restore-legacy-css',
     enforce: 'post',
     transformIndexHtml: {
       order: 'post',
       handler(html) {
-        // 把占位符还原为 <link> 标签
-        return html.replace(
-          /<!--HANA_CSS:(.*?)-->/g,
-          (_match, content) => {
-            // content 是 "styles.css" 或 "themes/warm-paper.css" id="themeSheet"
-            const parts = content.split(/\s+/);
-            const href = parts[0];
-            const rest = parts.slice(1).join(' ');
-            return `<link rel="stylesheet" href="${href}"${rest ? ' ' + rest : ''}>`;
-          }
-        );
+        return html.replace(/<!--HANA_CSS:([\s\S]*?)-->/g, (_match, tag) => tag);
       },
     },
   };

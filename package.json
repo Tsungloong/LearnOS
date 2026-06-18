@@ -51,6 +51,8 @@
     "dist:linux": "npm run build:client && npm run build:server && electron-builder --linux AppImage deb",
     "test:education": "node scripts/test-education-matrix.mjs",
     "smoke:education": "node scripts/prepare-education-smoke.mjs",
+    "smoke:education:gui": "node scripts/run-learnos-gui-smoke.mjs",
+    "smoke:learnos:gui": "npm run smoke:education:gui",
     "rc:education": "node scripts/prepare-education-rc.mjs",
     "dist:win:education": "npm run rc:education && npm run dist:win",
     "test": "vitest run --exclude '**/.claude/**' --exclude '**/.cache/**' --exclude '**/dist/**' --exclude '**/dist-server/**' --exclude '**/dist-computer-use/**' --exclude '**/dist-sandbox/**'",

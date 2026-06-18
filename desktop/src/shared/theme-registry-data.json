@@ -1,7 +1,7 @@
 {
   "storageKey": "hana-theme",
-  "defaultTheme": "warm-paper",
-  "autoLightDefault": "warm-paper",
+  "defaultTheme": "swiss-grid",
+  "autoLightDefault": "swiss-grid",
   "autoDarkDefault": "midnight",
   "legacyThemeAliases": {
     "claude-design": "new-warm-paper"
@@ -16,6 +16,12 @@
     "i18nMode": "settings.appearance.autoMode"
   },
   "themes": {
+    "swiss-grid": {
+      "cssPath": "themes/swiss-grid.css",
+      "backgroundColor": "#FFFFFF",
+      "i18nName": "settings.appearance.swissGrid",
+      "i18nMode": "settings.appearance.swissGridMode"
+    },
     "warm-paper": {
       "cssPath": "themes/warm-paper.css",
       "backgroundColor": "#F8F4ED",

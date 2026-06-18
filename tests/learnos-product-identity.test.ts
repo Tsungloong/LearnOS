@@ -49,4 +49,12 @@ describe("LearnOS product identity", () => {
     expect(pkg.scripts["install:local"]).toContain("/Applications/LearnOS.app");
     expect(pkg.scripts["install:local"]).not.toContain("dist/mac-arm64/HanaAgent.app");
   });
+
+  it("uses a LearnOS default first-run agent while keeping the compatible hanako yuan", () => {
+    const template = fs.readFileSync(path.join(process.cwd(), "lib", "config.example.yaml"), "utf-8");
+
+    expect(template).toMatch(/name:\s+LearnOS/);
+    expect(template).toMatch(/yuan:\s+hanako/);
+    expect(template).not.toMatch(/name:\s+Hanako/);
+  });
 });

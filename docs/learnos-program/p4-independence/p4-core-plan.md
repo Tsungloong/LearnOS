@@ -129,7 +129,9 @@ Minimum gates before calling P4-core complete:
 - `npm run test:education`
 - `npm run build:client`
 - `npm run build:server`
-- smoke run of desktop app
+- automated GUI/CDP smoke gate through `npm run smoke:education:gui`, with
+  `automatedStatus` and `sourceOfTruth: automated-gui-cdp` written to
+  `build/education-smoke-status.json`
 - compatibility tests for old plugin manifests and old data directory
 
 ## Current Root Verification
@@ -148,8 +150,36 @@ Before promotion, the cutout passed these automated gates:
 - Electron smoke: `desktop-launch/launch-marker.json` reached `main-loaded`
 
 The Electron smoke used a temporary `LEARNOS_HOME` and preserved `HANA_HOME` as
-a compatibility alias for the spawned server.
+a compatibility alias for the spawned server. It is now historical baseline
+evidence; the current repeatable GUI evidence is `npm run smoke:education:gui`
+with automated status written to `build/education-smoke-status.json`.
+
+After the runtime-home, first-run, branding, and locale cleanup pass, the P4
+core contract now also includes:
+
+- isolated runtime home preparation through `npm run smoke:education`
+- automated GUI/CDP onboarding smoke through `npm run smoke:education:gui`
+- first-run default workspace seeding under `learnos/LearnOS`, with legacy
+  `hanako` repair coverage
+- visible LearnOS identity coverage for onboarding, splash, mobile shell, and
+  locale product labels
+- RC generation that treats `automatedStatus` from the GUI smoke status file as
+  release verification evidence while still preserving the manual teaching
+  checklist for deeper workflow sign-off
 
 Post-promotion verification, retired content, compatibility carryovers, and
 suspended issues are tracked in:
 `docs/learnos-program/p4-independence/p4-root-promotion-report.md`.
+
+## Remaining Completion Gates
+
+P4-core should not be called fully complete until these are closed:
+
+- full manual teaching workflow smoke beyond onboarding
+- installer/signing/publish metadata decision for the LearnOS release target
+- packaged server/CLI wrapper identity now emits `learnos`/`learnos-server`
+  primary entries and keeps `hana`/`hana-server` aliases; desktop packaged
+  launch and Windows install self-check are LearnOS-first with Hana fallback,
+  and the remaining work is a full installer/signing/publish run
+- final documentation pass for README, plugin docs, diagnostics, and
+  launch/update/installer copy

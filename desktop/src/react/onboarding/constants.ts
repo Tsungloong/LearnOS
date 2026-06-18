@@ -7,7 +7,7 @@ import type { ProviderPreset } from '../utils/provider-presets';
 
 export type { ProviderPreset } from '../utils/provider-presets';
 
-export const AGENT_ID = 'hanako';
+export const AGENT_ID = 'learnos';
 export const TOTAL_STEPS = 7;
 
 export const LOCALES = [
@@ -24,7 +24,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
 ];
 
 export const OB_THEMES = [
-  'warm-paper', 'midnight', 'auto', 'high-contrast', 'grass-aroma',
+  'swiss-grid', 'midnight', 'auto', 'warm-paper', 'high-contrast', 'grass-aroma',
   'contemplation', 'absolutely', 'delve', 'deep-think',
 ] as const;
 
