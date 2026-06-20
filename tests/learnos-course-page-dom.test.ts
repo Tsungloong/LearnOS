@@ -50,7 +50,6 @@ describe("LearnOS course knowledge page", () => {
       if (url.includes("/sidecar")) return okJson({ state: { events: [] } });
       if (url.includes("/reflection")) return okJson({ reflection: { abilities: [], reasonChain: [], boundary: {} } });
       if (url.includes("/memory")) return okJson({ ok: true, items: [] });
-      if (url.includes("/teacher-templates")) return okJson({ root: "templates", templates: [] });
       return okJson({ ok: true });
     });
 
@@ -283,7 +282,6 @@ describe("LearnOS course knowledge page", () => {
       if (url.includes("/sidecar")) return okJson({ state: { events: [] } });
       if (url.includes("/reflection")) return okJson({ reflection: { abilities: [], reasonChain: [], boundary: {} } });
       if (url.includes("/memory")) return okJson({ ok: true, items: [] });
-      if (url.includes("/teacher-templates")) return okJson({ root: "templates", templates: [] });
       return okJson({ ok: true });
     });
 

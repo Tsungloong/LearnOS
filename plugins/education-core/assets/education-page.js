@@ -7,15 +7,6 @@
     assessment: "记录评估",
     "resource-pack": "生成资源建议",
   };
-  const TEACHER_CARDS = [
-    ["yan", "砚", "审题拆题", "把复杂问题拆成可执行步骤，适合大题、项目和长链路。"],
-    ["heng", "衡", "评估纠错", "指出掌握差异、易错点和证据不足处。"],
-    ["lan", "岚", "类比图解", "把抽象概念转成图像化解释和类比。"],
-    ["qi", "启", "微练习", "生成小题、即时反馈和下一轮检查。"],
-    ["zhou", "舟", "项目实操", "把知识点落到代码、项目和真实任务里。"],
-    ["deng", "灯", "复盘日志", "引导阶段总结、自我反思和学习记录。"],
-    ["yu", "隅", "对抗审查", "提出反例、边界和容易忽略的问题。"],
-  ];
 
   function byId(id) {
     return document.getElementById(id);
@@ -514,43 +505,8 @@
     ].join("");
   }
 
-  let teacherTemplateRoot = "";
   let initialSessionSyncDone = false;
   let latestCourseSourceRefs = [];
-
-  function renderTeacherTemplateCards(templatesData) {
-    const templates = Array.isArray(templatesData && templatesData.templates) ? templatesData.templates : [];
-    return TEACHER_CARDS.map(([templateId, name, role]) => {
-      const match = templates.find((item) => item && item.id === templateId) || null;
-      const pathText = match && match.path ? match.path : (teacherTemplateRoot ? teacherTemplateRoot + "/" + templateId : templateId);
-      const status = match && match.compatible ? "原版角色规格完整" : "模板文件待检查";
-      return [
-        '<article class="education-teacher-card">',
-        '<div class="education-teacher-card__name">' + escapeHtml(name) + "</div>",
-        '<div class="education-teacher-card__role">subagent: ' + escapeHtml(role) + "</div>",
-        '<div class="education-teacher-card__files">' + escapeHtml(status) + "</div>",
-        '<code class="education-teacher-card__path">' + escapeHtml(pathText) + "</code>",
-        "</article>",
-      ].join("");
-    }).join("");
-  }
-
-  function renderTeachers(templatesData) {
-    return renderTeacherTemplateCards(templatesData);
-    const templates = Array.isArray(templatesData && templatesData.templates) ? templatesData.templates : [];
-    return TEACHER_CARDS.map(([templateId, name, role, copy]) => {
-      const match = templateId ? templates.find((item) => item && item.id === templateId) : null;
-      return [
-      '<article class="education-teacher-card">',
-      '<div class="education-teacher-card__name">' + escapeHtml(name) + "</div>",
-      '<div class="education-teacher-card__role">' + escapeHtml(role) + "</div>",
-      "<p>" + escapeHtml(copy) + "</p>",
-      '<div class="education-teacher-card__files">config.yaml · identity.md · ishiki.md · public-ishiki.md · description.md · pinned.md</div>',
-      match ? '<div class="education-teacher-card__files">' + escapeHtml(match.id) + (match.compatible ? " · 原版规格完整" : " · 文件待补齐") + "</div>" : "",
-      "</article>",
-    ].join("");
-    }).join("");
-  }
 
   function controlValue(id, fallback) {
     const node = byId(id);
@@ -937,31 +893,6 @@
     });
   }
 
-  function bindTeacherActions() {
-    const button = byId("education-open-teacher-folder");
-    if (!button || button.dataset.bound === "true") return;
-    button.dataset.bound = "true";
-    button.addEventListener("click", function () {
-      let opener = window.platform || window.hana;
-      try {
-        opener = opener || (window.parent && (window.parent.platform || window.parent.hana));
-      } catch {
-        opener = opener || null;
-      }
-      if (teacherTemplateRoot && opener && typeof opener.openFolder === "function") {
-        Promise.resolve(opener.openFolder(teacherTemplateRoot)).then(() => {
-          setActionStatus("已请求打开角色模板目录", "success");
-        }).catch((error) => {
-          setActionStatus("无法直接打开目录：" + (error && error.message ? error.message : String(error)), "error");
-          setStatusLine("角色模板目录：" + teacherTemplateRoot);
-        });
-        return;
-      }
-      setActionStatus("当前环境不能直接打开目录，已显示模板路径", "neutral");
-      setStatusLine("角色模板目录：" + (teacherTemplateRoot || "plugins/education-core/agent-templates"));
-    });
-  }
-
   function bindMemoryActions(base) {
     const refresh = byId("education-refresh-memory");
     if (!refresh || refresh.dataset.bound === "true") return;
@@ -1070,7 +1001,6 @@
       fetchJson(apiUrl(base, "/resource-packs", { studentId: INTERNAL_STUDENT_ID })),
       fetchJson(apiUrl(base, "/sidecar", { studentId: INTERNAL_STUDENT_ID })),
       fetchJson(apiUrl(base, "/reflection", { studentId: INTERNAL_STUDENT_ID })),
-      fetchJson(apiUrl(base, "/teacher-templates")),
     ]);
     const memoryResult = await fetchJson(apiUrl(base, "/memory", { studentId: INTERNAL_STUDENT_ID }))
       .then((data) => ({ ok: true, data }))
@@ -1082,8 +1012,6 @@
     const resourcePacks = results[3];
     const sidecar = results[4];
     const reflection = results[5];
-    const teacherTemplates = results[6];
-    teacherTemplateRoot = teacherTemplates && teacherTemplates.root ? teacherTemplates.root : "";
 
     setMetric("education-stat-profile", Array.isArray(profile && profile.profile && profile.profile.current && profile.profile.current.dimensions) ? profile.profile.current.dimensions.length : 0);
     setMetric("education-stat-paths", Array.isArray(paths && paths.items) ? paths.items.length : 0);
@@ -1100,7 +1028,6 @@
     setSection("education-resource-packs-section", renderResourcePacks(resourcePacks));
     setSection("education-events-section", renderEvents(sidecar));
     setSection("education-reflection-section", renderReflection(reflection));
-    setSection("education-teachers-section", renderTeachers(teacherTemplates));
     setSection("education-memory-section", memoryResult.ok ? renderMemory(memoryResult.data) : renderMemoryError(memoryResult.error));
     applySidecarState(sidecar);
     bindStrategyActions(base);
@@ -1211,36 +1138,102 @@
     return basename ? basename.replace(/\.[^.]+$/, "") : kind;
   }
 
-  function sourceRefFromCourseFile(file) {
+  function normalizeCourseFile(file) {
     if (!file) return null;
     const path = compact(file.filePath || file.path, "");
+    if (!path) return null;
     return {
-      sourceId: compact(file.sourceId || file.id || path, path || "course-source"),
-      filePath: path,
+      id: compact(file.id || file.sourceId || path, path),
+      path,
       title: visibleCourseFileTitle(file),
-      chapterId: file.chapterId || null,
       kind: file.kind || "reference",
-      grounding: file.grounding || (file.kind === "note" ? "note" : "course"),
+      chapterId: file.chapterId || null,
+      topics: Array.isArray(file.topics) ? file.topics : [],
+      noteSummary: file.noteSummary || null,
       excerpt: compact(file.excerpt || file.noteSummary || file.title, ""),
-      confidence: Math.max(0, Math.min(1, Number(file.confidence || 0.82))),
+      grounding: file.grounding || null,
+      confidence: file.confidence,
     };
   }
 
-  function courseSourceRefsFromIndex(index) {
+  function sourceRefFromCourseFile(file) {
+    const normalized = normalizeCourseFile(file);
+    if (!normalized) return null;
+    const path = normalized.path;
+    return {
+      sourceId: normalized.id,
+      filePath: path,
+      title: normalized.title,
+      chapterId: normalized.chapterId,
+      kind: normalized.kind,
+      grounding: normalized.grounding || (normalized.kind === "note" ? "note" : "course"),
+      excerpt: normalized.excerpt,
+      confidence: Math.max(0, Math.min(1, Number(normalized.confidence || 0.82))),
+    };
+  }
+
+  function scoreCourseFile(file, topic) {
+    const query = compact(topic, "").toLowerCase();
+    if (!query) return 0.1;
+    const haystack = [
+      file.title,
+      file.chapterId,
+      file.excerpt,
+      ...(Array.isArray(file.topics) ? file.topics : []),
+    ].join(" ").toLowerCase();
+    if (haystack.includes(query)) return file.kind === "note" ? 1 : 0.85;
+    const tokens = query.split(/[\s,，、；;:：\-]+/).filter((token) => token.length >= 2);
+    const matched = tokens.filter((token) => haystack.includes(token)).length;
+    return matched > 0 ? Math.min(0.7, matched / Math.max(tokens.length, 1)) : 0;
+  }
+
+  function generalSupplementSourceRef(topic) {
+    const label = compact(topic, "当前主题");
+    return {
+      sourceId: "general-supplement",
+      filePath: "",
+      title: label + " 通用补充",
+      chapterId: null,
+      kind: "reference",
+      grounding: "general_supplement",
+      excerpt: "未在当前课程材料中找到足够强的匹配，只能作为通用补充材料，不能假装来自课程资料。",
+      confidence: 0.25,
+    };
+  }
+
+  function courseSourceRefsFromIndex(index, topic) {
     const explicitRefs = Array.isArray(index && index.sourceRefs) ? index.sourceRefs : [];
     if (explicitRefs.length) return explicitRefs.slice(0, 3);
+    const sourcePolicy = index && index.course && index.course.sourcePolicy ? index.course.sourcePolicy : {};
+    const maxRefs = Math.max(1, Math.min(5, Number(sourcePolicy.maxSourceRefsPerResource || 3)));
+    const allowGeneralSupplement = sourcePolicy.allowGeneralSupplement !== false;
+    const normalizedFiles = [];
     const chapters = Array.isArray(index && index.chapters) ? index.chapters : [];
-    const refs = [];
-    chapters.some((chapter) => {
-      const files = Array.isArray(chapter.files) ? chapter.files : [];
-      files.some((file) => {
-        const ref = sourceRefFromCourseFile(file);
-        if (ref && ref.filePath) refs.push(ref);
-        return refs.length >= 3;
+    chapters.forEach((chapter) => {
+      const chapterFiles = Array.isArray(chapter.files) ? chapter.files : [];
+      chapterFiles.forEach((file) => {
+        const normalized = normalizeCourseFile({
+          ...file,
+          chapterId: file && file.chapterId || chapter && chapter.chapter && chapter.chapter.id || null,
+          topics: Array.isArray(file && file.topics) && file.topics.length ? file.topics : chapter && chapter.topics,
+          noteSummary: file && file.noteSummary || chapter && chapter.noteSummary,
+        });
+        if (normalized) normalizedFiles.push(normalized);
       });
-      return refs.length >= 3;
     });
-    return refs;
+    const scored = normalizedFiles
+      .map((file) => ({ file, score: scoreCourseFile(file, topic) }))
+      .filter((item) => item.score >= 0.5)
+      .sort((a, b) => {
+        const noteDelta = Number(b.file.kind === "note") - Number(a.file.kind === "note");
+        return noteDelta || b.score - a.score || a.file.path.localeCompare(b.file.path);
+      });
+    if (scored.length === 0) return allowGeneralSupplement ? [generalSupplementSourceRef(topic)] : [];
+    return scored.slice(0, maxRefs).map((item) => ({
+      ...sourceRefFromCourseFile(item.file),
+      confidence: item.score,
+      verified: true,
+    }));
   }
 
   function renderLearnOSChoiceResult(result) {
@@ -1296,10 +1289,11 @@
     const root = byId("learnos-course-workspace");
     if (!root) return;
     const index = payload && payload.index ? payload.index : {};
+    const payloadFromControls = payloadFromForm();
     latestCourseSourceRefs = courseSourceRefsFromIndex({
       ...index,
       sourceRefs: payload && payload.sourceRefs,
-    });
+    }, payloadFromControls.topic || payloadFromControls.courseGoal || "");
     const course = index.course || {};
     const coverage = index.coverage || {};
     const chapters = Array.isArray(index.chapters) ? index.chapters : [];
@@ -1356,11 +1350,15 @@
         discipline: "\u8ba1\u7b97\u673a\u4e0e\u4eba\u5de5\u667a\u80fd",
         chapters: [
           { id: "01-foundations", title: "\u667a\u80fd\u4f53\u57fa\u7840", objectives: [], prerequisites: [] },
+          { id: "02-representation", title: "\u77e5\u8bc6\u8868\u793a\u4e0e\u7279\u5f81", objectives: [], prerequisites: [] },
         ],
       },
       files: [
         { path: "chapters/01-foundations/jian.md", content: "# \u7b14\u8bb0\n\u5b66\u751f\u5bb9\u6613\u6df7\u6dc6\u667a\u80fd\u4f53\u3001\u73af\u5883\u548c\u4efb\u52a1\u8fb9\u754c\u3002" },
         { path: "chapters/01-foundations/lecture.md", content: "# \u667a\u80fd\u4f53\u8bb2\u4e49\n\u667a\u80fd\u4f53\u9700\u8981\u611f\u77e5\u73af\u5883\u5e76\u9009\u62e9\u52a8\u4f5c\u3002" },
+        { path: "chapters/02-representation/jian.md", content: "# \u7b14\u8bb0\n\u77e5\u8bc6\u8868\u793a\u4f1a\u5f71\u54cd\u63a8\u7406\u548c\u5b66\u4e60\u6548\u679c\u3002" },
+        { path: "chapters/02-representation/lecture.md", content: "# \u77e5\u8bc6\u8868\u793a\u8bb2\u4e49\n\u7b26\u53f7\u3001\u5411\u91cf\u548c\u7279\u5f81\u5de5\u7a0b\u90fd\u662f\u5e38\u89c1\u8868\u793a\u65b9\u5f0f\u3002" },
+        { path: "chapters/02-representation/exercises.md", content: "# \u8868\u793a\u7ec3\u4e60\n\u6bd4\u8f83\u4e24\u79cd\u77e5\u8bc6\u8868\u793a\u5bf9\u63a8\u7406\u4efb\u52a1\u7684\u5f71\u54cd\u3002" },
       ],
     });
     renderLearnOSCourseKnowledge(data);
@@ -1407,7 +1405,6 @@
     bindSessionSync(base);
     bindControlActions(base);
     bindSuggestionActions(base);
-    bindTeacherActions();
     bindMemoryActions(base);
 
     try {
@@ -1435,6 +1432,10 @@
       type: "hana.ready",
     }, "*");
     window.parent.postMessage({ type: "ready" }, "*");
+  }
+
+  if (window.__LEARNOS_TEST_HOOKS__ === true) {
+    return;
   }
 
   if (document.readyState === "loading") {

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { getYuanVisual } from '../../../../shared/yuan-visuals.ts';
 
 const DEFAULT_NAME = 'LearnOS';
 const GOETHE_SPLASH_LINES = [
@@ -9,7 +8,6 @@ const GOETHE_SPLASH_LINES = [
 ];
 
 export function SplashApp() {
-  const [avatarSrc, setAvatarSrc] = useState('assets/Hanako.png');
   const [text, setText] = useState('');
   const [switching, setSwitching] = useState(false);
   const linesRef = useRef<string[]>([]);
@@ -29,21 +27,7 @@ export function SplashApp() {
 
       try {
         const hana = window.hana;
-        const [avatarPath, splashInfo] = await Promise.all([
-          hana?.getAvatarPath?.('agent'),
-          hana?.getSplashInfo?.(),
-        ]);
-
-        if (avatarPath && window.platform?.getFileUrl) {
-          const base = window.platform.getFileUrl(avatarPath);
-          if (base) {
-            setAvatarSrc(`${base}?t=${Date.now()}`);
-          } else if (splashInfo?.yuan) {
-            setAvatarSrc(`assets/${getYuanVisual(splashInfo.yuan).avatar}`);
-          }
-        } else if (splashInfo?.yuan) {
-          setAvatarSrc(`assets/${getYuanVisual(splashInfo.yuan).avatar}`);
-        }
+        const splashInfo = await hana?.getSplashInfo?.();
 
         if (splashInfo?.agentName) name = splashInfo.agentName;
         if (splashInfo?.locale?.startsWith('en')) locale = 'en';
@@ -81,12 +65,6 @@ export function SplashApp() {
 
   return (
     <div className="splash-container">
-      <img
-        className="splash-avatar"
-        src={avatarSrc}
-        alt=""
-        draggable={false}
-      />
       <div className="splash-text-row">
         <p className={`splash-text${switching ? ' switching' : ''}`}>{text}</p>
       </div>

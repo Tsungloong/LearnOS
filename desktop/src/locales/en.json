@@ -2,7 +2,7 @@
   "cover": {
     "make": "Add cover",
     "agentGenerate": {
-      "beautifyDisabled": "Enable 小花美术 in the main agent's tool settings first.",
+      "beautifyDisabled": "Enable LearnOS 美术 in the main agent's tool settings first.",
       "defaultModelMissing": "Configure a default image model in settings first.",
       "defaultModelInvalid": "The default image model is unavailable. Reconfigure it in settings.",
       "imageGenUnavailable": "The image generation tool is disabled. Enable it in settings first.",
@@ -11,9 +11,9 @@
       "label": "Agent generate"
     },
     "gallery": {
-      "title": "Hana Gallery",
+      "title": "LearnOS Gallery",
       "upload": "Upload your own",
-      "close": "Close Hana Gallery"
+      "close": "Close LearnOS Gallery"
     }
   },
   "selection": {
@@ -25,7 +25,7 @@
     "openFullSession": "Open full chat",
     "waitingReply": "Waiting for reply...",
     "attachImage": "Add image",
-    "serviceUnavailable": "Could not connect to Hana service",
+    "serviceUnavailable": "Could not connect to LearnOS service",
     "createSessionFailed": "Failed to create chat",
     "sendFailed": "Send failed"
   },
@@ -1135,7 +1135,7 @@
             "summary": "Let the agent create scheduled notifications and plugin actions"
           },
           "beautify": {
-            "label": "小花美术",
+            "label": "LearnOS 美术",
             "summary": "Let the agent generate document covers and aesthetic enhancements"
           },
           "browser": {
@@ -1232,7 +1232,7 @@
       "lanToggle": "Allow LAN devices",
       "lanHint": "Allow phones and computers on the same LAN to reach this LearnOS Server",
       "port": "Fixed Port",
-      "portHint": "Used by bookmarks and QR codes. Restart Hana after changing it",
+      "portHint": "Used by bookmarks and QR codes. Restart LearnOS after changing it",
       "mobileUrl": "Mobile URL",
       "mobileUrlLanHint": "Open this address in the phone browser",
       "mobileUrlLocalHint": "Only this computer can connect until LAN access is enabled",
@@ -1245,7 +1245,7 @@
       "noLanAddresses": "No LAN address found",
       "qrCode": "QR Code",
       "qrCodeHint": "Scan to open the PWA",
-      "restartRequired": "Port change saved. Restart Hana to apply it",
+      "restartRequired": "Port change saved. Restart LearnOS to apply it",
       "saveNetwork": "Save Access Settings",
       "mobileKeys": "Mobile Keys",
       "generateMobileKey": "Generate Mobile Access Key",
@@ -1270,16 +1270,16 @@
       "remoteServerKeyHint": "Enter the computer access key generated on that server",
       "remoteServerConnected": "LAN server connected",
       "remoteServerFailed": "Connection failed",
-      "remoteConnection": "Connected to Remote Hana",
-      "remoteConnectionDesc": "Local account, password, LAN switches, and access keys in Access & Devices belong only to the local Hana instance.",
+      "remoteConnection": "Connected to Remote LearnOS",
+      "remoteConnectionDesc": "Local account, password, LAN switches, and access keys in Access & Devices belong only to the local LearnOS instance.",
       "remoteConnectionName": "Connection Name",
       "remoteConnectionKind": "Connection Type",
       "remoteConnectionUrl": "Server URL",
       "remoteConnectionUnknown": "Unknown",
-      "remoteLocalOnlyNote": "Switch back to local Hana before managing this computer's LAN access, device keys, or local account.",
-      "returnToLocal": "Return to Local Hana",
-      "returnedToLocal": "Returned to local Hana",
-      "localConnectionUnavailable": "Local Hana connection is not ready",
+      "remoteLocalOnlyNote": "Switch back to local LearnOS before managing this computer's LAN access, device keys, or local account.",
+      "returnToLocal": "Return to Local LearnOS",
+      "returnedToLocal": "Returned to local LearnOS",
+      "localConnectionUnavailable": "Local LearnOS connection is not ready",
       "pairedDevices": "Paired Devices",
       "noDevices": "No paired devices",
       "revoke": "Revoke",

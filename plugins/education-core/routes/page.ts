@@ -252,7 +252,6 @@ export default function registerEducationPage(app: any, ctx: any) {
         <button class="education-tab" data-education-nav="education-panel-resource-packs" aria-current="false">资源建议</button>
         <button class="education-tab" data-education-nav="education-panel-events" aria-current="false">事件流</button>
         <button class="education-tab" data-education-nav="education-panel-memory" aria-current="false">记忆管理</button>
-        <button class="education-tab" data-education-nav="education-panel-teachers" aria-current="false">角色模板</button>
       </nav>
 
       <section class="education-panels">
@@ -317,16 +316,6 @@ export default function registerEducationPage(app: any, ctx: any) {
           <div id="education-memory-section" class="education-loading">正在读取 /memory...</div>
         </article>
 
-        <article id="education-panel-teachers" class="education-panel">
-          <div class="education-panel__header">
-            <div>
-              <h2 class="education-panel__title">角色模板库</h2>
-              <p class="education-panel__hint">沿用角色规格，作为工作流和协作智能体的教育角色模板。</p>
-            </div>
-            <button type="button" class="education-button" id="education-open-teacher-folder">打开模板目录</button>
-          </div>
-          <div id="education-teachers-section" class="education-teacher-grid"></div>
-        </article>
       </section>
     </div>
   </main>

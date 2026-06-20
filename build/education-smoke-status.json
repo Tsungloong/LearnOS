@@ -1,23 +1,23 @@
 {
-  "generatedAt": "2026-06-18T13:48:06.960Z",
+  "generatedAt": "2026-06-18T15:41:13.756Z",
   "automatedStatus": "passed",
   "sourceOfTruth": "automated-gui-cdp",
   "automation": {
     "script": "scripts/run-learnos-gui-smoke.mjs",
-    "startedAt": "2026-06-18T13:47:53.397Z",
-    "finishedAt": "2026-06-18T13:48:06.960Z",
-    "cdpPort": 19509,
-    "rendererPort": 19508,
-    "serverPort": 19510,
+    "startedAt": "2026-06-18T15:41:00.994Z",
+    "finishedAt": "2026-06-18T15:41:13.756Z",
+    "cdpPort": 46151,
+    "rendererPort": 46150,
+    "serverPort": 46152,
     "pids": [
-      15272,
-      22584
+      32700,
+      23884
     ],
     "cleanupNote": "smoke home removed"
   },
   "runtimeIsolation": {
-    "learnosHome": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-home-1781790473398-1880",
-    "hanaHome": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-home-1781790473398-1880",
+    "learnosHome": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-home-1781797260994-29888",
+    "hanaHome": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-home-1781797260994-29888",
     "realLegacyHome": "C:\\Users\\Li\\.hanako",
     "legacyImportEnabled": false,
     "realLegacyHomeSnapshot": {
@@ -31,13 +31,13 @@
     {
       "id": "renderer-ready",
       "status": "passed",
-      "evidence": "http://127.0.0.1:19508/onboarding.html",
+      "evidence": "http://127.0.0.1:46150/onboarding.html",
       "notes": ""
     },
     {
       "id": "electron-cdp-target",
       "status": "passed",
-      "evidence": "http://127.0.0.1:19508/onboarding.html",
+      "evidence": "http://127.0.0.1:46150/onboarding.html",
       "notes": ""
     },
     {

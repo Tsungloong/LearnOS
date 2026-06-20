@@ -10,6 +10,7 @@ const SMOKE_STATUS_PATH = path.join(BUILD_DIR, "education-smoke-status.json");
 const RC_PATH = path.join(BUILD_DIR, "education-release-candidate.md");
 const SMOKE_SCRIPT = path.join(ROOT, "scripts", "prepare-education-smoke.mjs");
 const RC_SCRIPT = path.join(ROOT, "scripts", "prepare-education-rc.mjs");
+const GUI_SMOKE_GATE_SCRIPT = path.join(ROOT, "scripts", "assert-education-gui-smoke.mjs");
 
 const restoreActions: Array<() => void> = [];
 
@@ -42,7 +43,50 @@ describe("LearnOS compatibility release contract", () => {
     expect(pkg.scripts["smoke:education:gui"]).toContain("scripts/run-learnos-gui-smoke.mjs");
     expect(pkg.scripts["rc:education"]).toContain("scripts/prepare-education-rc.mjs");
     expect(pkg.scripts["dist:win:education"]).toContain("npm run rc:education");
+    expect(pkg.scripts["dist:win:education"]).toContain("scripts/assert-education-gui-smoke.mjs");
     expect(pkg.scripts["dist:win:education"]).toContain("npm run dist:win");
+  });
+
+  it("fails Windows education packaging unless automated GUI smoke passed from CDP", () => {
+    const tempBuildDir = fs.mkdtempSync(path.join(BUILD_DIR, "education-gui-gate-contract-"));
+    const tempSmokeStatusPath = path.join(tempBuildDir, "education-smoke-status.json");
+    restoreActions.push(() => {
+      fs.rmSync(tempBuildDir, { recursive: true, force: true });
+    });
+    const gateEnv = { LEARNOS_GUI_SMOKE_STATUS_PATH: tempSmokeStatusPath };
+
+    fs.rmSync(tempSmokeStatusPath, { force: true });
+    expect(() => runNodeScript(GUI_SMOKE_GATE_SCRIPT, gateEnv)).toThrowError(/run npm run smoke:education:gui/i);
+
+    fs.writeFileSync(
+      tempSmokeStatusPath,
+      `${JSON.stringify({
+        automatedStatus: EDUCATION_SMOKE_STATUS.BLOCKED,
+        sourceOfTruth: "automated-gui-cdp",
+      }, null, 2)}\n`,
+      "utf-8",
+    );
+    expect(() => runNodeScript(GUI_SMOKE_GATE_SCRIPT, gateEnv)).toThrowError(/automatedStatus must be "passed"/i);
+
+    fs.writeFileSync(
+      tempSmokeStatusPath,
+      `${JSON.stringify({
+        automatedStatus: EDUCATION_SMOKE_STATUS.PASSED,
+        sourceOfTruth: "manual-checklist",
+      }, null, 2)}\n`,
+      "utf-8",
+    );
+    expect(() => runNodeScript(GUI_SMOKE_GATE_SCRIPT, gateEnv)).toThrowError(/sourceOfTruth must be "automated-gui-cdp"/i);
+
+    fs.writeFileSync(
+      tempSmokeStatusPath,
+      `${JSON.stringify({
+        automatedStatus: EDUCATION_SMOKE_STATUS.PASSED,
+        sourceOfTruth: "automated-gui-cdp",
+      }, null, 2)}\n`,
+      "utf-8",
+    );
+    expect(runNodeScript(GUI_SMOKE_GATE_SCRIPT, gateEnv)).toContain("Automated GUI smoke gate passed");
   });
 
   it("keeps the manual smoke checklist aligned to the conversation-bound education loop", () => {

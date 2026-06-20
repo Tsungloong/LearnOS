@@ -24,6 +24,24 @@ const DEFAULT_AGENT_ID = "learnos";
 const LEGACY_DEFAULT_AGENT_ID = "hanako";
 const DEFAULT_AGENT_NAME = "LearnOS";
 const DEFAULT_AGENT_YUAN = "hanako";
+const INITIAL_TEACHER_AGENT_ORDER = [LEGACY_DEFAULT_AGENT_ID, "butter", "ming", DEFAULT_AGENT_ID];
+const EDUCATION_ROLE_TEMPLATE_SEEDS = [
+  { templateId: "yan", agentId: "education-yan" },
+  { templateId: "heng", agentId: "education-heng" },
+  { templateId: "lan", agentId: "education-lan" },
+  { templateId: "qi", agentId: "education-qi" },
+  { templateId: "zhou", agentId: "education-zhou" },
+  { templateId: "deng", agentId: "education-deng" },
+  { templateId: "yu", agentId: "education-yu" },
+];
+const EDUCATION_ROLE_CARD_FILES = [
+  "config.yaml",
+  "identity.md",
+  "ishiki.md",
+  "public-ishiki.md",
+  "description.md",
+  "pinned.md",
+];
 
 export interface InvalidAgentDirReport {
   id: string;
@@ -115,19 +133,15 @@ export function ensureFirstRun(hanakoHome, productDir): FirstRunReport {
     syncSkills(skillsSrc, skillsDst);
   }
 
+  seedEducationRoleAgents(agentsDir, productDir, validAgentIds);
+
   touchIfMissing(path.join(hanakoHome, "user", USER_PROFILE_FILENAME));
   for (const agentId of validAgentIds) {
     touchIfMissing(path.join(agentsDir, agentId, "pinned.md"));
   }
 
   const prefsPath = path.join(hanakoHome, "user", "preferences.json");
-  if (!fs.existsSync(prefsPath)) {
-    fs.writeFileSync(
-      prefsPath,
-      JSON.stringify({ primaryAgent: choosePrimaryAgent(validAgentIds) }, null, 2) + "\n",
-      "utf-8",
-    );
-  }
+  writeFirstRunPreferences(prefsPath, validAgentIds);
 
   return { invalidAgentDirs, repairedDefaultAgent, defaultConfigBackupPath };
 }
@@ -154,6 +168,44 @@ function choosePrimaryAgent(validAgentIds: Set<string>): string {
   if (validAgentIds.has(DEFAULT_AGENT_ID)) return DEFAULT_AGENT_ID;
   if (validAgentIds.has(LEGACY_DEFAULT_AGENT_ID)) return LEGACY_DEFAULT_AGENT_ID;
   return Array.from(validAgentIds)[0] || DEFAULT_AGENT_ID;
+}
+
+function writeFirstRunPreferences(prefsPath, validAgentIds: Set<string>) {
+  const prefs = readPreferences(prefsPath);
+  if (!prefs.primaryAgent) {
+    prefs.primaryAgent = choosePrimaryAgent(validAgentIds);
+  }
+  prefs.agentOrder = mergeAgentOrder(prefs.agentOrder, validAgentIds);
+  fs.writeFileSync(prefsPath, JSON.stringify(prefs, null, 2) + "\n", "utf-8");
+}
+
+function readPreferences(prefsPath) {
+  if (!fs.existsSync(prefsPath)) return {};
+
+  try {
+    return JSON.parse(fs.readFileSync(prefsPath, "utf-8")) || {};
+  } catch (err) {
+    log.warn(`preferences.json is unreadable during first-run; rewriting defaults: ${err?.message || String(err)}`);
+    return {};
+  }
+}
+
+function mergeAgentOrder(existingOrder, validAgentIds: Set<string>): string[] {
+  const valid = validAgentIds;
+  const next: string[] = [];
+  const push = (agentId) => {
+    if (!valid.has(agentId) || next.includes(agentId)) return;
+    next.push(agentId);
+  };
+
+  for (const agentId of INITIAL_TEACHER_AGENT_ORDER) push(agentId);
+  if (Array.isArray(existingOrder)) {
+    for (const agentId of existingOrder) push(agentId);
+  }
+  for (const seed of EDUCATION_ROLE_TEMPLATE_SEEDS) push(seed.agentId);
+  for (const agentId of valid) push(agentId);
+
+  return next;
 }
 
 function backupUnreadableDefaultConfig(agentsDir, agentId): string {
@@ -248,6 +300,43 @@ function seedDefaultAgent(agentsDir, productDir, agentId = DEFAULT_AGENT_ID) {
   }
 
   log.log(`Default agent "${agentId}" has been created`);
+}
+
+function seedEducationRoleAgents(agentsDir, productDir, validAgentIds: Set<string>) {
+  const templateRoot = path.join(productDir, "..", "plugins", "education-core", "agent-templates");
+  if (!fs.existsSync(templateRoot)) return;
+
+  for (const seed of EDUCATION_ROLE_TEMPLATE_SEEDS) {
+    const sourceDir = path.join(templateRoot, seed.templateId);
+    if (!fs.existsSync(path.join(sourceDir, "config.yaml"))) continue;
+
+    const agentDir = path.join(agentsDir, seed.agentId);
+    if (fs.existsSync(path.join(agentDir, ".deleted-agent.json"))) {
+      validAgentIds.delete(seed.agentId);
+      continue;
+    }
+
+    if (fs.existsSync(path.join(agentDir, "config.yaml"))) {
+      const cls = classifyAgentDirectoryForStartup(agentsDir, seed.agentId);
+      if (cls.status === "valid") validAgentIds.add(seed.agentId);
+      continue;
+    }
+
+    fs.mkdirSync(agentDir, { recursive: true });
+    fs.mkdirSync(path.join(agentDir, "memory"), { recursive: true });
+    fs.mkdirSync(path.join(agentDir, "sessions"), { recursive: true });
+    fs.mkdirSync(path.join(agentDir, "avatars"), { recursive: true });
+    fs.mkdirSync(path.join(agentDir, "desk"), { recursive: true });
+
+    for (const fileName of EDUCATION_ROLE_CARD_FILES) {
+      const sourcePath = path.join(sourceDir, fileName);
+      if (fs.existsSync(sourcePath)) {
+        fs.copyFileSync(sourcePath, path.join(agentDir, fileName));
+      }
+    }
+
+    validAgentIds.add(seed.agentId);
+  }
 }
 
 function touchIfMissing(filePath) {

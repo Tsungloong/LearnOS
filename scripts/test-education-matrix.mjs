@@ -92,6 +92,8 @@ const result = spawnSync(
     "--exclude",
     "**/.cache/**",
     "--exclude",
+    "**/.worktrees/**",
+    "--exclude",
     "**/dist/**",
     "--exclude",
     "**/dist-server/**",

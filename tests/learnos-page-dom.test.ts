@@ -130,7 +130,6 @@ describe("LearnOS frontend projection", () => {
         <div id="education-resource-packs-section"></div>
         <div id="education-events-section"></div>
         <div id="education-reflection-section"></div>
-        <div id="education-teachers-section"></div>
         <div id="education-memory-section"></div>
         <div id="education-status-line"></div>
         <div id="education-action-status"></div>
@@ -166,7 +165,6 @@ describe("LearnOS frontend projection", () => {
       if (url.includes("/memory")) {
         return okJson({ ok: true, items: [{ kind: "profile_projection", text: "TypeScript 泛型约束" }] });
       }
-      if (url.includes("/teacher-templates")) return okJson({ root: "templates", templates: [] });
       return okJson({ ok: true });
     });
 

@@ -1,187 +1,106 @@
-<p align="center">
-  <img src=".github/assets/banner.jpg" width="100%" alt="LearnOS Banner">
-</p>
+# LearnOS
 
-<p align="center">
-  <img src=".github/assets/HanaAgent-280.png" width="80" alt="LearnOS">
-</p>
+LearnOS is a local-first teaching agent system for auditable personalized learning loops. It organizes the local agent runtime, memory, tools, plugins, course materials, and a learning workspace around one demo-friendly flow: detect learning signals, update a learner profile, plan next steps, record assessment evidence, suggest resources, and inject a one-shot teaching strategy only after the learner accepts it.
 
-<h1 align="center">LearnOS</h1>
-
-<p align="center">A local-first learning operating system for auditable personalized learning loops.</p>
-
-<p align="center"><a href="README.md">中文版</a></p>
+[中文](README.md)
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)](https://github.com/liliMozi/openhanako/releases)
 
----
+## Product Position
 
-## What Is LearnOS
+LearnOS is not a general chatbot with education features attached. Its product center is the learning record: courses, knowledge points, practice, assessment evidence, reflection, and next-step planning. Chat remains an interaction surface, but structured learning state is carried by profiles, paths, assessments, resource suggestions, and reviewable sidecar events.
 
-LearnOS is a local-first learning operating system for course knowledge spaces,
-assessment evidence, resource suggestions, reflection, and human-controlled AI
-tutoring workflows. It reuses the HanaAgent/OpenHanako local agent runtime as a
-compatibility foundation, but the product surface is organized around learning
-objects rather than general assistant chat.
+The current demo target is a simple teaching agent loop:
 
-The P4-core migration makes LearnOS independently buildable, runnable, testable,
-and distributable while preserving old Hana plugin, command, and data
-compatibility.
+1. The learner provides a real learning signal, such as confusion about TypeScript generic constraints.
+2. LearnOS extracts a learner profile from the current dialogue or an explicit learning form.
+3. LearnOS creates an executable learning path and assessment record.
+4. LearnOS produces resource suggestions with review boundaries.
+5. When the learner accepts a suggestion, LearnOS registers a one-shot teaching strategy for the next turn instead of permanently rewriting the base assistant persona.
 
-## Education Product Boundary
+## Demo Path
 
-LearnOS treats courses, knowledge points, practice, assessment evidence,
-reflection, and next-step planning as first-class product objects. See
-`docs/learnos-program/product-boundaries/education-product-boundary.md` for the
-current P4-core boundary.
+Recommended demo flow:
 
-## Features
+1. Launch LearnOS and open the learning workspace.
+2. Enter a learning goal, topic, and concrete blocker.
+3. Run the one-click update to show profile, path, assessment, and resource suggestion.
+4. Accept a suggestion and show the generated one-shot teaching strategy.
+5. Open the course knowledge area and show the AI Introduction demo course.
+6. Explain the audit boundary: temporary suggestion, education profile projection, and long-term memory are separate layers.
 
-**Memory** — A custom memory system that keeps recent events sharp and lets older ones fade naturally.
+## Core Capabilities
 
-**Personality** — Not a generic "AI assistant". Each agent has its own voice and behavior through personality templates. Agents are self-contained folders, easy to back up and manage.
+**Learner Profile**  
+Extracts goals, subjects, knowledge base, mastery, weaknesses, error patterns, cognitive style, and preferences from conversation and evidence.
 
-**Tools** — Read/write files, run one-shot commands or persistent terminal sessions, browse the web, search the internet through browser-backed or API providers, take screenshots and segmented long screenshots, preview media, and inspect pages. Covers the vast majority of daily work scenarios. A server-first CLI can also attach to the same HanaAgent Server to show status, list sessions, and continue chats from a terminal.
+**Learning Path**  
+Turns the profile, goal, and current progress into executable review, practice, and assessment steps.
 
-**Skills** — Built-in compatibility with the community Skills ecosystem. Agents can also install skills from GitHub or write their own. Strict safety review enabled by default.
+**Assessment Evidence**  
+Normalizes exercise, quiz, code, or reflection evidence into mastery updates and feeds them back into the profile and path.
 
-**Character Cards & Skill Bundles** — Export and import agents as local-first character-card zip packages with allowlisted identity, avatar, optional memory, and skills. Skill Bundles are separate skill-pack infrastructure: group skills, drag them between bundles, toggle a whole bundle for an agent, and export a bundle as a standalone zip for migration or sharing.
+**Resource Suggestions**  
+Creates reviewable suggestions such as lesson documents, concept maps, exercises, reading lists, and coding cases. Suggestions are assistance, not automatic push content.
 
-**Multi-Agent** — Create multiple agents, each with independent memory, personality, and scheduled tasks. Agents can collaborate via channel group chats or delegate tasks to each other.
+**One-Shot Teaching Strategy**  
+Accepted sidecar suggestions affect the next dialogue turn once, then become consumed audit events.
 
-**Desk** — Each agent has a desk for files and notes (Jian). Supports drag-and-drop, file preview, and workspace file-tree change watching, serving as an async collaboration space between you and your agent.
+**Course Knowledge Space**  
+Course manifests, chapter files, notes, lectures, exercises, and cases can be indexed for demo grounding. Internal filenames such as `jian.md` are shown to users as notes.
 
-**Full-Screen Media Viewer** — Click any image, SVG, or video from chat or the desk to open a dark-overlay viewer with wheel-zoom, drag-to-pan, `+` / `−` / `0` shortcuts, and left/right navigation between sibling media in the same session or folder.
-
-**Session Management** — The sidebar can search chat history, prioritizing title matches and then searching message content. Old sessions can be archived, restored, or permanently deleted from settings. Selecting text in a chat message turns it into a composer quote card so follow-up questions keep the original context.
-
-**Cron & Heartbeat** — Agents can run scheduled tasks and periodically check for file changes on the desk. The current automation executor separates "when to run" from "what to do": complex tasks still run as background Agent sessions, lightweight reminders can send direct notifications, and plugin actions can be scheduled too.
-
-**Sandbox** — Two-layer isolation: application-level PathGuard with four access tiers + OS-level sandboxing (macOS Seatbelt / Linux Bubblewrap / Windows restricted token). Agents can read ordinary system files, while writes and deletes stay limited to the workspace and managed data folders. On Windows, the command sandbox is a write-isolation model: reads use the current user's normal permissions, and network access keeps the current user's network permissions. macOS and Linux continue to use the network behavior provided by their platform sandbox backends. External network access can use system proxy, manual proxy, or direct mode.
-
-**Plugins** — Extensible plugin system with a convention-first architecture. Install community plugins by drag-and-drop. Plugins can contribute tools, skills, commands, agent templates, HTTP routes, Pi SDK extensions, LLM providers, pages, widgets, configuration schemas, and background tasks. Routes have direct access to core services (PluginContext injection) and can interact with agent sessions via the Session Bus; plugin cards flow through the same message-block and history replay pipeline as built-in cards. The two-level permission model (restricted / full-access) keeps advanced surfaces safe: `extensions/`, routes, providers, pages, and lifecycle hooks only load for full-access plugins.
-
-**Multi-Platform Bridge** — A single agent can connect to Telegram, Feishu, QQ, and WeChat bots simultaneously. Chat from any platform and remotely operate your computer. Bridge sessions carry platform context, and notifications can be delivered back to the current external platform.
-
-**Mobile & LAN Frontends** — HanaAgent Server can host the `/mobile/` PWA. Phones can sign in with a device access key or local account, view sessions, chat, and manage workbench files. Another desktop frontend can also connect to an existing LAN HanaAgent Server with a LAN URL and access key.
-
-**i18n** — Interface available in 5 languages: Chinese, English, Japanese, Korean, and Traditional Chinese.
-
-## Screenshots
-
-<p align="center">
-  <img src=".github/assets/screenshot-main.jpg" width="100%" alt="HanaAgent Main Interface">
-</p>
-
-## Quick Start
-
-### Download
-
-**macOS (Apple Silicon / Intel):** download the latest `.dmg` from [Releases](https://github.com/liliMozi/openhanako/releases).
-
-The app is signed and notarized with an Apple Developer ID. macOS should allow it to launch directly.
-
-**Windows:** download the latest `.exe` installer from [Releases](https://github.com/liliMozi/openhanako/releases).
-
-> **Windows SmartScreen notice:** The installer is not yet code-signed. Windows Defender SmartScreen may show a warning on first run. Click **More info** → **Run anyway**. This is expected for unsigned builds.
-
-**Linux:** download the latest `.AppImage` or `.deb` from [Releases](https://github.com/liliMozi/openhanako/releases).
-
-### First Run
-
-On first launch, an onboarding wizard will guide you through setup: choose a language, enter your name, connect a model provider (API key + base URL), and select three models — a **chat model** (main conversation), a **utility model** (lightweight tasks), and a **utility large model** (memory compilation and deep analysis). In settings you can also choose a **vision model** that lets text-only chat models work with image attachments through Vision Bridge. HanaAgent supports OpenAI-compatible providers, Anthropic-style providers, OAuth providers, and local models via Ollama.
-
-## Architecture
-
-```
-core/           Engine orchestration + Managers (including PluginManager)
-lib/            Core libraries (memory, tools, sandbox, bridge adapters)
-server/         Hono HTTP + WebSocket server (standalone Node.js process)
-hub/            Scheduler, ChannelRouter, EventBus
-desktop/        Electron app + React frontend
-shared/         Cross-layer utilities (config schema, error bus, model refs)
-plugins/        Built-in system plugins (bundled into app)
-skills2set/     Built-in skill definitions
-scripts/        Build tools (server bundler, launcher, signing)
-tests/          Vitest test suite
-```
-
-The engine layer coordinates multiple managers (Agent, Session, Model, Preferences, Skill, Channel, BridgeSession, Plugin, etc.) and exposes them through a unified facade. The Hub handles background tasks (heartbeat, automation / cron, channel routing, agent messaging, DM routing) independently of the active chat session.
-
-User-visible files inside a session are registered through `SessionFile` sidecars. Desktop, Bridge, Mobile PWA, and other remote frontends consume the same file identity according to their own capabilities. Bridge media delivery rules live in `.docs/BRIDGE-MEDIA-CAPABILITIES.md`; plugin file contribution rules live in `PLUGINS.md`.
-
-Local staged files are uploaded directly by platform adapters when possible: Telegram / Feishu / WeChat use their native upload flows, and QQ uses the official bot chunked-upload flow before sending `msg_type: 7` rich media. `preferences.bridge.mediaPublicBaseUrl` / `HANA_BRIDGE_PUBLIC_BASE_URL` are only for consumers or fallback paths that still require an internet-reachable URL.
-
-The server runs as a standalone Node.js process (spawned by Electron or independently), bundled via Vite with @vercel/nft for dependency tracing. It communicates with the Electron renderer through WebSocket.
-User data is rooted at `LEARNOS_HOME` (`~/.learnos` in production, `.learnos-dev` in development). `HANA_HOME` and `.hanako` remain legacy compatibility inputs during P4-core migration. The Pi SDK's own data is isolated under the active runtime home at `.pi/`.
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Desktop | Electron 42 |
-| Frontend | React 19 + Zustand 5 + CSS Modules |
-| Build | Vite 7 |
-| Server | Hono + @hono/node-server |
-| Agent Runtime | [Pi SDK](https://github.com/badlogic/pi-mono) |
-| Database | better-sqlite3 (WAL mode) |
-| Testing | Vitest |
-| i18n | 5 languages (zh / en / ja / ko / zh-TW) |
-
-## Platform Support
-
-| Platform | Status |
-|----------|--------|
-| macOS (Apple Silicon) | Supported (signed & notarized) |
-| macOS (Intel) | Supported |
-| Windows | Beta |
-| Linux | Supported (AppImage / deb) |
-| Mobile (PWA) | v0: phone sessions and workbench access through the same HanaAgent Server |
+**Local-First Runtime**  
+Desktop, server, sessions, files, plugins, and bridge adapters run locally. LearnOS uses its own runtime home, with legacy homes kept only for compatibility migration.
 
 ## Development
 
 ```bash
-# Install dependencies
 npm install
-
-# Start with Electron (builds renderer first)
-npm start
-
-# Start with Vite HMR (run npm run dev:renderer first)
+npm run dev:renderer
 npm run start:vite
-
-# Server only
-npm run server
-
-# Server-first CLI
-npm run cli
-
-# Run tests
-npm test
-
-# Type check
-npm run typecheck
 ```
 
-## Acknowledgments
+Useful verification commands:
 
-LearnOS reuses and adapts parts of the HanaAgent/OpenHanako local agent runtime
-under Apache-2.0. See `LICENSE` and `docs/learnos-program/legacy/hana-reference/`.
+```bash
+npm run test:education
+npx vitest run tests/education-agent-loop.test.ts
+npx vitest run tests/learnos-source-package-identity.test.ts
+npm run typecheck
+npm run build:renderer
+```
 
-- [tw93/kami](https://github.com/tw93/kami): the progressive-disclosure structure of the beautify plugin's HTML aesthetic guide (a router entry with flat on-demand sections) was inspired by this project.
+On Windows, use `npm.cmd` / `npx.cmd` if needed.
 
-## License
+## Source Layout
 
-[Apache License 2.0](LICENSE)
+```text
+core/           Core orchestration for agents, sessions, models, and plugins
+desktop/        Electron and React frontend
+server/         Hono HTTP + WebSocket server
+hub/            Event bus, channel routing, and background scheduling
+plugins/        Built-in plugins; teaching core lives in plugins/education-core
+shared/         Cross-process protocols and runtime paths
+lib/            Memory, files, sandboxing, bridge, and utility libraries
+docs/           LearnOS plans, product boundary, demo course, and migration notes
+tests/          Vitest test suite
+scripts/        Build, packaging, smoke, and release helpers
+```
 
-## Links
+## Compatibility
 
-> The repository and release URLs intentionally remain under the legacy `openhanako` path during the current migration. The repository rename is a separate later step.
+LearnOS is being promoted from a general local agent runtime into an education-first product mainline. The source tree still contains a HanaAgent / OpenHanako compatibility layer: legacy CLI aliases, data-home migration, some internal filenames, and historical reference documents. These compatibility surfaces protect existing user data and plugin behavior; they do not define the current LearnOS product model.
 
-- [Homepage](https://openhanako.com)
-- [Report an Issue](https://github.com/liliMozi/openhanako/issues)
-- [Security](https://github.com/liliMozi/openhanako/security)
-- [Security Policy](SECURITY.md)
-- [Plugin Development](PLUGINS.md)
-- [Contributing](CONTRIBUTING.md)
+For source-package review and demos, start with:
+
+- [PRODUCT.md](PRODUCT.md)
+- [docs/learnos-program/product-boundaries/education-product-boundary.md](docs/learnos-program/product-boundaries/education-product-boundary.md)
+- [docs/learnos-program/roadmap/p0-p4.md](docs/learnos-program/roadmap/p0-p4.md)
+- [docs/learnos/demo-course/ai-intro/course-manifest.json](docs/learnos/demo-course/ai-intro/course-manifest.json)
+
+## License And Acknowledgments
+
+LearnOS is licensed under Apache-2.0. It reuses and adapts parts of the HanaAgent / OpenHanako local agent runtime; historical references live under `docs/learnos-program/legacy/hana-reference/` as migration and compatibility material.
+
+Repository and release URLs may still use the legacy `openhanako` path during the migration period. Repository renaming is tracked separately.

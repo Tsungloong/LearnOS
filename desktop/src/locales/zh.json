@@ -2,7 +2,7 @@
   "cover": {
     "make": "添加封面",
     "agentGenerate": {
-      "beautifyDisabled": "需要先在主 Agent 的工具设置里开启小花美术。",
+      "beautifyDisabled": "需要先在主 Agent 的工具设置里开启LearnOS 美术。",
       "defaultModelMissing": "需要先在设置里配置默认生图模型。",
       "defaultModelInvalid": "默认生图模型不可用，需要在设置里重新配置。",
       "imageGenUnavailable": "生图工具未启用，需要先在设置里开启。",
@@ -11,9 +11,9 @@
       "label": "Agent 生成"
     },
     "gallery": {
-      "title": "小花美术馆",
+      "title": "LearnOS 美术馆",
       "upload": "自己上传",
-      "close": "关闭小花美术馆"
+      "close": "关闭LearnOS 美术馆"
     }
   },
   "selection": {
@@ -25,7 +25,7 @@
     "openFullSession": "打开完整会话",
     "waitingReply": "正在等待回复...",
     "attachImage": "添加图片",
-    "serviceUnavailable": "无法连接 Hana 服务",
+    "serviceUnavailable": "无法连接 LearnOS 服务",
     "createSessionFailed": "创建会话失败",
     "sendFailed": "发送失败"
   },
@@ -1120,7 +1120,7 @@
             "summary": "让 Agent 创建通知和插件定时动作"
           },
           "beautify": {
-            "label": "小花美术",
+            "label": "LearnOS 美术",
             "summary": "让 Agent 为文档生成封面和审美增强内容"
           },
           "browser": {
@@ -1217,7 +1217,7 @@
       "lanToggle": "允许局域网设备访问",
       "lanHint": "开启后，同一局域网内的手机和电脑可以访问这台 LearnOS Server",
       "port": "固定端口",
-      "portHint": "用于收藏夹和二维码；修改后需要重启 Hana 生效",
+      "portHint": "用于收藏夹和二维码；修改后需要重启 LearnOS 生效",
       "mobileUrl": "手机访问地址",
       "mobileUrlLanHint": "在手机浏览器中打开这个地址",
       "mobileUrlLocalHint": "当前仅允许本机访问，开启局域网后会显示手机可用地址",
@@ -1230,7 +1230,7 @@
       "noLanAddresses": "未发现局域网地址",
       "qrCode": "二维码",
       "qrCodeHint": "用手机扫码打开 PWA",
-      "restartRequired": "端口变更已保存，重启 Hana 后生效",
+      "restartRequired": "端口变更已保存，重启 LearnOS 后生效",
       "saveNetwork": "保存访问设置",
       "mobileKeys": "手机密钥",
       "generateMobileKey": "生成手机访问密钥",
@@ -1255,16 +1255,16 @@
       "remoteServerKeyHint": "填入那台服务器设置页生成的电脑访问密钥",
       "remoteServerConnected": "已连接局域网服务器",
       "remoteServerFailed": "连接失败",
-      "remoteConnection": "当前连接的是远端 Hana",
-      "remoteConnectionDesc": "访问与设备里的本地账号、密码、局域网开关和密钥生成只属于本机 Hana。",
+      "remoteConnection": "当前连接的是远端 LearnOS",
+      "remoteConnectionDesc": "访问与设备里的本地账号、密码、局域网开关和密钥生成只属于本机 LearnOS。",
       "remoteConnectionName": "连接名称",
       "remoteConnectionKind": "连接类型",
       "remoteConnectionUrl": "服务器地址",
       "remoteConnectionUnknown": "未知",
-      "remoteLocalOnlyNote": "需要管理这台电脑的局域网访问、设备密钥或本地账号时，请先切回本机 Hana。",
-      "returnToLocal": "切回本机 Hana",
-      "returnedToLocal": "已切回本机 Hana",
-      "localConnectionUnavailable": "本机 Hana 连接尚未就绪",
+      "remoteLocalOnlyNote": "需要管理这台电脑的局域网访问、设备密钥或本地账号时，请先切回本机 LearnOS。",
+      "returnToLocal": "切回本机 LearnOS",
+      "returnedToLocal": "已切回本机 LearnOS",
+      "localConnectionUnavailable": "本机 LearnOS 连接尚未就绪",
       "pairedDevices": "已配对设备",
       "noDevices": "暂无已配对设备",
       "revoke": "撤销",
@@ -2945,7 +2945,7 @@
     "auth": {
       "scopeError": "当前登录缺少工作台权限，请重新输入访问密钥。",
       "loginFailed": "登录失败",
-      "title": "手机访问 Hana",
+      "title": "手机访问 LearnOS",
       "deviceHelp": "输入桌面端为这台设备生成的访问密钥。登录后会改用 HttpOnly 会话 cookie。",
       "passwordHelp": "使用桌面端设置的本地账号登录。局域网明文 HTTP 会被服务器拒绝，请使用本机、HTTPS 或可信 Tunnel。",
       "tabLabel": "登录方式",
@@ -2957,26 +2957,26 @@
       "plaintextWarning": "远程明文链路不接收账号密码，避免把长期凭证暴露在局域网或 Tunnel 中。",
       "submit": "登录"
     },
-    "loading": "正在连接 Hana...",
+    "loading": "正在连接 LearnOS...",
     "closeSidebar": "关闭侧边栏",
     "update": {
-      "available": "Hana 有新版本可用",
+      "available": "LearnOS 有新版本可用",
       "reload": "刷新"
     }
   },
   "approval": {
     "toolAction": {
-      "title": "允许 Hana 执行这次操作",
+      "title": "允许 LearnOS 执行这次操作",
       "body": "当前会话处于先问模式，这次操作会改变本地或外部状态。"
     },
     "confirm": "同意",
     "reject": "拒绝",
     "computerApp": {
-      "title": "允许 Hana 使用电脑",
-      "body": "Hana 想控制这个应用来继续当前任务。"
+      "title": "允许 LearnOS 使用电脑",
+      "body": "LearnOS 想控制这个应用来继续当前任务。"
     },
     "sessionFolders": {
-      "title": "允许 Hana 修改本对话的文件夹授权",
+      "title": "允许 LearnOS 修改本对话的文件夹授权",
       "body": "确认后，这个文件夹会成为当前对话的额外沙盒目录；不会改变工作目录，也不会写入提示词。",
       "addLabel": "添加授权目录",
       "removeLabel": "移除授权目录"

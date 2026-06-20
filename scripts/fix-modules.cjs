@@ -67,6 +67,74 @@ function copyBundledServerNodeModules(serverDir, serverBuildModules, opts = {}) 
   log(`[fix-modules] 重建 server node_modules → ${serverNodeModules}`);
 }
 
+function toWindowsVersion(version) {
+  const parts = String(version || "0.0.0")
+    .split(/[.-]/)
+    .map((part) => {
+      const parsed = Number.parseInt(part, 10);
+      return Number.isFinite(parsed) ? Math.max(0, Math.min(65535, parsed)) : 0;
+    });
+
+  while (parts.length < 4) parts.push(0);
+  return parts.slice(0, 4).join(".");
+}
+
+function applyLearnOSWindowsExeResources(context) {
+  const platformName = context.packager.platform.name;
+  if (platformName !== "windows") return;
+
+  const exePath = path.join(context.appOutDir, "LearnOS.exe");
+  if (!fs.existsSync(exePath)) {
+    throw new Error(`[fix-modules] Windows executable missing before resource edit: ${exePath}`);
+  }
+
+  const iconPath = path.resolve(__dirname, "..", "desktop/src/icon.ico");
+  if (!fs.existsSync(iconPath)) {
+    throw new Error(`[fix-modules] Windows icon missing before resource edit: ${iconPath}`);
+  }
+
+  const { NtExecutable, NtExecutableResource, Data, Resource } = require("resedit");
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"));
+  const version = toWindowsVersion(pkg.version);
+  const exe = NtExecutable.from(fs.readFileSync(exePath));
+  const resources = NtExecutableResource.from(exe);
+  const lang = 1033;
+  const codepage = 1200;
+  const iconFile = Data.IconFile.from(fs.readFileSync(iconPath));
+
+  Resource.IconGroupEntry.replaceIconsForResource(
+    resources.entries,
+    1,
+    lang,
+    iconFile.icons.map((icon) => icon.data),
+  );
+
+  const versionInfos = Resource.VersionInfo.fromEntries(resources.entries);
+  const versionInfo = versionInfos[0] || Resource.VersionInfo.create({
+    lang,
+    fixedInfo: {},
+    strings: [{ lang, codepage, values: {} }],
+  });
+  const stringLanguage = versionInfo.getAllLanguagesForStringValues()[0] || { lang, codepage };
+  versionInfo.setFileVersion(version, stringLanguage.lang);
+  versionInfo.setProductVersion(version, stringLanguage.lang);
+  versionInfo.setStringValues(stringLanguage, {
+    CompanyName: pkg.author?.name || "liliMozi",
+    FileDescription: "LearnOS",
+    FileVersion: version,
+    InternalName: "LearnOS",
+    LegalCopyright: `Copyright (C) ${new Date().getFullYear()} ${pkg.author?.name || "liliMozi"}`,
+    OriginalFilename: "LearnOS.exe",
+    ProductName: "LearnOS",
+    ProductVersion: version,
+  });
+  versionInfo.outputToResourceEntries(resources.entries);
+
+  resources.outputResource(exe);
+  fs.writeFileSync(exePath, Buffer.from(exe.generate()));
+  console.log(`[fix-modules] Applied LearnOS Windows exe resources from desktop/src/icon.ico -> ${exePath}`);
+}
+
 exports.default = async function (context) {
   const platformName = context.packager.platform.name;
   const arch = context.arch === 1 ? "x64" : context.arch === 3 ? "arm64" : "x64";
@@ -102,6 +170,7 @@ exports.default = async function (context) {
   const serverBuildModules = path.join(__dirname, "..", "dist-server", `${osDirName}-${arch}`, "node_modules");
 
   copyBundledServerNodeModules(serverDir, serverBuildModules);
+  applyLearnOSWindowsExeResources(context);
 
   if (!fs.existsSync(distModules)) return;
 
@@ -193,3 +262,4 @@ exports.default = async function (context) {
 exports.SERVER_NODE_MODULE_REQUIRED_FILES = SERVER_NODE_MODULE_REQUIRED_FILES;
 exports.assertBundledServerNodeModulesReady = assertBundledServerNodeModulesReady;
 exports.copyBundledServerNodeModules = copyBundledServerNodeModules;
+exports.applyLearnOSWindowsExeResources = applyLearnOSWindowsExeResources;

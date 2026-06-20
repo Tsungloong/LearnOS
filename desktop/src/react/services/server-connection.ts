@@ -195,7 +195,7 @@ export function createLocalServerConnection({
     kind: 'local',
     serverId: 'local',
     studioId: 'local',
-    label: 'Local Hana',
+    label: 'Local LearnOS',
     baseUrl: `http://127.0.0.1:${port}`,
     wsUrl: `ws://127.0.0.1:${port}`,
     token: normalizeToken(serverToken),

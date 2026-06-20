@@ -157,7 +157,6 @@ describe("education-core workbench DOM smoke", () => {
         <div id="education-resource-packs-section"></div>
         <div id="education-events-section"></div>
         <div id="education-reflection-section"></div>
-        <div id="education-teachers-section"></div>
         <div id="education-memory-section"></div>
         <div id="education-action-status"></div>
         <div id="education-status-line"></div>
@@ -171,7 +170,6 @@ describe("education-core workbench DOM smoke", () => {
         <div id="education-stat-packs"></div>
         <div id="education-summary-updated"></div>
         <div id="education-pack-state"></div>
-        <button id="education-open-teacher-folder"></button>
       </main>
     `;
     const dom = new JSDOM(html, {
@@ -198,7 +196,6 @@ describe("education-core workbench DOM smoke", () => {
       if (url.includes("/sidecar")) return response(sidecarBody());
       if (url.includes("/reflection")) return response(reflectionBody());
       if (url.includes("/memory")) return response(memoryBody());
-      if (url.includes("/teacher-templates")) return response({ root: "templates", templates: [] });
       throw new Error(`unexpected fetch ${url}`);
     });
     (dom.window as any).fetch = fetchMock;
@@ -267,7 +264,6 @@ describe("education-core workbench DOM smoke", () => {
         <div id="education-resource-packs-section"></div>
         <div id="education-events-section"></div>
         <div id="education-reflection-section"></div>
-        <div id="education-teachers-section"></div>
         <div id="education-memory-section"></div>
         <div id="education-action-status"></div>
         <div id="education-status-line"></div>
@@ -281,7 +277,6 @@ describe("education-core workbench DOM smoke", () => {
         <div id="education-stat-packs"></div>
         <div id="education-summary-updated"></div>
         <div id="education-pack-state"></div>
-        <button id="education-open-teacher-folder"></button>
       </main>
     `;
     const dom = new JSDOM(html, {
@@ -302,7 +297,6 @@ describe("education-core workbench DOM smoke", () => {
       if (url.includes("/sidecar")) return response(sidecarBody());
       if (url.includes("/reflection")) return response({});
       if (url.includes("/memory")) return response({ ok: true, items: [] });
-      if (url.includes("/teacher-templates")) return response({ root: "templates", templates: [] });
       throw new Error(`unexpected fetch ${url}`);
     });
     (dom.window as any).fetch = fetchMock;

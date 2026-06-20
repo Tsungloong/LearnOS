@@ -1,6 +1,6 @@
 # LearnOS compatibility release candidate
 
-Generated: 2026-06-18T13:49:19.511Z
+Generated: 2026-06-18T15:46:15.895Z
 
 Product direction: LearnOS independent mainline
 
@@ -32,8 +32,8 @@ Product direction: LearnOS independent mainline
 - Source: automated-gui-cdp
 - Evidence file: `build/education-smoke-status.json`
 - Current note: release verification is passed from automated GUI smoke. Manual checklist evidence is still required for full teaching-workflow sign-off.
-- Runtime home: `D:\codex-workspace\LearnOS\build\learnos-gui-smoke-home-1781790473398-1880`
-- Compatibility home: `D:\codex-workspace\LearnOS\build\learnos-gui-smoke-home-1781790473398-1880`
+- Runtime home: `D:\codex-workspace\LearnOS\build\learnos-gui-smoke-home-1781797260994-29888`
+- Compatibility home: `D:\codex-workspace\LearnOS\build\learnos-gui-smoke-home-1781797260994-29888`
 - Legacy import enabled: false
 - Screenshot: `D:\codex-workspace\LearnOS\build\learnos-gui-smoke-artifacts\onboarding-name-step.png`
 - Checks: `renderer-ready`, `electron-cdp-target`, `welcome-visible-brand`, `name-step-visible-brand`, `screenshot`, `launch-marker-home`, `real-legacy-home-unchanged`, `console-clean`

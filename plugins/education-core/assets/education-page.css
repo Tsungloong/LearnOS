@@ -1026,7 +1026,6 @@ button {
 }
 
 .education-event-list,
-.education-teacher-grid,
 .education-memory-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -1056,8 +1055,7 @@ button {
   font-weight: 650;
 }
 
-.education-event__summary,
-.education-teacher-card p {
+.education-event__summary {
   margin: 0;
   color: var(--education-muted);
   font-size: 0.82rem;
@@ -1093,51 +1091,6 @@ button {
   white-space: pre-wrap;
   word-break: break-word;
 }
-
-.education-teacher-card {
-  min-width: 0;
-  border: 1px solid var(--education-border);
-  border-radius: var(--education-radius-sm);
-  background: var(--education-card);
-  padding: 12px;
-}
-
-.education-teacher-card__name {
-  color: var(--education-text);
-  font-size: 1rem;
-  font-weight: 680;
-  line-height: 1.25;
-}
-
-.education-teacher-card__role {
-  margin-top: 2px;
-  color: var(--education-accent);
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.education-teacher-card__files {
-  margin-top: 8px;
-  color: var(--education-muted);
-  font-size: 0.74rem;
-  line-height: 1.45;
-}
-
-.education-teacher-card__path {
-  display: block;
-  margin-top: 8px;
-  padding: 7px 8px;
-  border: 1px solid var(--education-border);
-  border-radius: var(--education-radius-sm);
-  background: var(--education-surface);
-  color: var(--education-text);
-  font-size: 0.72rem;
-  line-height: 1.35;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .education-button--sync {
   min-width: 148px;
 }

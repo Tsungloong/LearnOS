@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import fs from "fs";
 import path from "path";
+import os from "os";
+import { createRequire } from "module";
 
 const root = process.cwd();
+const require = createRequire(import.meta.url);
 
 function extractMacro(source, name) {
   const match = source.match(new RegExp(`!macro ${name}(?:\\s|$)[\\s\\S]*?!macroend`));
@@ -144,6 +147,65 @@ describe("Windows NSIS installer contract", () => {
 
     expect(pkg.build.win.executableName).toBe("LearnOS");
     expect(pkg.build.nsis.shortcutName).toBe("LearnOS");
+  });
+
+  it("uses the modern Windows code-signing toolset instead of the legacy symlink archive", () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf-8"));
+
+    expect(pkg.build.toolsets?.winCodeSign).toBe("1.1.0");
+  });
+
+  it("does not sign bundled extra resource executables during local Windows packaging", () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf-8"));
+
+    expect(pkg.build.win.signExts).toContain("!.exe");
+  });
+
+  it("skips electron-builder's legacy Windows exe editor and applies LearnOS resources locally", () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf-8"));
+    const fixModules = fs.readFileSync(path.join(root, "scripts", "fix-modules.cjs"), "utf-8");
+
+    expect(pkg.build.win.signAndEditExecutable).toBe(false);
+    expect(fixModules).toContain("applyLearnOSWindowsExeResources");
+    expect(fixModules).toContain("desktop/src/icon.ico");
+    expect(fixModules).toContain("FileDescription");
+    expect(fixModules).toContain("ProductName");
+    expect(fixModules).toContain("LearnOS");
+  });
+
+  it("writes LearnOS version strings into the Windows executable without legacy rcedit", () => {
+    const { NtExecutable, NtExecutableResource, Resource } = require("resedit");
+    const hook = require(path.join(root, "scripts", "fix-modules.cjs"));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "learnos-exe-resource-"));
+    const exePath = path.join(tmpDir, "LearnOS.exe");
+    fs.copyFileSync(path.join(root, "node_modules", "electron", "dist", "electron.exe"), exePath);
+
+    hook.applyLearnOSWindowsExeResources({
+      appOutDir: tmpDir,
+      packager: { platform: { name: "windows" } },
+    });
+
+    const exe = NtExecutable.from(fs.readFileSync(exePath));
+    const resources = NtExecutableResource.from(exe);
+    const versionInfo = Resource.VersionInfo.fromEntries(resources.entries)[0];
+    const language = versionInfo.getAllLanguagesForStringValues()[0];
+    const values = versionInfo.getStringValues(language);
+
+    expect(values.ProductName).toBe("LearnOS");
+    expect(values.FileDescription).toBe("LearnOS");
+    expect(values.OriginalFilename).toBe("LearnOS.exe");
+    expect(Resource.IconGroupEntry.fromEntries(resources.entries).length).toBeGreaterThan(0);
+
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("runs Windows packaging through the deterministic electron-builder wrapper", () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf-8"));
+    const wrapper = fs.readFileSync(path.join(root, "scripts", "run-electron-builder.mjs"), "utf-8");
+
+    expect(pkg.scripts["dist:win"]).toContain("node scripts/run-electron-builder.mjs --win nsis");
+    expect(pkg.scripts["dist:win"]).not.toContain("electron-builder --win nsis");
+    expect(wrapper).toContain('CSC_IDENTITY_AUTO_DISCOVERY: "false"');
   });
 
   it("runs an install surface self-check and writes diagnostics before aborting", () => {

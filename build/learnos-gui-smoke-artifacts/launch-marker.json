@@ -1,13 +1,13 @@
 {
   "event": "launch-marker",
-  "time": "2026-06-18T13:47:55.893Z",
+  "time": "2026-06-18T15:41:03.580Z",
   "payload": {
     "status": "main-loaded",
-    "pid": 23124,
+    "pid": 31536,
     "platform": "win32",
     "arch": "x64",
     "execPath": "D:\\codex-workspace\\LearnOS\\node_modules\\electron\\dist\\electron.exe",
     "resourcesPath": "D:\\codex-workspace\\LearnOS\\node_modules\\electron\\dist\\resources",
-    "hanakoHome": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-home-1781790473398-1880"
+    "hanakoHome": "D:\\codex-workspace\\LearnOS\\build\\learnos-gui-smoke-home-1781797260994-29888"
   }
 }

@@ -293,7 +293,7 @@ describe("education-core builtin plugin", () => {
       expect(pageHtml).toContain("测试模式");
       expect(pageHtml).toContain("事件流");
       expect(pageHtml).toContain("记忆管理");
-      expect(pageHtml).toContain("角色模板");
+      expect(pageHtml).not.toContain("角色模板");
       expect(pageHtml).toContain("学习画像");
       expect(pageHtml).toContain("学习路径");
       expect(pageHtml).toContain("资源建议");
@@ -330,9 +330,11 @@ describe("education-core builtin plugin", () => {
       expect(pageJs).toContain("/sidecar");
       expect(pageJs).toContain("/reflection");
       expect(pageJs).toContain("/sidecar/strategy");
-      expect(pageJs).toContain("/teacher-templates");
+      expect(pageJs).not.toContain("/teacher-templates");
       expect(pageJs).toContain("education-suggestion-card");
       expect(pageJs).toContain("education-active-strategy");
+      expect(pageHtml).not.toContain("education-panel-teachers");
+      expect(pageHtml).not.toContain("education-open-teacher-folder");
       expect(pageJs).not.toContain("[\"\", \"澄\"");
       expect(pageJs).not.toContain("[\"\", \"棠\"");
       expect(pageJs).not.toContain("[\"\", \"泠\"");

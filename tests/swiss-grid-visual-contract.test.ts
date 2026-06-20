@@ -63,5 +63,6 @@ describe("Swiss grid visual contract", () => {
     expect(html).not.toContain("Songti SC");
     expect(html).not.toContain("#F4F0E4");
     expect(html).not.toMatch(/\.splash-avatar\s*\{[^}]*border-radius:\s*50%/s);
+    expect(html).not.toContain(".splash-text-row::before");
   });
 });
