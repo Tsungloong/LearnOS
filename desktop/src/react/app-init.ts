@@ -49,9 +49,9 @@ declare function t(key: string, vars?: Record<string, string | number>): string;
 
 function markRendererLaunch(event: string, details?: unknown) {
   if (details === undefined) {
-    console.info(`[hana-launch] ${event}`);
+    console.info(`[learnos] ${event}`);
   } else {
-    console.info(`[hana-launch] ${event}`, details);
+    console.info(`[learnos] ${event}`, details);
   }
 }
 
@@ -198,7 +198,7 @@ export async function initApp(): Promise<void> {
 
     // 4. 应用 agent 身份
     await applyAgentIdentity({
-      agentName: healthData.agent || 'Hanako',
+      agentName: healthData.agent || 'LearnOS',
       userName: healthData.user || t('common.user'),
       ui: { avatars: false, agents: false, welcome: true },
     });

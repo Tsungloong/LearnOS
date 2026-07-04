@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LearnOS - 频道区</title>
+  <link rel="stylesheet" href="./css/bauhaus.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/components.css">
+</head>
+<body>
+  <div class="app-container channels-layout">
+    
+    <!-- Left Sidebar: Channels List -->
+    <aside class="channel-sidebar">
+      <div class="channel-header" style="background-color: var(--color-yellow); border-bottom: var(--border-thick);">
+        <a href="index.html" class="btn-icon" title="返回控制台" style="border: none; background: transparent; padding: 0;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </a>
+        <span style="font-family: var(--font-display); font-weight: 900; font-size: 1.5rem; margin-left: 1rem;">CHANNELS</span>
+      </div>
+
+      <div class="channel-list-item" style="background-color: var(--color-black); color: var(--color-yellow);">
+        <div class="geo-circle" style="display: inline-block; width: 12px; height: 12px; background-color: var(--color-red); margin-right: 0.5rem;"></div>
+        多智能体论战 #01
+      </div>
+
+      <div class="channel-list-item">
+        <div class="geo-circle" style="display: inline-block; width: 12px; height: 12px; background-color: var(--color-blue); margin-right: 0.5rem;"></div>
+        双人播客研讨会
+      </div>
+      
+    </aside>
+
+    <!-- Main Content: Channel View -->
+    <main class="channel-main">
+      <div class="channel-header">
+        <h2 class="text-large" style="margin-right: auto;">多智能体论战 #01</h2>
+        <div style="display: flex; gap: 1rem;">
+          <div style="padding: 0.5rem 1rem; border: var(--border-thick); background-color: var(--color-blue); color: var(--color-white); font-weight: 600;">【岚】图解智能体</div>
+          <div style="padding: 0.5rem 1rem; border: var(--border-thick); background-color: var(--color-red); color: var(--color-white); font-weight: 600;">【隅】对抗智能体</div>
+        </div>
+      </div>
+      
+      <div class="channel-content" style="display: flex; flex-direction: column;">
+        
+        <!-- Context Card -->
+        <div style="border: var(--border-thick); padding: 1.5rem; margin-bottom: 2rem; background-color: var(--color-yellow);">
+          <h3 style="margin-bottom: 0.5rem;">论点目标：</h3>
+          <p style="font-weight: 600; font-size: 1.25rem;">"形式是否真的必须追随功能？有没有妥协的可能？"</p>
+        </div>
+
+        <!-- Debate Bubbles -->
+        <div class="debate-bubble role-lan">
+          <h4 style="margin-bottom: 0.5rem; color: var(--color-blue);">岚 (解析者)</h4>
+          <p style="font-size: 1.125rem; line-height: 1.6;">
+            从经典的包豪斯角度来看，形式完全是由其承载的物理与社会功能决定的。如果不以功能为前提，设计就会沦为无意义的装饰。我们需要像解剖结构一样去理解它。
+          </p>
+        </div>
+
+        <div class="debate-bubble role-yu">
+          <h4 style="margin-bottom: 0.5rem; color: var(--color-red);">隅 (挑战者)</h4>
+          <p style="font-size: 1.125rem; line-height: 1.6;">
+            但我不同意这种极端的实用主义！人并不是完美的机器，人的情感需求本身也是一种“功能”。如果建筑只是为了“好用”，那它和监狱有什么区别？必须有纯粹审美的形式来满足心理诉求！
+          </p>
+        </div>
+
+        <div class="debate-bubble role-lan">
+          <h4 style="margin-bottom: 0.5rem; color: var(--color-blue);">岚 (解析者)</h4>
+          <p style="font-size: 1.125rem; line-height: 1.6;">
+            你偷换了概念。“满足心理诉求”本身就是我们计算在内的高级功能。包豪斯的伟大之处在于用极其纯粹的几何和色彩（就像红黄蓝）去满足这种高级诉求，而不是添加繁复的古典花纹。这依然是功能导向的。
+          </p>
+        </div>
+
+      </div>
+
+      <div style="padding: 1rem 2rem; border-top: var(--border-thick); display: flex; align-items: center; justify-content: space-between; background-color: var(--color-white);">
+        <span style="font-weight: 600;">论战正在进行中...</span>
+        <button class="btn btn-primary" style="padding: 0.5rem 2rem;">打断并提问</button>
+      </div>
+
+    </main>
+
+  </div>
+</body>
+</html>

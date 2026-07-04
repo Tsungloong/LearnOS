@@ -27,6 +27,10 @@ vi.mock('../../components/chat/ChatArea', () => ({
   ChatArea: () => <section data-testid="chat-area" />,
 }));
 
+vi.mock('../../components/app/LearnOSWorkspace', () => ({
+  LearnOSWorkspace: () => <section data-testid="learnos-workspace" />,
+}));
+
 vi.mock('../../components/InputArea', () => ({
   InputArea: () => <section data-testid="input-area" />,
 }));
@@ -83,7 +87,8 @@ describe('AppPages page ownership', () => {
   it('renders the file preview only on the chat page', () => {
     render(<AppPages />);
 
-    expect(screen.getByTestId('chat-area')).toBeInTheDocument();
+    // chat 页现由 LearnOS 三栏工作台承载（内部包含 ChatPage）
+    expect(screen.getByTestId('learnos-workspace')).toBeInTheDocument();
     expect(document.querySelector('#previewPanel')).toBeInTheDocument();
     expect(screen.getByTestId('right-workspace-panel')).toBeInTheDocument();
   });
@@ -98,7 +103,7 @@ describe('AppPages page ownership', () => {
     expect(screen.getByTestId('right-workspace-panel')).toBeInTheDocument();
   });
 
-  it('keeps channel inspector and workspace companion as separate right-side panels', () => {
+  it('routes the legacy channels tab into the learnos workspace (legacy surfaces hidden)', () => {
     useStore.setState({
       currentTab: 'channels',
       currentChannel: 'ch_crew',
@@ -108,14 +113,10 @@ describe('AppPages page ownership', () => {
 
     render(<AppPages />);
 
-    expect(screen.getByTestId('channel-messages')).toBeInTheDocument();
-    expect(screen.getByTestId('channel-members')).toBeInTheDocument();
-    expect(screen.getByTestId('channel-agent-activity')).toBeInTheDocument();
-    expect(screen.getByTestId('channel-agent-settings')).toBeInTheDocument();
-    expect(
-      screen.getByTestId('channel-agent-settings').compareDocumentPosition(screen.getByTestId('channel-agent-activity'))
-        & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    // channels 属 legacy surface：自 LearnOS 重构起并入三栏工作台，
+    // 频道组件不再直接挂载（后端 bridge/channels 路由保留，仅前端隐藏）。
+    expect(screen.getByTestId('learnos-workspace')).toBeInTheDocument();
+    expect(screen.queryByTestId('channel-messages')).not.toBeInTheDocument();
     expect(screen.queryByTestId('preview-panel')).not.toBeInTheDocument();
     expect(screen.getByTestId('right-workspace-panel')).toBeInTheDocument();
   });

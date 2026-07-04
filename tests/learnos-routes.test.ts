@@ -216,3 +216,94 @@ describe("LearnOS P0 routes", () => {
     expect(data.review.reasons.join(" ")).toContain("\u901a\u7528\u8865\u5145");
   });
 });
+
+describe("LearnOS sources in turn routes", () => {
+  it("searches selected sourceIds and injects source context for the next turn", async () => {
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const { default: registerEducationSourcesRoutes } = await import("../plugins/education-core/routes/sources.ts");
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "learnos-turn-sources-"));
+    const requests: any[] = [];
+    const app = new Hono();
+    const ctx = {
+      pluginId: "education-core",
+      dataDir,
+      bus: {
+        request: async (type: string, payload: any) => {
+          requests.push({ type, payload });
+          return { ok: true, registered: true };
+        },
+      },
+    };
+    registerEducationSourcesRoutes(app, ctx);
+    registerLearnOSRoutes(app, ctx);
+
+    try {
+      const sourceRes = await app.request("http://plugin/sources", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          studentId: "self",
+          title: "Attention Notes",
+          input: {
+            kind: "inline_text",
+            filename: "attention.md",
+            mediaType: "text/markdown",
+            content: "# Attention\nQuery key value attention connects tokens.",
+          },
+        }),
+      });
+      const sourceData = await sourceRes.json();
+      expect(sourceRes.status).toBe(200);
+
+      const turnRes = await app.request("http://plugin/learnos/turn", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          studentId: "self",
+          message: "Please explain query key value attention.",
+          topic: "Attention",
+          resourceGateMode: "strict_review",
+          repeatedConfusionCount: 1,
+          recentOfferCount: 0,
+          evidenceCount: 2,
+          sessionPath: "/sessions/learnos.jsonl",
+          sourceIds: [sourceData.source.sourceId],
+        }),
+      });
+      const turn = await turnRes.json();
+
+      expect(turnRes.status).toBe(200);
+      expect(turn.result.sourceContext).toMatchObject({
+        sourceIds: [sourceData.source.sourceId],
+        injected: true,
+        refs: [
+          expect.objectContaining({
+            sourceId: sourceData.source.sourceId,
+            title: "Attention Notes",
+            locator: "# Attention",
+          }),
+        ],
+      });
+      expect(requests).toEqual([
+        expect.objectContaining({
+          type: "session:set-next-turn-context",
+          payload: expect.objectContaining({
+            sessionPath: "/sessions/learnos.jsonl",
+            ownerPluginId: "education-core",
+            kind: "learnos-source-context",
+            context: expect.objectContaining({
+              beforeUser: expect.objectContaining({
+                label: "learnos-sources",
+                text: expect.stringContaining("Attention Notes"),
+              }),
+            }),
+          }),
+        }),
+      ]);
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+});

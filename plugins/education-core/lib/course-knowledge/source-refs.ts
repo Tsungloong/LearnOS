@@ -1,4 +1,5 @@
 import type { CourseIndexedFile, CourseSourceRef, CourseWorkspaceIndex, SourceGrounding } from "./types.ts";
+import type { LearnOSSourceSearchResult } from "../../../../shared/learnos-sources.ts";
 
 interface SelectSourceRefsInput {
   index: CourseWorkspaceIndex;
@@ -67,4 +68,20 @@ export function selectCourseSourceRefs(input: SelectSourceRefsInput): CourseSour
   }
 
   return scored.slice(0, maxRefs).map((item) => toSourceRef(item.file, item.score));
+}
+
+export function toCourseSourceRefFromChunk(result: LearnOSSourceSearchResult): CourseSourceRef {
+  return {
+    sourceId: result.source.sourceId,
+    filePath: result.source.file?.displayName || result.source.file?.filename || "",
+    title: result.source.title,
+    chapterId: null,
+    kind: "reference",
+    grounding: "course",
+    excerpt: result.ref.excerpt || result.chunk.excerpt,
+    confidence: result.ref.confidence,
+    chunkId: result.chunk.chunkId,
+    anchor: result.ref.anchor || result.chunk.anchor,
+    ...(result.ref.locator ? { locator: result.ref.locator } : {}),
+  };
 }

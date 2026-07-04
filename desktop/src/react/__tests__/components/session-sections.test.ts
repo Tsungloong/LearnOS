@@ -22,6 +22,10 @@ function makeSession(overrides: Partial<Session>): Session {
   };
 }
 
+function localIso(year: number, monthIndex: number, day: number, hour: number): string {
+  return new Date(year, monthIndex, day, hour, 0, 0, 0).toISOString();
+}
+
 describe('buildSessionSections', () => {
   it('places pinned sessions first and excludes them from date sections', () => {
     const sections = buildSessionSections([
@@ -91,21 +95,21 @@ describe('buildSessionSections', () => {
       makeSession({
         path: '/sessions/older.jsonl',
         firstMessage: 'older',
-        modified: '2026-04-29T02:00:00.000Z',
+        modified: localIso(2026, 3, 29, 2),
       }),
       makeSession({
         path: '/sessions/newer.jsonl',
         firstMessage: 'newer',
-        modified: '2026-04-29T09:00:00.000Z',
+        modified: localIso(2026, 3, 29, 9),
       }),
       makeSession({
         path: '/sessions/middle.jsonl',
         firstMessage: 'middle',
-        modified: '2026-04-29T05:00:00.000Z',
+        modified: localIso(2026, 3, 29, 5),
       }),
     ], {
       mode: 'time',
-      now: new Date('2026-04-29T12:00:00.000Z'),
+      now: new Date(2026, 3, 29, 12, 0, 0, 0),
     });
 
     const todaySection = sections.find(s => s.kind === 'date' && s.group === 'today');

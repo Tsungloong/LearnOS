@@ -12,7 +12,18 @@ import {
   LEGACY_HANA_HOME_ENV,
   LEGACY_PRODUCT_NAMES,
 } from "../shared/product-identity.ts";
-import { ACTIVE_PRODUCT_PROFILE } from "../shared/product-profile.ts";
+import { ACTIVE_PRODUCT_PROFILE, LEARNOS_PRODUCT_PROFILE } from "../shared/product-profile.ts";
+
+const EXPECTED_HIDDEN_LEGACY_SURFACES = [
+  "bridge",
+  "channels",
+  "dm",
+  "character-cards",
+  "experiments",
+  "diary",
+  "plugin-marketplace",
+  "skills-marketplace",
+];
 
 describe("LearnOS product identity", () => {
   it("defines LearnOS as the primary product identity with Hana as legacy", () => {
@@ -30,6 +41,9 @@ describe("LearnOS product identity", () => {
     expect(ACTIVE_PRODUCT_PROFILE.id).toBe("learnos");
     expect(ACTIVE_PRODUCT_PROFILE.educationPluginEnabled).toBe(true);
     expect(ACTIVE_PRODUCT_PROFILE.exposesComputerUse).toBe(false);
+    expect(ACTIVE_PRODUCT_PROFILE.hiddenLegacySurfaces).toEqual(EXPECTED_HIDDEN_LEGACY_SURFACES);
+    expect(ACTIVE_PRODUCT_PROFILE.showLegacySurfacesEnv).toBe("LEARNOS_SHOW_LEGACY_SURFACES");
+    expect(LEARNOS_PRODUCT_PROFILE.hiddenLegacySurfaces).toEqual(EXPECTED_HIDDEN_LEGACY_SURFACES);
   });
 
   it("uses LearnOS package, CLI, and electron-builder identity", () => {
@@ -47,7 +61,10 @@ describe("LearnOS product identity", () => {
     expect(pkg.build.nsis.shortcutName).toBe("LearnOS");
     expect(pkg.build.dmg.title).toBe("LearnOS");
     expect(pkg.scripts["install:local"]).toContain("/Applications/LearnOS.app");
-    expect(pkg.scripts["install:local"]).not.toContain("dist/mac-arm64/HanaAgent.app");
+    expect(pkg.scripts["install:local"]).not.toContain("HanaAgent");
+    expect(pkg.scripts["install:local"]).not.toContain("OpenHanako");
+    expect(pkg.scripts["install:local"]).not.toContain("openhanako");
+    expect(JSON.stringify(pkg.build.publish ?? "")).not.toMatch(/openhanako/i);
   });
 
   it("uses a LearnOS default first-run agent while keeping the compatible hanako yuan", () => {

@@ -1,0 +1,6 @@
+{"_example": "Fill with {\"file\": \"path\", \"reason\": \"why\"}. Seed rows are skipped."}
+{"file": "docs/learnos-program/IMPLEMENTATION_PLAN.md", "reason": "已有的四阶段重构方案，本次重构的基线蓝图"}
+{"file": "crystal-studio/src", "reason": "用户自制的 NotebookLM 式三栏前端原型（SourcesPanel/ChatPanel/ViewerPanel + zustand），计划复用"}
+{"file": "plugins/education-core/manifest.json", "reason": "教育后端插件入口，HTTP API 成熟，保持后端逻辑不动"}
+{"file": "desktop/src/react/components/app/AppPages.tsx", "reason": "主应用页面路由，重构 shell 的关键改动点"}
+{"file": "desktop/src/styles.css", "reason": "4026 行通用样式，需引入 LearnOS 设计系统覆盖层"}

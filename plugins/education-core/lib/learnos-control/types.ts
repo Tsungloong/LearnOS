@@ -1,4 +1,5 @@
 export type { CourseSourceRef } from "../course-knowledge/types.ts";
+export type { LearnOSSourceRef, LearnOSTurnSourceContext } from "../../../../shared/learnos-sources.ts";
 
 export type TeachingSpecId =
   | "turn_observation"

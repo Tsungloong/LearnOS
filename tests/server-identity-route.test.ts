@@ -1,8 +1,19 @@
 import { Hono } from "hono";
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach, beforeEach } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
+
+const EXPECTED_HIDDEN_LEGACY_SURFACES = [
+  "bridge",
+  "channels",
+  "dm",
+  "character-cards",
+  "experiments",
+  "diary",
+  "plugin-marketplace",
+  "skills-marketplace",
+];
 
 function makeTmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "hana-server-identity-route-"));
@@ -55,8 +66,19 @@ function writeValidIdentity(root) {
 
 describe("server identity route", () => {
   let tmpDir;
+  let originalShowLegacySurfaces;
+
+  beforeEach(() => {
+    originalShowLegacySurfaces = process.env.LEARNOS_SHOW_LEGACY_SURFACES;
+    delete process.env.LEARNOS_SHOW_LEGACY_SURFACES;
+  });
 
   afterEach(() => {
+    if (originalShowLegacySurfaces === undefined) {
+      delete process.env.LEARNOS_SHOW_LEGACY_SURFACES;
+    } else {
+      process.env.LEARNOS_SHOW_LEGACY_SURFACES = originalShowLegacySurfaces;
+    }
     if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
     tmpDir = null;
   });
@@ -109,6 +131,11 @@ describe("server identity route", () => {
         },
       },
       capabilities: ["chat", "resources", "tools"],
+      product: {
+        id: "learnos",
+        hiddenLegacySurfaces: EXPECTED_HIDDEN_LEGACY_SURFACES,
+        showLegacySurfaces: false,
+      },
       version: "1.2.3",
     });
   });
@@ -201,7 +228,32 @@ describe("server identity route", () => {
         network: { policy: "local_runtime_default" },
       },
       capabilities: ["chat", "resources", "tools"],
+      product: {
+        id: "learnos",
+        hiddenLegacySurfaces: EXPECTED_HIDDEN_LEGACY_SURFACES,
+        showLegacySurfaces: false,
+      },
       version: "9.9.9",
+    });
+  });
+
+  it("marks hidden legacy surfaces visible only when explicitly enabled", async () => {
+    tmpDir = makeTmpDir();
+    writeValidIdentity(tmpDir);
+    process.env.LEARNOS_SHOW_LEGACY_SURFACES = "1";
+    const { createServerIdentityRoute } = await import("../server/routes/server-identity.ts");
+    const app = new Hono();
+    app.route("/api", createServerIdentityRoute({ hanakoHome: tmpDir, appVersion: "1.2.3" }));
+
+    const res = await app.request("/api/server/identity");
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      product: {
+        id: "learnos",
+        hiddenLegacySurfaces: EXPECTED_HIDDEN_LEGACY_SURFACES,
+        showLegacySurfaces: true,
+      },
     });
   });
 
@@ -238,6 +290,11 @@ describe("server identity route", () => {
       userId: "user_route",
       studioId: "studio_route",
       capabilities: ["chat", "resources.read", "resources", "files.read", "files", "files.write"],
+      product: {
+        id: "learnos",
+        hiddenLegacySurfaces: EXPECTED_HIDDEN_LEGACY_SURFACES,
+        showLegacySurfaces: false,
+      },
     });
   });
 });

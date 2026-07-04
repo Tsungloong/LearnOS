@@ -1721,6 +1721,9 @@ export class HanaEngine {
     }
     this.appVersion = appVersion;
 
+    const registerPluginSessionFile = (entry) => this.registerSessionFile(entry);
+    (registerPluginSessionFile as any).getSessionFile = (fileId, options) => this.getSessionFile(fileId, options);
+
     this._pluginManager = new PluginManager({
       pluginsDirs: [builtinPluginsDir, userPluginsDir],
       pluginsDir: undefined,
@@ -1729,7 +1732,7 @@ export class HanaEngine {
       preferencesManager: this._prefs,
       appVersion,
       getSessionPath: () => this.currentSessionPath,
-      registerSessionFile: (entry) => this.registerSessionFile(entry),
+      registerSessionFile: registerPluginSessionFile,
       slashRegistry: this._slashSystem?.registry ?? null,
       loadTimeoutMs: undefined,
       lifecycleTimeoutMs: undefined,

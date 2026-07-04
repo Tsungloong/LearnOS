@@ -128,6 +128,10 @@ function repairedBridgeToolSnapshot(names) {
 let rootDir;
 let rootCwd;
 
+function localDate(year: number, monthIndex: number, day: number, hour = 9): Date {
+  return new Date(year, monthIndex, day, hour, 0, 0, 0);
+}
+
 describe("BridgeSessionManager teardown", () => {
   beforeEach(() => {
     rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "bridge-session-teardown-"));
@@ -485,7 +489,7 @@ describe("BridgeSessionManager teardown", () => {
     const result = await manager.freshCompactSession("tg_dm_fresh@agent-a", {
       agentId: "agent-a",
       reason: "manual",
-      now: new Date("2026-05-15T09:00:00.000Z"),
+      now: localDate(2026, 4, 15),
     });
 
     expect(session.compact).toHaveBeenCalledOnce();
@@ -619,7 +623,7 @@ describe("BridgeSessionManager teardown", () => {
     const result = await manager.freshCompactSession("tg_dm_already@agent-a", {
       agentId: "agent-a",
       reason: "daily",
-      now: new Date("2026-05-15T09:00:00.000Z"),
+      now: localDate(2026, 4, 15),
     });
 
     expect(session.compact).toHaveBeenCalledOnce();
@@ -669,7 +673,7 @@ describe("BridgeSessionManager teardown", () => {
     const result = await manager.freshCompactSession("tg_dm_small@agent-a", {
       agentId: "agent-a",
       reason: "daily",
-      now: new Date("2026-05-15T09:00:00.000Z"),
+      now: localDate(2026, 4, 15),
     });
 
     expect(result).toMatchObject({

@@ -1,3 +1,5 @@
+import type { LearnOSCitationAnchor } from "../../../../shared/learnos-sources.ts";
+
 export type CourseLevel = "undergraduate" | "graduate" | "vocational" | "general";
 
 export type CourseSourceKind =
@@ -80,4 +82,7 @@ export interface CourseSourceRef {
   grounding: SourceGrounding;
   excerpt: string;
   confidence: number;
+  chunkId?: string;
+  anchor?: LearnOSCitationAnchor;
+  locator?: string;
 }

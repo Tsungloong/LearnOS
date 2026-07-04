@@ -2,7 +2,8 @@ import { assertSafeStudentId } from "../lib/education-ids.ts";
 import { runLearnOSTurn } from "../lib/learnos-control/dynamic-loop.ts";
 import type { ResourceGateMode } from "../lib/learnos-control/policy-gate.ts";
 import { reviewResourceCandidate } from "../lib/learnos-control/review-rules.ts";
-import type { CourseSourceRef, ResourceOfferChoice } from "../lib/learnos-control/types.ts";
+import type { CourseSourceRef, LearnOSSourceRef, LearnOSTurnSourceContext, ResourceOfferChoice } from "../lib/learnos-control/types.ts";
+import { searchLearnOSSources } from "./sources.ts";
 
 function asRecord(value: unknown): Record<string, any> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {};
@@ -28,6 +29,7 @@ function parseSourceRefs(value: unknown): CourseSourceRef[] {
     const record = asRecord(item);
     const kind = compact(record.kind, "reference") as CourseSourceRef["kind"];
     const grounding = compact(record.grounding) as CourseSourceRef["grounding"];
+    const anchor = parseCitationAnchor(record.anchor);
     return {
       sourceId: compact(record.sourceId),
       filePath: compact(record.filePath),
@@ -37,8 +39,30 @@ function parseSourceRefs(value: unknown): CourseSourceRef[] {
       grounding,
       excerpt: compact(record.excerpt),
       confidence: Number(record.confidence ?? 0),
+      ...(compact(record.chunkId) ? { chunkId: compact(record.chunkId) } : {}),
+      ...(compact(record.locator) ? { locator: compact(record.locator) } : {}),
+      ...(anchor ? { anchor } : {}),
     };
   }).filter((ref) => ref.sourceId && (ref.grounding === "course" || ref.grounding === "note" || ref.grounding === "general_supplement"));
+}
+
+function parseCitationAnchor(value: unknown) {
+  const record = asRecord(value);
+  const sourceId = compact(record.sourceId);
+  const chunkId = compact(record.chunkId);
+  const startOffset = Number(record.startOffset);
+  const endOffset = Number(record.endOffset);
+  const textHash = compact(record.textHash);
+  if (!sourceId || !chunkId || !Number.isFinite(startOffset) || !Number.isFinite(endOffset) || !textHash) return null;
+  return {
+    sourceId,
+    chunkId,
+    startOffset,
+    endOffset,
+    ...(Number.isFinite(Number(record.pageNumber)) ? { pageNumber: Number(record.pageNumber) } : {}),
+    ...(compact(record.heading) ? { heading: compact(record.heading) } : {}),
+    textHash,
+  };
 }
 
 function parseEnum<T extends string>(
@@ -116,6 +140,80 @@ async function readBody(c: any) {
   }
 }
 
+function requestSessionPath(c: any, body: Record<string, any>) {
+  try {
+    const bound = compact(c.get?.("sessionPath"));
+    if (bound) return bound;
+  } catch {}
+  try {
+    const requestContext = c.get?.("pluginRequestContext");
+    const bound = compact(requestContext?.sessionPath);
+    if (bound) return bound;
+  } catch {}
+  return compact(body.sessionPath);
+}
+
+function parseSourceIds(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map((item) => compact(item)).filter(Boolean))];
+}
+
+function buildSourceContextText(refs: LearnOSSourceRef[]) {
+  return refs.slice(0, 6).map((ref, index) => [
+    `[${index + 1}] ${ref.title}${ref.locator ? ` (${ref.locator})` : ""}`,
+    ref.excerpt,
+  ].join("\n")).join("\n\n").slice(0, 8000);
+}
+
+async function buildTurnSourceContext(ctx: any, c: any, body: Record<string, any>, studentId: string): Promise<LearnOSTurnSourceContext | null> {
+  const sourceIds = parseSourceIds(body.sourceIds);
+  if (!sourceIds.length) return null;
+  const query = compact(body.message || body.topic || body.sourceQuery);
+  const search = searchLearnOSSources(ctx, {
+    studentId,
+    query,
+    sourceIds,
+    limit: 6,
+    maxContextChars: 8000,
+  });
+  const refs = search.results.slice(0, 6).map((result) => result.ref);
+  if (!refs.length) {
+    return { sourceIds, refs, injected: false, skippedReason: "empty_results" };
+  }
+
+  const sessionPath = requestSessionPath(c, body);
+  if (!sessionPath) {
+    return { sourceIds, refs, injected: false, skippedReason: "no_session_path" };
+  }
+  if (typeof ctx.bus?.request !== "function") {
+    return { sourceIds, refs, injected: false, skippedReason: "bus_unavailable" };
+  }
+
+  await ctx.bus.request("session:set-next-turn-context", {
+    sessionPath,
+    context: {
+      beforeUser: {
+        label: "learnos-sources",
+        text: [
+          "LearnOS selected source context for the next turn:",
+          buildSourceContextText(refs),
+        ].filter(Boolean).join("\n\n"),
+      },
+      metadata: {
+        pluginId: ctx.pluginId || "education-core",
+        kind: "learnos-source-context",
+        studentId,
+        sourceIds,
+        chunkIds: refs.map((ref) => ref.chunkId),
+      },
+    },
+    ownerPluginId: ctx.pluginId || "education-core",
+    kind: "learnos-source-context",
+    ttlMs: 30 * 60 * 1000,
+  });
+  return { sourceIds, refs, injected: true };
+}
+
 export default function registerLearnOSRoutes(app: any, _ctx: any) {
   app.get("/learnos/state", (c: any) => {
     const parsed = requireStudentId(c, c.req.query("studentId"));
@@ -136,6 +234,12 @@ export default function registerLearnOSRoutes(app: any, _ctx: any) {
     if (!parsed.ok) return parsed.error;
     const resourceGateMode = parseResourceGateMode(c, body.resourceGateMode);
     if ("error" in resourceGateMode) return resourceGateMode.error;
+    let sourceContext: LearnOSTurnSourceContext | null = null;
+    try {
+      sourceContext = await buildTurnSourceContext(_ctx, c, body, parsed.studentId);
+    } catch (error: any) {
+      return c.json({ ok: false, error: error?.message || "invalid sources" }, 400);
+    }
     const result = runLearnOSTurn({
       studentId: parsed.studentId,
       message: compact(body.message || body.learningSignal),
@@ -148,6 +252,7 @@ export default function registerLearnOSRoutes(app: any, _ctx: any) {
       explicitResourceRequest: body.explicitResourceRequest === true,
       practiceFailed: body.practiceFailed === true,
       pathRequiresResource: body.pathRequiresResource === true,
+      sourceContext,
     });
     return c.json({ ok: true, studentId: parsed.studentId, result });
   });

@@ -8,7 +8,7 @@ export function createMobileStaticRoute({ distDir }: { distDir?: string } = {}) 
   const route = new Hono();
 
   registerWebClientRoute(route, "/mobile", distDir, "mobile.html");
-  registerWebClientRoute(route, "/desktop", distDir, "mobile.html");
+  registerWebClientRoute(route, "/desktop", distDir, "index.html");
 
   return route;
 }
@@ -58,6 +58,9 @@ function safeRelativePath(value) {
     && decoded !== "manifest.webmanifest"
     && decoded !== "sw.js"
     && decoded !== "icon.png"
+    && decoded !== "onboarding.html"
+    && decoded !== "styles.css"
+    && decoded !== "animations.css"
   ) {
     return null;
   }

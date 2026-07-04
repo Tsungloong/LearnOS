@@ -10,6 +10,7 @@ import { ChannelHeader } from '../channels/ChannelHeader';
 import { MainContent } from '../../MainContent';
 import { ChatPage } from './ChatPage';
 import { WorkspaceCompanionRail } from './WorkspaceCompanionRail';
+import { LearnOSWorkspace } from './LearnOSWorkspace';
 
 const tr = (key: string, vars?: Record<string, string | number>) => window.t?.(key, vars) ?? key;
 
@@ -131,8 +132,7 @@ export function AppPages() {
   return (
     <>
       <MainContent>
-        {currentTab === 'chat' && <ChatPage />}
-        {currentTab === 'channels' && <ChannelPage />}
+        {(currentTab === 'chat' || currentTab === 'channels') && <LearnOSWorkspace />}
         {isPluginTab && <PluginPage pluginId={currentTab.slice(7)} />}
         <ActivityPanel />
         <AutomationPanel />

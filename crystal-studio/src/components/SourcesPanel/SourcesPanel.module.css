@@ -1,0 +1,191 @@
+.panelContainer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 1rem;
+  color: var(--text-primary);
+}
+
+.headerZone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+
+.brandIcon {
+  color: var(--color-brand-aurora);
+  text-shadow: 0 0 12px rgba(0, 246, 165, 0.6);
+  font-size: 1.25rem;
+}
+
+.itemCounter {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.dropZone {
+  border: 1px dashed rgba(255, 255, 255, 0.08);
+  border-radius: 8px; /* Slightly rounded per modern standard, or sharp per Crystal Studio. Prompt says nothing about removing all border radius here, but implies crystal clear. Let's keep it sharp or 4px */
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.01);
+  padding: 2rem 1rem;
+  text-align: center;
+  transition: background 0.3s ease;
+  cursor: pointer;
+  margin-bottom: 1.5rem;
+}
+
+.dropZone:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.dropZoneText {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.scrollerList {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  transition: opacity 0.2s ease;
+}
+
+.scrollerList[data-pending="true"] {
+  opacity: 0.6;
+}
+
+/* Scrollbar Silhouette Camouflage */
+.scrollerList::-webkit-scrollbar {
+  width: 3px;
+  background: transparent;
+}
+
+.scrollerList::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 3px;
+}
+
+.scrollerList:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ==========================================================================
+   Crystal Card Architecture (SourceCardSelector)
+   ========================================================================== */
+
+.crystalCard {
+  position: relative;
+  background: var(--card-bg);
+  border: var(--crystal-border);
+  padding: 0.75rem;
+  cursor: pointer;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+  border-radius: 4px; /* Slight roundness for comfort */
+}
+
+/* Glass Glare Shading (Softened) */
+.glassGlare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255,255,255,0.02) 0%, transparent 40%, transparent 100%);
+  border-radius: 4px;
+}
+
+/* Hover State */
+.crystalCard:hover {
+  background: var(--card-hover-bg);
+}
+
+/* Active State: Toned down crystalline shadow reflection */
+.crystalCard[data-active="true"] {
+  box-shadow: var(--card-active-shadow);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+/* In dark mode, slightly pop the borders to mimic glass edges when active */
+:global([data-theme="dark"]) .crystalCard[data-active="true"] {
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+/* Card Header & Title */
+.cardTitle {
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-bottom: 0.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-primary);
+}
+
+/* Knowledge Brief Card (AI Summary) */
+.agentSummaryBox {
+  background: var(--agent-summary-bg);
+  padding: 0.5rem;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  margin-bottom: 0.75rem;
+}
+
+/* Dynamic Left Border Accents based on medium taxonomy */
+.crystalCard[data-type="pdf"] .agentSummaryBox {
+  border-left: 2px solid var(--color-pdf-glow);
+}
+
+.crystalCard[data-type="web"] .agentSummaryBox {
+  border-left: 2px solid var(--color-web-glow);
+}
+
+.crystalCard[data-type="video"] .agentSummaryBox {
+  border-left: 2px solid var(--color-video-glow);
+}
+
+/* Sub-card generic info line */
+.subCardInfo {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-tertiary);
+  margin-bottom: 0.5rem;
+}
+
+/* Learning Footprint Track (Progress Bar) */
+.progressTrack {
+  height: 2px;
+  background: rgba(128, 128, 128, 0.2);
+  width: 100%;
+  position: relative;
+  overflow: hidden; /* Removed bloom for visual reduction */
+}
+
+.progressIndicator {
+  height: 100%;
+  background: var(--color-brand-aurora);
+}
+
+/* Spinner Loader */
+.spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(128, 128, 128, 0.2);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-bottom: 0.25rem;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Dragging overlay indicator */
+.dropZone[data-dragging="true"] {
+  background: var(--card-hover-bg);
+  border-color: var(--color-brand-gold) !important;
+}

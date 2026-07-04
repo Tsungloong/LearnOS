@@ -1,0 +1,105 @@
+/* =========================================================================
+   Crystal Studio - Global Design Tokens (Dual Theme)
+   ========================================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap');
+
+/* Base Light Theme (Default) */
+:root {
+  /* Environment Base */
+  --canvas-bg: #FFFFFF; /* Pure White canvas */
+  --glass-panel-bg: rgba(255, 255, 255, 0.85);
+  --glass-blur: blur(20px);
+  --crystal-border: 1px solid rgba(0, 0, 0, 0.1);
+  
+  /* Deep Reading Mode */
+  --vellum-bg: #FBFBFA;
+  --ink-charcoal: #1F2421;
+
+  /* Typography Hierarchy */
+  --font-base: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-serif: 'Noto Serif SC', Georgia, serif;
+  
+  --line-height-academic: 1.8;
+  --max-width-academic: 720px;
+
+  /* Academic Color Matrix (Monochrome Accents with Gold Logo) */
+  --color-brand-aurora: #000000;  /* Monochrome Active Highlight: Solid Black */
+  --color-brand-gold: #b8935a;    /* Brand Golden Tree Logo Color */
+  --color-pdf-glow: #000000;      /* PDF: Pure Black */
+  --color-web-glow: #555555;      /* Web: Dark Gray */
+  --color-video-glow: #888888;    /* Video: Gray */
+
+  /* Text Colors */
+  --text-primary: #000000;
+  --text-secondary: #4B5563;
+  --text-tertiary: #9CA3AF;
+
+  /* UI Elements */
+  --card-bg: rgba(0, 0, 0, 0.02);
+  --card-hover-bg: rgba(0, 0, 0, 0.05);
+  --card-active-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  --agent-summary-bg: rgba(0, 0, 0, 0.03);
+  --dropzone-bg: rgba(0, 0, 0, 0.01);
+  --dropzone-border: 1px dashed rgba(0, 0, 0, 0.15);
+  
+  /* Chat Bubbles */
+  --bubble-user-bg: #F3F4F6;      /* Cool Gray */
+  --bubble-agent-bg: #F9FAFB;     /* Soft White-Gray */
+  --bubble-border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+/* Dark Theme Overrides */
+[data-theme="dark"] {
+  /* Environment Base */
+  --canvas-bg: #0B0C0E;           /* Carbon Black canvas */
+  --glass-panel-bg: rgba(15, 17, 20, 0.85);
+  --crystal-border: 1px solid rgba(255, 255, 255, 0.08);
+
+  /* Deep Reading Mode remains warm in both modes for focus */
+  --vellum-bg: #FBFBFA;
+  --ink-charcoal: #1F2421;
+  
+  /* Academic Color Matrix (Monochrome Accents with Gold Logo) */
+  --color-brand-aurora: #FFFFFF;  /* Monochrome Active Highlight: Solid White */
+  --color-brand-gold: #b8935a;    /* Brand Golden Tree Logo Color */
+  --color-pdf-glow: #FFFFFF;      /* PDF: Pure White */
+  --color-web-glow: #A3A3A3;      /* Web: Light Gray */
+  --color-video-glow: #737373;    /* Video: Gray */
+
+  /* Text Colors */
+  --text-primary: rgba(255, 255, 255, 0.95);
+  --text-secondary: rgba(255, 255, 255, 0.65);
+  --text-tertiary: rgba(255, 255, 255, 0.4);
+
+  /* UI Elements */
+  --card-bg: rgba(255, 255, 255, 0.03);
+  --card-hover-bg: rgba(255, 255, 255, 0.06);
+  --card-active-shadow: 0 12px 24px rgba(0, 0, 0, 0.2);
+  --agent-summary-bg: rgba(255, 255, 255, 0.04);
+  --dropzone-bg: rgba(255, 255, 255, 0.01);
+  --dropzone-border: 1px dashed rgba(255, 255, 255, 0.1);
+
+  /* Chat Bubbles */
+  --bubble-user-bg: rgba(255, 255, 255, 0.08);
+  --bubble-agent-bg: rgba(255, 255, 255, 0.02);
+  --bubble-border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Base Styles */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--canvas-bg);
+  color: var(--text-primary);
+  font-family: var(--font-base);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+  transition: background-color 0.4s ease, color 0.4s ease;
+}

@@ -19,7 +19,7 @@ function resolveTheme() {
   return themeRegistry.resolveSavedTheme(saved, isDark).concrete;
 }
 
-contextBridge.exposeInMainWorld("hana", {
+const bridgeAPI = {
   getServerPort: () => ipcRenderer.invoke("get-server-port"),
   getServerToken: () => ipcRenderer.invoke("get-server-token"),
   runEditCommand: (command) => ipcRenderer.invoke("run-edit-command", command),
@@ -158,4 +158,6 @@ contextBridge.exposeInMainWorld("hana", {
     ipcRenderer.on("window-maximized", () => cb(true));
     ipcRenderer.on("window-unmaximized", () => cb(false));
   },
-});
+};
+contextBridge.exposeInMainWorld("hana", bridgeAPI);
+contextBridge.exposeInMainWorld("platform", bridgeAPI);

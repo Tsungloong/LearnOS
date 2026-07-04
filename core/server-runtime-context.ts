@@ -1,5 +1,6 @@
 import { loadServerIdentity } from "./server-identity.ts";
 import { createRuntimeExecutionBoundary } from "./execution-boundary.ts";
+import { ACTIVE_PRODUCT_PROFILE } from "../shared/product-profile.ts";
 
 const LOCAL_CAPABILITIES = ["chat", "resources", "tools"];
 
@@ -64,6 +65,18 @@ export function toServerIdentityResponse(runtimeContext, { appVersion }: { appVe
     officialServiceKind: runtimeContext.officialServiceKind ?? null,
     executionBoundary: clonePlain(runtimeContext.executionBoundary),
     capabilities: [...runtimeContext.capabilities],
+    product: createProductIdentityResponse(),
     version: appVersion || runtimeContext.appVersion || "?",
+  };
+}
+
+function createProductIdentityResponse() {
+  const showLegacySurfacesEnv = ACTIVE_PRODUCT_PROFILE.showLegacySurfacesEnv;
+  return {
+    id: ACTIVE_PRODUCT_PROFILE.id,
+    hiddenLegacySurfaces: [...ACTIVE_PRODUCT_PROFILE.hiddenLegacySurfaces],
+    showLegacySurfaces: showLegacySurfacesEnv
+      ? process.env[showLegacySurfacesEnv] === "1"
+      : false,
   };
 }

@@ -3,9 +3,9 @@ import App from './react/App';
 
 function markLaunch(event: string, details?: unknown) {
   if (details === undefined) {
-    console.info(`[hana-launch] ${event}`);
+    console.info(`[learnos] ${event}`);
   } else {
-    console.info(`[hana-launch] ${event}`, details);
+    console.info(`[learnos] ${event}`, details);
   }
 }
 

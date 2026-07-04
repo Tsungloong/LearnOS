@@ -4,9 +4,9 @@ import { createPluginConfigStore } from "./plugin-config.ts";
 
 /**
  * Create a PluginContext for a plugin.
- * @param {{ pluginId: string, pluginKey?: string, source?: string, pluginDir: string, dataDir: string, bus: object, accessLevel?: "full-access" | "restricted", permissions?: string[], capabilities?: string[] | null, sensitiveCapabilities?: string[] | null, registerSessionFile?: Function, configSchema?: object, logSink?: Function, runtimeContext?: object }} opts
+ * @param {{ pluginId: string, pluginKey?: string, source?: string, pluginDir: string, dataDir: string, bus: object, accessLevel?: "full-access" | "restricted", permissions?: string[], capabilities?: string[] | null, sensitiveCapabilities?: string[] | null, registerSessionFile?: Function, getSessionFile?: Function, configSchema?: object, logSink?: Function, runtimeContext?: object }} opts
  */
-export function createPluginContext({ pluginId, pluginKey, source, pluginDir, dataDir, bus, accessLevel, permissions, capabilities, sensitiveCapabilities, registerSessionFile: registerSessionFileImpl, configSchema, logSink, runtimeContext }) {
+export function createPluginContext({ pluginId, pluginKey, source, pluginDir, dataDir, bus, accessLevel, permissions, capabilities, sensitiveCapabilities, registerSessionFile: registerSessionFileImpl, getSessionFile: getSessionFileImpl = null, configSchema, logSink, runtimeContext }) {
   const config = createPluginConfigStore({ dataDir, schema: configSchema });
   const runtimeScope = runtimeContext ? {
     serverId: runtimeContext.serverId,
@@ -63,6 +63,16 @@ export function createPluginContext({ pluginId, pluginKey, source, pluginDir, da
     }), { runtimeContext: runtimeScope });
   }
 
+  function getSessionFile(fileId: string, options?: { sessionPath?: string }) {
+    const impl = typeof getSessionFileImpl === "function"
+      ? getSessionFileImpl
+      : typeof registerSessionFileImpl?.getSessionFile === "function"
+        ? registerSessionFileImpl.getSessionFile.bind(registerSessionFileImpl)
+        : null;
+    if (!impl) return null;
+    return serializeSessionFile(impl(fileId, options), { runtimeContext: runtimeScope });
+  }
+
   function toMediaItem(file) {
     return {
       type: "session_file",
@@ -95,6 +105,7 @@ export function createPluginContext({ pluginId, pluginKey, source, pluginDir, da
     config,
     log,
     registerSessionFile,
+    getSessionFile,
     stageFile,
   };
 }

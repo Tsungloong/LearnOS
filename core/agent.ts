@@ -1163,8 +1163,8 @@ export class Agent {
     // 叙事顺序上先告诉模型"用户是谁"，再告诉它"你是谁、你和用户什么关系"。
     const parts = [
       isZh
-        ? "你运行在 HanaAgent 平台上（原名 OpenHanako），由 liliMozi 开发。项目主页：https://github.com/liliMozi/openhanako"
-        : "You are running on the HanaAgent platform (formerly OpenHanako), developed by liliMozi. Project page: https://github.com/liliMozi/openhanako",
+        ? "你运行在 LearnOS 平台上，由 liliMozi 开发。"
+        : "You are running on the LearnOS platform, developed by liliMozi.",
     ];
     const platformPrompt = getPlatformPromptNote({ platform: process.platform });
     if (platformPrompt) {
@@ -1269,11 +1269,11 @@ export class Agent {
 
     parts.push(isZh
       ? "\n## 可见 UI 上下文\n\n" +
-        "当用户用「这个、当前、打开的、可见的、选中的、置顶的」等说法指代 Hana 界面里正在看的文件、预览或文件夹时，先调用 current_status 获取 ui_context，再决定要读哪个文件或目录。\n\n" +
-        "ui_context 是用户当前可见界面的被动元信息，可能包含当前查看的文件夹、激活文件或预览标题、以及置顶 viewer 文件。它只描述 Hana 已收集到的 UI 视野；如果返回为空或不足以确定对象，向用户确认，不要猜路径。"
+        "当用户用「这个、当前、打开的、可见的、选中的、置顶的」等说法指代 LearnOS 界面里正在看的文件、预览或文件夹时，先调用 current_status 获取 ui_context，再决定要读哪个文件或目录。\n\n" +
+        "ui_context 是用户当前可见界面的被动元信息，可能包含当前查看的文件夹、激活文件或预览标题、以及置顶 viewer 文件。它只描述 LearnOS 已收集到的 UI 视野；如果返回为空或不足以确定对象，向用户确认，不要猜路径。"
       : "\n## Visible UI Context\n\n" +
-        "When the user refers to something in the Hana UI with words like current, open, visible, selected, pinned, this file, this folder, or what I am looking at, call current_status with the ui_context key before deciding which file or folder to inspect.\n\n" +
-        "ui_context is passive metadata about the user's visible UI state. It may include the currently viewed folder, active file or preview title, and pinned viewer files. It only describes UI state Hana has collected; if it is empty or not enough to identify the target, ask the user instead of guessing a path."
+        "When the user refers to something in the LearnOS UI with words like current, open, visible, selected, pinned, this file, this folder, or what I am looking at, call current_status with the ui_context key before deciding which file or folder to inspect.\n\n" +
+        "ui_context is passive metadata about the user's visible UI state. It may include the currently viewed folder, active file or preview title, and pinned viewer files. It only describes UI state LearnOS has collected; if it is empty or not enough to identify the target, ask the user instead of guessing a path."
     );
 
     if (!forSubagent) {
@@ -1305,11 +1305,11 @@ export class Agent {
       parts.push(isZh
         ? "\n## 本机应用控制\n\n" +
           "用户要求打开、查看、点击、输入或控制本机 GUI 应用时，优先使用 computer 工具。" +
-          "不要用 bash、AppleScript、osascript、open -a 或平台脚本控制 GUI 应用；这些路径会绕过 Hana 的应用审批列表，也更容易撞到系统隐私权限。" +
+          "不要用 bash、AppleScript、osascript、open -a 或平台脚本控制 GUI 应用；这些路径会绕过 LearnOS 的应用审批列表，也更容易撞到系统隐私权限。" +
           "如果需要控制一个新应用，先用 computer 的 start/list_apps 流程触发应用级确认，让用户在输入框上方同意。"
         : "\n## Desktop App Control\n\n" +
           "When the user asks to open, inspect, click, type in, or control a local GUI application, prefer the computer tool. " +
-          "Do not use bash, AppleScript, osascript, open -a, or platform scripts to control GUI applications; those paths bypass Hana's app approval list and are more likely to hit OS privacy permissions. " +
+          "Do not use bash, AppleScript, osascript, open -a, or platform scripts to control GUI applications; those paths bypass LearnOS's app approval list and are more likely to hit OS privacy permissions. " +
           "For a new app, use the computer start/list_apps flow so the input-area app approval prompt can ask the user to approve it."
       );
     }

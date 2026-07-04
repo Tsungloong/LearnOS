@@ -25,3 +25,10 @@ export function assertSafePackId(value: string) {
   }
   return value;
 }
+
+export function assertSafeSourceId(sourceId: string) {
+  if (!/^src_[a-f0-9]{16,32}$/.test(sourceId)) {
+    throw new Error("sourceId must be a safe source id");
+  }
+  return sourceId;
+}

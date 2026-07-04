@@ -49,17 +49,20 @@ function requireValue(args, index, flag) {
 }
 
 export function helpText() {
-  return `Hana CLI
+  return `LearnOS CLI
 
 Usage:
-  hana serve [-- server args]        Start a headless HanaAgent Server
-  hana status                       Show local server and agent status
-  hana sessions                     List recent sessions
-  hana continue [index|path]        Continue a recent session
-  hana chat [--plain]               Open chat
+  learnos serve [-- server args]     Start a headless LearnOS Server
+  learnos status                    Show local server and agent status
+  learnos sessions                  List recent sessions
+  learnos continue [index|path]     Continue a recent session
+  learnos chat [--plain]            Open chat
+
+Compatibility:
+  hana serve [-- server args]        Legacy alias for learnos serve
 
 Connection options:
-  --url <baseUrl>                   Connect to a specific HanaAgent Server
+  --url <baseUrl>                   Connect to a specific LearnOS Server
   --token <token>                   Bearer token for that server
   --session <path>                  Chat in a specific session
 `;

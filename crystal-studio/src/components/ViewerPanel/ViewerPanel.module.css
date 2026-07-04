@@ -1,0 +1,56 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 4rem;
+  overflow-y: auto;
+}
+
+.emptyState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-tertiary);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.header {
+  margin-bottom: 2rem;
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-size: 2.5rem;
+  font-weight: 600;
+  color: inherit;
+  margin-bottom: 1rem;
+}
+
+.metaBar {
+  display: flex;
+  gap: 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.metaTag {
+  padding: 0.25rem 0.75rem;
+  background: var(--card-bg);
+  border: var(--crystal-border);
+  border-radius: 4px;
+}
+
+.content {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  line-height: var(--line-height-academic);
+  max-width: var(--max-width-academic);
+  color: inherit;
+}
+
+.content p {
+  margin-bottom: 1.5rem;
+}

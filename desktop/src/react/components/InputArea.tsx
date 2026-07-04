@@ -61,11 +61,19 @@ import {
 } from './input/slash-commands';
 import { attachFilesFromPaths } from '../MainContent';
 import { hanaFetch } from '../hooks/use-hana-fetch';
+import { educationApi } from '../hooks/use-education-api';
 import styles from './input/InputArea.module.css';
 import type { ChatListItem, SessionConfirmationBlock } from '../stores/chat-types';
 import type { AudioWaveform } from '../stores/chat-types';
+import type { LearnOSSourceRef } from '../../../../shared/learnos-sources';
 
 const EMPTY_FILE_REFS: readonly import('../types/file-ref').FileRef[] = Object.freeze([]);
+
+function extractLearnOSTurnRefs(value: unknown): LearnOSSourceRef[] {
+  const result = (value as { result?: { sourceContext?: { refs?: unknown } } } | null)?.result;
+  const refs = result?.sourceContext?.refs;
+  return Array.isArray(refs) ? refs as LearnOSSourceRef[] : [];
+}
 
 // #1624：刷新完成瞬间 drift 已清空但 busy 态还在的兜底渲染数据（只用于 busy 分支）
 const EMPTY_CAPABILITY_DRIFT: import('../types').SessionCapabilityDrift = Object.freeze({
@@ -1625,6 +1633,26 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
       if (videos.length > 0) wsMsg.videos = videos;
       if (audios.length > 0) wsMsg.audios = audios;
       if (skills.length > 0) wsMsg.skills = skills;
+      const learnOSState = useStore.getState();
+      const learnOSSourceIds = learnOSState.currentTab === 'chat'
+        ? [...learnOSState.selectedSourceIds]
+        : [];
+      if (type === 'prompt' && learnOSSourceIds.length > 0) {
+        try {
+          const turn = await educationApi.postLearnOSTurn({
+            studentId: 'self',
+            message: finalText,
+            sessionPath: sessionPathForSend,
+            sourceIds: learnOSSourceIds,
+          });
+          useStore.getState().setLastTurnRefs(extractLearnOSTurnRefs(turn));
+        } catch (error) {
+          console.warn('[learnos] failed to prepare source context', error);
+          useStore.getState().setLastTurnRefs([]);
+        }
+      } else if (type === 'prompt') {
+        useStore.getState().setLastTurnRefs([]);
+      }
       if (!ws) {
         useStore.getState().markOptimisticUserMessageFailed(
           sessionPathForSend,

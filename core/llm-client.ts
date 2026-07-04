@@ -13,7 +13,7 @@ const EMPTY_AFTER_THINKING_MESSAGE = "模型未回复正文，请检查思考内
 const DEFAULT_CODEX_BASE_URL = "https://chatgpt.com/backend-api";
 const CODEX_ACCOUNT_CLAIM_PATH = "https://api.openai.com/auth";
 const DEFAULT_CODEX_UTILITY_INSTRUCTIONS = [
-  "You are Hana's utility model.",
+  "You are LearnOS utility model.",
   "Follow the user request exactly and return only the requested content.",
 ].join("\n");
 

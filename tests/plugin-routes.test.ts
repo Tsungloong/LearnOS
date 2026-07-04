@@ -1943,12 +1943,13 @@ describe("plugin management API", () => {
           status: "loaded",
         });
 
+        // education-core 自阶段4起为 hidden 系统插件：安装成功且路由可用，
+        // 但绝不暴露给前端插件管理页（见 server/routes/plugins.ts 的 hidden 过滤）。
         const pluginsRes = await app.request("/api/plugins");
         expect(pluginsRes.status).toBe(200);
-        await expect(pluginsRes.json()).resolves.toEqual(expect.arrayContaining([
+        await expect(pluginsRes.json()).resolves.not.toEqual(expect.arrayContaining([
           expect.objectContaining({
             id: "education-core",
-            source: "community",
           }),
         ]));
 

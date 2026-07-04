@@ -4,7 +4,7 @@ import { preserveLegacyCss, restoreLegacyCss } from '../vite.config';
 async function transform(plugin: ReturnType<typeof preserveLegacyCss>, html: string): Promise<string> {
   const transformIndexHtml = plugin.transformIndexHtml;
   if (!transformIndexHtml || typeof transformIndexHtml !== 'object') return html;
-  return transformIndexHtml.handler(html, { filename: 'browser-viewer.html', path: '/browser-viewer.html' }) as string;
+  return (transformIndexHtml.handler as any)(html, { filename: 'browser-viewer.html', path: '/browser-viewer.html' }) as string;
 }
 
 describe('legacy CSS preservation plugin', () => {

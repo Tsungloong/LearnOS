@@ -19,7 +19,7 @@ const VISION_ANALYSIS_TIMEOUT_MS = 120_000;
 const VISION_NOTES_FILE = "session-vision-notes.json";
 const DEFAULT_VISION_MAX_TOKENS = 4096;
 const AUXILIARY_VISION_SYSTEM_PROMPT = [
-  "You are Hana's auxiliary vision model.",
+  "You are LearnOS auxiliary vision model.",
   "Analyze the supplied image for the target model and follow the requested output format exactly.",
   "Do not mention hidden reasoning, internal tools, or that another model will read your answer.",
 ].join("\n");

@@ -4023,3 +4023,1124 @@ html[data-platform="linux"] .onboarding {
 .drop-overlay {
     -webkit-app-region: no-drag;
 }
+
+/* ============================================================
+   LearnOS Design Tokens — Crystal Studio 水晶学术风（双主题）
+   来源: crystal-studio/src/styles/theme.css，统一 --lo- 前缀
+   ============================================================ */
+:root {
+  --lo-canvas-bg: #FFFFFF;
+  --lo-surface: rgba(255, 255, 255, 0.85);
+  --lo-surface-solid: #FFFFFF;
+  --lo-blur: blur(20px);
+  --lo-border: 1px solid rgba(0, 0, 0, 0.1);
+  --lo-ink-strong: rgba(0, 0, 0, 0.82);
+  --lo-vellum-bg: #FBFBFA;
+  --lo-font-base: 'Inter', system-ui, -apple-system, sans-serif;
+  --lo-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --lo-font-serif: 'Noto Serif SC', Georgia, serif;
+  --lo-brand-aurora: #000000;
+  --lo-brand-gold: #b8935a;
+  --lo-text-primary: #000000;
+  --lo-text-secondary: #4B5563;
+  --lo-text-tertiary: #9CA3AF;
+  --lo-card-bg: rgba(0, 0, 0, 0.02);
+  --lo-card-hover-bg: rgba(0, 0, 0, 0.05);
+  --lo-card-active-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  --lo-dropzone-bg: rgba(0, 0, 0, 0.01);
+  --lo-dropzone-border: 1px dashed rgba(0, 0, 0, 0.15);
+  --lo-bubble-user-bg: #F3F4F6;
+  --lo-bubble-agent-bg: #F9FAFB;
+  --lo-bubble-border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="dark"] {
+  --lo-canvas-bg: #0B0C0E;
+  --lo-surface: rgba(15, 17, 20, 0.85);
+  --lo-surface-solid: #16181C;
+  --lo-border: 1px solid rgba(255, 255, 255, 0.08);
+  --lo-ink-strong: rgba(255, 255, 255, 0.82);
+  --lo-brand-aurora: #FFFFFF;
+  --lo-text-primary: rgba(255, 255, 255, 0.95);
+  --lo-text-secondary: rgba(255, 255, 255, 0.65);
+  --lo-text-tertiary: rgba(255, 255, 255, 0.4);
+  --lo-card-bg: rgba(255, 255, 255, 0.03);
+  --lo-card-hover-bg: rgba(255, 255, 255, 0.06);
+  --lo-card-active-shadow: 0 12px 24px rgba(0, 0, 0, 0.2);
+  --lo-dropzone-bg: rgba(255, 255, 255, 0.01);
+  --lo-dropzone-border: 1px dashed rgba(255, 255, 255, 0.1);
+  --lo-bubble-user-bg: rgba(255, 255, 255, 0.08);
+  --lo-bubble-agent-bg: rgba(255, 255, 255, 0.02);
+  --lo-bubble-border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* ============================================================
+   LearnOS 三栏式研学空间专属样式（Crystal Studio 皮肤）
+   ============================================================ */
+
+/* 1. 噪点粒子与纸质底噪 */
+.learnos-workspace {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    background-color: var(--lo-canvas-bg);
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.02'/%3E%3C/svg%3E");
+    position: relative;
+    overflow: hidden;
+    font-family: var(--font-ui);
+    color: var(--lo-ink-strong);
+}
+
+/* 2. 瑞士理性网格与大分栏 */
+.learnos-column {
+    position: relative;
+    height: 100%;
+    transition: width 0.3s cubic-bezier(0.2, 0, 0, 1), opacity 0.3s ease;
+    display: flex;
+    flex-direction: column;
+    border-right: 2px solid var(--lo-ink-strong);
+    background-color: transparent;
+}
+
+.learnos-left {
+    width: 320px;
+    flex-shrink: 0;
+    z-index: 10;
+}
+
+.learnos-middle {
+    flex-grow: 1;
+    min-width: 400px;
+    z-index: 5;
+}
+
+.learnos-right {
+    width: 620px;
+    flex-shrink: 0;
+    border-right: none;
+    z-index: 10;
+}
+
+/* 折叠状态 */
+.learnos-column.collapsed {
+    width: 0px !important;
+    opacity: 0;
+    pointer-events: none;
+    border-right: none;
+}
+
+.column-inner {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 1.5rem;
+    box-sizing: border-box;
+}
+
+/* 3. 折叠按键样式 */
+.collapse-handle-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 60px;
+    background-color: var(--lo-ink-strong);
+    color: var(--lo-canvas-bg);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: bold;
+    z-index: 100;
+    box-shadow: 2px 2px 0px 0px var(--lo-brand-gold);
+    transition: background-color 0.2s ease;
+}
+
+.collapse-handle-btn:hover {
+    background-color: var(--lo-brand-gold);
+}
+
+.left-handle {
+    right: -24px;
+    border-radius: 0 8px 8px 0;
+}
+
+.right-handle {
+    left: -24px;
+    border-radius: 8px 0 0 8px;
+}
+
+/* 4. Riso-Zine 风格卡片与投影 */
+.note-card-item {
+    background-color: var(--lo-surface-solid);
+    border: 2px solid var(--lo-ink-strong);
+    padding: 1.2rem;
+    margin-bottom: 1.2rem;
+    position: relative;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    box-shadow: 4px 4px 0px 0px var(--lo-ink-strong);
+}
+
+.note-card-item:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0px 0px var(--lo-brand-gold);
+}
+
+.note-card-item.selected {
+    border-color: var(--lo-brand-gold);
+    box-shadow: 4px 4px 0px 0px var(--lo-brand-aurora);
+}
+
+/* 工坊生成卡片风格 */
+.note-card-item.type-quiz {
+    background-color: var(--lo-card-bg);
+    border-color: var(--lo-brand-gold);
+    box-shadow: 4px 4px 0px 0px var(--lo-brand-gold);
+}
+.note-card-item.type-analogy {
+    background-color: var(--lo-card-bg);
+    border-color: var(--lo-brand-aurora);
+    box-shadow: 4px 4px 0px 0px var(--lo-brand-aurora);
+}
+.note-card-item.type-practical {
+    background-color: var(--lo-card-bg);
+    border-color: var(--lo-brand-gold);
+    box-shadow: 4px 4px 0px 0px var(--lo-brand-gold);
+}
+
+/* 5. 掌握度雷达图样式 */
+.radar-chart-container {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin: 1rem 0;
+}
+
+.radar-svg {
+    width: 180px;
+    height: 180px;
+}
+
+.grid-polygon {
+    fill: none;
+    stroke: rgba(26, 47, 76, 0.15);
+    stroke-width: 1;
+}
+
+.grid-polygon.outer {
+    stroke: rgba(26, 47, 76, 0.3);
+    stroke-width: 1.5;
+}
+
+.axis-line {
+    stroke: rgba(26, 47, 76, 0.15);
+    stroke-width: 1;
+}
+
+.data-polygon {
+    fill: rgba(255, 79, 129, 0.25);
+    stroke: var(--lo-brand-gold);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+}
+
+.radar-svg text {
+    font-size: 11px;
+    font-weight: bold;
+    fill: var(--lo-ink-strong);
+    font-family: var(--font-mono);
+}
+
+/* 6. 双角色气泡叠印及重叠 (mix-blend-mode: multiply) */
+.debate-dialogues-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin: 1rem 0;
+    max-height: 240px;
+    overflow-y: auto;
+    padding-right: 0.5rem;
+}
+
+.debate-bubble {
+    max-width: 85%;
+    padding: 0.8rem 1rem;
+    font-size: 13.5px;
+    border: 2px solid var(--lo-ink-strong);
+    position: relative;
+}
+
+.debate-bubble.role-lan {
+    align-self: flex-start;
+    background-color: rgba(0, 80, 255, 0.15); /* 群青蓝印染 */
+    border-color: var(--lo-brand-aurora);
+    box-shadow: 3px 3px 0px 0px var(--lo-brand-aurora);
+    mix-blend-mode: multiply;
+}
+
+.debate-bubble.role-yu {
+    align-self: flex-end;
+    background-color: rgba(255, 79, 129, 0.15); /* 粘土粉印染 */
+    border-color: var(--lo-brand-gold);
+    box-shadow: -3px 3px 0px 0px var(--lo-brand-gold);
+    mix-blend-mode: multiply;
+}
+
+.debate-bubble.role-user {
+    align-self: center;
+    background-color: var(--lo-surface-solid);
+    border-color: var(--lo-ink-strong);
+    box-shadow: 2px 2px 0px 0px var(--lo-ink-strong);
+}
+
+/* 7. 黑胶播放盘与声音研习会 */
+.podcast-player-card {
+    border: 2px solid var(--lo-ink-strong);
+    background-color: var(--lo-surface-solid);
+    padding: 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    box-shadow: 4px 4px 0px 0px var(--lo-ink-strong);
+}
+
+.podcast-vinyl-disc {
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #333 30%, #111 31%, #111 60%, #333 61%, #111 70%);
+    border: 3px solid var(--lo-ink-strong);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.podcast-vinyl-disc.spinning {
+    animation: spin 3s linear infinite;
+}
+
+.disc-inner-label {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background-color: var(--lo-brand-gold);
+    color: var(--lo-canvas-bg);
+    font-size: 6px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-transform: uppercase;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.audio-engine-toggle {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.8rem;
+}
+
+.engine-btn {
+    flex: 1;
+    padding: 0.35rem;
+    font-size: 11px;
+    border: 1px solid var(--lo-ink-strong);
+    background-color: var(--lo-canvas-bg);
+    color: var(--lo-ink-strong);
+    cursor: pointer;
+    font-family: var(--font-mono);
+}
+
+.engine-btn.active {
+    background-color: var(--lo-ink-strong);
+    color: var(--lo-canvas-bg);
+}
+
+.podcast-play-btn {
+    width: 100%;
+    padding: 0.6rem;
+    background-color: var(--lo-brand-gold);
+    color: var(--lo-canvas-bg);
+    border: 2px solid var(--lo-ink-strong);
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 2px 2px 0px 0px var(--lo-ink-strong);
+    transition: transform 0.1s ease;
+}
+
+.podcast-play-btn:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0px 0px var(--lo-ink-strong);
+}
+
+/* 8. 锁定与空状态机制 */
+.learnos-empty-lock-gate {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(26, 47, 76, 0.04);
+    padding: 2rem;
+}
+
+.lock-gate-box {
+    max-width: 320px;
+    text-align: center;
+    border: 2px dashed var(--lo-ink-strong);
+    padding: 2rem;
+    background-color: var(--lo-canvas-bg);
+    box-shadow: 4px 4px 0px 0px var(--lo-ink-strong);
+}
+
+.lock-icon {
+    font-size: 40px;
+    margin-bottom: 1rem;
+}
+
+.lock-gate-box h3 {
+    margin-bottom: 0.5rem;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.lock-gate-box p {
+    font-size: 13px;
+    opacity: 0.8;
+    line-height: 1.5;
+}
+
+/* 9. Sidecar 审计面板 */
+.learnos-sidecar-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    height: 100%;
+}
+
+.obs-agent-badge {
+    background-color: var(--lo-brand-aurora);
+    color: var(--lo-canvas-bg);
+    padding: 0.15rem 0.4rem;
+    font-size: 11px;
+    font-weight: bold;
+    font-family: var(--font-mono);
+    border: 1px solid var(--lo-ink-strong);
+}
+
+.observation-item {
+    border-left: 2px solid var(--lo-brand-aurora);
+    padding-left: 0.8rem;
+    margin-bottom: 0.8rem;
+}
+
+.observation-item p {
+    font-size: 12.5px;
+    margin-top: 0.25rem;
+}
+
+.audit-log-row {
+    font-size: 11.5px;
+    font-family: var(--font-mono);
+    border-bottom: 1px dashed rgba(26, 47, 76, 0.2);
+    padding-bottom: 0.4rem;
+    margin-bottom: 0.4rem;
+}
+
+.log-time {
+    color: var(--lo-text-tertiary);
+}
+
+.log-event-tag {
+    background-color: var(--lo-brand-gold);
+    color: var(--lo-canvas-bg);
+    padding: 0px 4px;
+    margin: 0 4px;
+    border-radius: 2px;
+}
+
+.defense-status-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+}
+
+.status-cell {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    background-color: var(--lo-surface-solid);
+    border: 1px solid var(--lo-ink-strong);
+    padding: 0.3rem;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.status-cell.active .cell-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: var(--lo-brand-gold);
+    display: inline-block;
+}
+
+/* 10. 双向排版微调 */
+.chat-and-sidecar-wrapper {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.main-chat-view-container {
+    flex-grow: 1;
+    height: 100%;
+    position: relative;
+}
+
+.sidecar-dock {
+    width: 250px;
+    border-left: 2px solid var(--lo-ink-strong);
+    background-color: var(--lo-canvas-bg);
+    height: 100%;
+    padding: 1rem;
+    overflow-y: auto;
+    flex-shrink: 0;
+}
+
+.chat-container-shell {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    background-color: var(--lo-surface-solid);
+}
+
+/* 文献列表勾选 */
+.sources-checkbox-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    max-height: 180px;
+    overflow-y: auto;
+    margin-top: 0.5rem;
+}
+
+.source-item-label {
+    display: flex;
+    align-items: center;
+    padding: 0.5rem;
+    border: 1px solid var(--lo-ink-strong);
+    cursor: pointer;
+    background-color: var(--lo-surface-solid);
+    transition: background-color 0.2s ease;
+    font-size: 12.5px;
+}
+
+.source-item-label:hover {
+    background-color: var(--lo-canvas-bg);
+}
+
+.source-item-label.active {
+    background-color: rgba(255, 79, 129, 0.08);
+    border-color: var(--lo-brand-gold);
+}
+
+.source-name-text {
+    flex-grow: 1;
+    margin-left: 0.5rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.source-tag {
+    font-size: 9px;
+    padding: 1px 4px;
+    border: 1px solid var(--lo-ink-strong);
+    font-family: var(--font-mono);
+}
+
+.audio-tag {
+    background-color: var(--lo-card-bg);
+    color: var(--lo-brand-gold);
+}
+
+.pdf-tag {
+    background-color: var(--lo-card-bg);
+    color: var(--lo-brand-aurora);
+}
+
+.add-source-form {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+}
+
+.add-source-form input {
+    flex-grow: 1;
+    padding: 0.35rem;
+    border: 2px solid var(--lo-ink-strong);
+    font-size: 12px;
+    background-color: var(--lo-surface-solid);
+}
+
+.add-source-form button {
+    padding: 0.35rem 0.8rem;
+    background-color: var(--lo-ink-strong);
+    color: var(--lo-canvas-bg);
+    border: none;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.simulation-upload-btns {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.upload-btn {
+    flex: 1;
+    padding: 0.45rem 0.25rem;
+    font-size: 11px;
+    font-weight: bold;
+    border: 2px solid var(--lo-ink-strong);
+    background-color: var(--lo-surface-solid);
+    color: var(--lo-ink-strong);
+    cursor: pointer;
+    box-shadow: 2px 2px 0px 0px var(--lo-ink-strong);
+}
+
+.upload-btn:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0px 0px var(--lo-ink-strong);
+}
+
+.upload-status-indicator {
+    font-size: 11.5px;
+    font-family: var(--font-mono);
+    color: var(--lo-brand-gold);
+    margin-top: 0.5rem;
+}
+
+.panel-section {
+    border-bottom: 2px dashed rgba(26, 47, 76, 0.2);
+    padding-bottom: 1.2rem;
+    margin-bottom: 1.2rem;
+}
+
+.panel-section:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-bottom: 0;
+}
+
+.section-subtitle {
+    font-size: 11px;
+    opacity: 0.7;
+    margin-top: 0.15rem;
+}
+
+/* 研工坊面板 */
+.noteboard-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.add-note-btn {
+    padding: 0.5rem 1rem;
+    background-color: var(--lo-ink-strong);
+    color: var(--lo-canvas-bg);
+    border: none;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 3px 3px 0px 0px var(--lo-brand-gold);
+}
+
+.workshop-action-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background-color: var(--lo-card-bg);
+    border: 2px solid var(--lo-brand-gold);
+    padding: 0.25rem 0.6rem;
+    box-shadow: 3px 3px 0px 0px var(--lo-brand-gold);
+}
+
+.selected-count {
+    font-size: 12px;
+    font-weight: bold;
+    color: var(--lo-brand-gold);
+}
+
+.workshop-action-bar button {
+    padding: 0.25rem 0.5rem;
+    font-size: 11px;
+    font-weight: bold;
+    background-color: var(--lo-surface-solid);
+    border: 1px solid var(--lo-ink-strong);
+    cursor: pointer;
+}
+
+.notes-card-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    max-height: 280px;
+    overflow-y: auto;
+    padding: 4px;
+}
+
+.card-select-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--lo-ink-strong);
+    background-color: var(--lo-surface-solid);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+.note-card-item.selected .card-select-badge {
+    background-color: var(--lo-brand-gold);
+    color: var(--lo-canvas-bg);
+    border-color: var(--lo-brand-gold);
+}
+
+.note-card-item h4 {
+    font-size: 13px;
+    font-weight: bold;
+    margin-bottom: 0.4rem;
+}
+
+.note-card-item p {
+    font-size: 12px;
+    line-height: 1.5;
+    opacity: 0.85;
+}
+
+.card-tag {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    font-size: 9px;
+    background-color: var(--lo-canvas-bg);
+    border: 1px solid rgba(26, 47, 76, 0.2);
+    padding: 0px 4px;
+    font-family: var(--font-mono);
+}
+
+.card-mermaid-block {
+    margin-top: 0.5rem;
+    background-color: var(--lo-surface-solid);
+    border: 1px solid rgba(26, 47, 76, 0.15);
+    padding: 0.4rem;
+}
+
+.mermaid-code-text {
+    font-size: 8px;
+    font-family: var(--font-mono);
+    white-space: pre-wrap;
+    overflow-x: auto;
+    color: var(--lo-brand-aurora);
+}
+
+.new-note-card-form {
+    border: 2px solid var(--lo-ink-strong);
+    background-color: var(--lo-surface-solid);
+    padding: 1rem;
+    margin-bottom: 1rem;
+    box-shadow: 4px 4px 0px 0px var(--lo-brand-gold);
+}
+
+.new-note-card-form input,
+.new-note-card-form textarea {
+    width: 100%;
+    padding: 0.5rem;
+    margin-bottom: 0.6rem;
+    border: 1px solid var(--lo-ink-strong);
+    background-color: var(--lo-canvas-bg);
+    font-family: inherit;
+    font-size: 13px;
+}
+
+.form-btns {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+}
+
+.form-btns button {
+    padding: 0.4rem 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    border: 2px solid var(--lo-ink-strong);
+}
+
+.form-btns button[type="submit"] {
+    background-color: var(--lo-ink-strong);
+    color: var(--lo-canvas-bg);
+}
+
+.form-btns button[type="button"] {
+    background-color: var(--lo-surface-solid);
+    color: var(--lo-ink-strong);
+}
+
+.sidecar-toggle-floating-btn {
+    position: absolute;
+    bottom: 2rem;
+    right: 2rem;
+    padding: 0.6rem 1rem;
+    background-color: var(--lo-ink-strong);
+    color: var(--lo-canvas-bg);
+    border: 2px solid var(--lo-canvas-bg);
+    font-weight: bold;
+    font-family: var(--font-mono);
+    box-shadow: 3px 3px 0px 0px var(--lo-brand-gold);
+    cursor: pointer;
+    z-index: 200;
+}
+
+.sidecar-toggle-floating-btn.active {
+    background-color: var(--lo-brand-gold);
+}
+
+
+/* ── LearnOS FE-4/6 新组件（Crystal Studio 皮肤） ── */
+.learnos-dropzone {
+    padding: 1rem;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--lo-text-tertiary);
+    background: var(--lo-dropzone-bg);
+    border: var(--lo-dropzone-border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease;
+}
+.learnos-dropzone.dragging,
+.learnos-dropzone:hover {
+    border-color: var(--lo-brand-gold);
+    color: var(--lo-brand-gold);
+}
+
+.learnos-crystal-card {
+    position: relative;
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    background: var(--lo-card-bg);
+    border: var(--lo-border);
+    border-radius: 10px;
+    cursor: pointer;
+    overflow: hidden;
+    transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+.learnos-crystal-card:hover {
+    background: var(--lo-card-hover-bg);
+    box-shadow: var(--lo-card-active-shadow);
+}
+.learnos-crystal-card.active {
+    border-color: var(--lo-brand-gold);
+}
+.learnos-crystal-card .crystal-card-glare {
+    position: absolute;
+    top: 0; left: -60%;
+    width: 40%; height: 100%;
+    background: linear-gradient(105deg, transparent, rgba(255,255,255,0.12), transparent);
+    pointer-events: none;
+}
+.learnos-crystal-card:hover .crystal-card-glare {
+    left: 120%;
+    transition: left 0.6s ease;
+}
+.crystal-card-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.crystal-card-title {
+    flex: 1;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--lo-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.crystal-card-meta {
+    margin-top: 0.35rem;
+    font-size: 0.7rem;
+    color: var(--lo-text-tertiary);
+    font-family: var(--lo-font-mono);
+}
+.crystal-card-status {
+    margin-top: 0.35rem;
+    font-size: 0.72rem;
+}
+.crystal-card-status.parsing { color: var(--lo-brand-gold); }
+.crystal-card-status.error { color: var(--lo-text-secondary); }
+.crystal-card-delete {
+    position: absolute;
+    top: 0.35rem; right: 0.4rem;
+    border: none;
+    background: transparent;
+    color: var(--lo-text-tertiary);
+    font-size: 0.9rem;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+.learnos-crystal-card:hover .crystal-card-delete { opacity: 1; }
+.crystal-card-delete:hover { color: var(--lo-text-primary); }
+
+.sources-empty-hint {
+    font-size: 0.78rem;
+    color: var(--lo-text-tertiary);
+    text-align: center;
+    padding: 1rem 0.5rem;
+}
+
+.answer-style-chips {
+    display: flex;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+    flex-wrap: wrap;
+}
+.style-chip {
+    padding: 0.25rem 0.7rem;
+    font-size: 0.72rem;
+    border: var(--lo-border);
+    border-radius: 999px;
+    background: var(--lo-card-bg);
+    color: var(--lo-text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.style-chip:hover { background: var(--lo-card-hover-bg); }
+.style-chip.active {
+    background: var(--lo-brand-gold);
+    border-color: var(--lo-brand-gold);
+    color: var(--lo-canvas-bg);
+    font-weight: 600;
+}
+
+/* ── LearnOS FE-7 教学团队页 ── */
+.learnos-workspace.team-view {
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 1.5rem 2rem;
+}
+.learnos-view-nav {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+.learnos-view-nav.floating {
+    position: absolute;
+    top: 0.6rem;
+    right: 1rem;
+    z-index: 30;
+    margin: 0;
+}
+.learnos-view-nav button {
+    padding: 0.3rem 0.85rem;
+    font-size: 0.75rem;
+    border: var(--lo-border);
+    border-radius: 999px;
+    background: var(--lo-surface);
+    backdrop-filter: var(--lo-blur);
+    color: var(--lo-text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.learnos-view-nav button:hover {
+    color: var(--lo-brand-gold);
+    border-color: var(--lo-brand-gold);
+}
+.teacher-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 1rem;
+    margin: 1rem 0 1.5rem;
+}
+.teacher-card {
+    position: relative;
+    padding: 1.1rem 0.9rem;
+    text-align: center;
+    background: var(--lo-card-bg);
+    border: var(--lo-border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.teacher-card:hover {
+    background: var(--lo-card-hover-bg);
+    box-shadow: var(--lo-card-active-shadow);
+}
+.teacher-card.active { border-color: var(--lo-brand-gold); }
+.teacher-avatar {
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--lo-font-serif);
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--lo-canvas-bg);
+    background: var(--lo-brand-gold);
+    border-radius: 50%;
+}
+.teacher-name {
+    font-family: var(--lo-font-serif);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--lo-text-primary);
+}
+.teacher-duty {
+    font-size: 0.75rem;
+    color: var(--lo-text-secondary);
+    margin: 0.2rem 0 0.4rem;
+}
+.teacher-status { font-size: 0.7rem; color: var(--lo-text-tertiary); }
+.teacher-status.live { color: var(--lo-brand-gold); }
+.teacher-description {
+    margin-top: 0.6rem;
+    font-size: 0.72rem;
+    text-align: left;
+    color: var(--lo-text-secondary);
+    border-top: var(--lo-border);
+    padding-top: 0.5rem;
+}
+.collaboration-feed .collab-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+    padding: 0.4rem 0;
+    border-bottom: var(--lo-border);
+    font-size: 0.78rem;
+}
+.collab-role {
+    font-family: var(--lo-font-serif);
+    font-weight: 600;
+    color: var(--lo-brand-gold);
+    flex-shrink: 0;
+}
+.collab-arrow { color: var(--lo-text-tertiary); flex-shrink: 0; }
+.collab-text { color: var(--lo-text-secondary); }
+
+/* LearnOS P0 grounding citations and source reader */
+.learnos-citation-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.45rem;
+}
+.learnos-citation-chip {
+    min-width: 1.65rem;
+    padding: 0.12rem 0.42rem;
+    font-family: var(--lo-font-mono);
+    font-size: 0.7rem;
+    line-height: 1.35;
+    color: var(--lo-text-secondary);
+    background: var(--lo-card-bg);
+    border: var(--lo-border);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.learnos-citation-chip:hover,
+.learnos-citation-chip:focus-visible {
+    color: var(--lo-brand-gold);
+    border-color: var(--lo-brand-gold);
+    background: var(--lo-card-hover-bg);
+}
+
+.learnos-reader-panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 1.4rem 1rem 2rem;
+    color: var(--lo-text-primary);
+}
+.learnos-reader-header {
+    max-width: 720px;
+    margin: 0 auto 1.25rem;
+    display: grid;
+    gap: 0.75rem;
+}
+.learnos-reader-back {
+    justify-self: start;
+    padding: 0.28rem 0.78rem;
+    font-size: 0.75rem;
+    color: var(--lo-text-secondary);
+    background: var(--lo-surface);
+    border: var(--lo-border);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+.learnos-reader-back:hover,
+.learnos-reader-back:focus-visible {
+    color: var(--lo-brand-gold);
+    border-color: var(--lo-brand-gold);
+}
+.learnos-reader-kicker,
+.learnos-reader-locator,
+.learnos-reader-status {
+    font-family: var(--lo-font-mono);
+    font-size: 0.72rem;
+    color: var(--lo-text-tertiary);
+}
+.learnos-reader-header h2 {
+    margin: 0.15rem 0;
+    font-family: var(--lo-font-serif);
+    font-size: 1.35rem;
+    color: var(--lo-text-primary);
+}
+.learnos-reader-header p {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--lo-text-secondary);
+}
+.learnos-reader-status {
+    max-width: 720px;
+    margin: 1rem auto;
+}
+.learnos-reader-body {
+    max-width: 720px;
+    margin: 0 auto;
+    font-family: var(--lo-font-serif);
+    line-height: 1.8;
+}
+.learnos-reader-chunk {
+    padding: 0.85rem 0 0.85rem 1rem;
+    border-left: 2px solid transparent;
+}
+.learnos-reader-chunk.hit {
+    border-left-color: var(--lo-brand-gold);
+    background: color-mix(in srgb, var(--lo-brand-gold) 14%, transparent);
+}
+.learnos-reader-chunk p {
+    margin: 0.25rem 0 0;
+    color: var(--lo-text-primary);
+    white-space: pre-wrap;
+}

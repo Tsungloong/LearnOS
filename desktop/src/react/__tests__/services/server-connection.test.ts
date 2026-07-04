@@ -30,7 +30,7 @@ describe('server connection helpers', () => {
       kind: 'local',
       serverId: 'local',
       studioId: 'local',
-      label: 'Local Hana',
+      label: 'Local LearnOS',
       baseUrl: 'http://127.0.0.1:3210',
       wsUrl: 'ws://127.0.0.1:3210',
       token: 'test-token-123',

@@ -6,7 +6,7 @@
   "version": "0.1.0",
   "description": "LearnOS P0：个性化学习画像、学习路径、评估与多智能体资源生成。",
   "trust": "full-access",
-  "hidden": false,
+  "hidden": true,
   "activationEvents": ["onStartup"],
   "capabilities": [
     "session",

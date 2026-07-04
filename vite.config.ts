@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin, type ProxyOptions } from 'vite';
+import { defineConfig } from 'vitest/config';
+import { type Plugin, type ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import fs from 'fs';

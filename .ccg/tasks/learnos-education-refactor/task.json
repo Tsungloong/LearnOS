@@ -1,0 +1,12 @@
+{
+  "id": "learnos-education-refactor",
+  "title": "重构 LearnOS：清除 hana-agent 旧品牌，复用 crystal-studio 三栏布局，打造 NotebookLM 式独立教育 Agent 系统（Gemini 前端 / Codex 后端 / Claude 主导）",
+  "status": "in_progress",
+  "strategy": "full-collaborate",
+  "currentPhase": "4-implementation-paused",
+  "nextAction": "P1 持久化三件套已完成并通过主管审查（1轮过）：notes/artifacts 文件型 store + 路由 + Studio 写穿（乐观更新+回滚），契约 shared/learnos-notes.ts 未被篡改，安全文件零触碰，四条基线全绿（751+1541+12新测试）。下一步：P2 辩论真实化（岚/隅 model.sample 一轮真实交锋 → 存为 debate artifact），等待用户口令",
+  "gate": null,
+  "branch": "codex/learnos-mainline",
+  "scope": "learnos-education-refactor",
+  "createdAt": "2026-07-03T23:00:24+08:00"
+}

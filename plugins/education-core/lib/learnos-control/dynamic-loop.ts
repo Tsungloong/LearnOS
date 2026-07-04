@@ -1,7 +1,7 @@
 import { projectTeachingTurn } from "./event-projection.ts";
 import { decideProfileWrite, decideResourceOffer, type ResourceGateMode } from "./policy-gate.ts";
 import { buildTurnStateEvent } from "./state-writer.ts";
-import type { TeachingObservation } from "./types.ts";
+import type { LearnOSTurnSourceContext, TeachingObservation } from "./types.ts";
 
 export interface LearnOSTurnInput {
   studentId: string;
@@ -15,6 +15,7 @@ export interface LearnOSTurnInput {
   explicitResourceRequest?: boolean;
   practiceFailed?: boolean;
   pathRequiresResource?: boolean;
+  sourceContext?: LearnOSTurnSourceContext | null;
 }
 
 export function buildObservation(input: Pick<LearnOSTurnInput, "message" | "topic">): TeachingObservation {
@@ -69,5 +70,6 @@ export function runLearnOSTurn(input: LearnOSTurnInput) {
     projection,
     stateEvent,
     workflowRequest: null,
+    sourceContext: input.sourceContext ?? null,
   };
 }
