@@ -11,6 +11,7 @@ import { MainContent } from '../../MainContent';
 import { ChatPage } from './ChatPage';
 import { WorkspaceCompanionRail } from './WorkspaceCompanionRail';
 import { LearnOSWorkspace } from './LearnOSWorkspace';
+import { isLegacySurfaceHidden } from '../../services/legacy-surfaces';
 
 const tr = (key: string, vars?: Record<string, string | number>) => window.t?.(key, vars) ?? key;
 
@@ -128,6 +129,7 @@ function PluginPage({ pluginId }: { pluginId: string }) {
 export function AppPages() {
   const currentTab = useStore(s => s.currentTab);
   const isPluginTab = typeof currentTab === 'string' && currentTab.startsWith('plugin:');
+  const bridgeHidden = isLegacySurfaceHidden('bridge');
 
   return (
     <>
@@ -136,7 +138,7 @@ export function AppPages() {
         {isPluginTab && <PluginPage pluginId={currentTab.slice(7)} />}
         <ActivityPanel />
         <AutomationPanel />
-        <BridgePanel />
+        {!bridgeHidden && <BridgePanel />}
       </MainContent>
 
       {currentTab === 'chat' && <PreviewPanel />}

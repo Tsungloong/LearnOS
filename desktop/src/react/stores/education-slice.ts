@@ -40,6 +40,7 @@ export interface EducationSlice {
   sidecarObservations: SidecarObservation[];
   resourcePacks: unknown[];
   courseWorkspace: unknown | null;
+  activeSpace: string;
 
   // NotebookLM 式来源库
   eduSources: LearnOSSourceMetadata[];
@@ -61,6 +62,7 @@ export interface EducationSlice {
   setSidecarObservations: (observations: SidecarObservation[]) => void;
   setResourcePacks: (packs: unknown[]) => void;
   setCourseWorkspace: (workspace: unknown | null) => void;
+  setActiveSpace: (space: string) => void;
   setEduSources: (sources: LearnOSSourceMetadata[]) => void;
   upsertEduSource: (source: LearnOSSourceMetadata) => void;
   removeEduSource: (sourceId: LearnOSSourceId) => void;
@@ -87,6 +89,7 @@ export const createEducationSlice = (
   sidecarObservations: [],
   resourcePacks: [],
   courseWorkspace: null,
+  activeSpace: 'library',
 
   eduSources: [],
   selectedSourceIds: [],
@@ -105,6 +108,7 @@ export const createEducationSlice = (
   setSidecarObservations: (observations) => set({ sidecarObservations: observations }),
   setResourcePacks: (packs) => set({ resourcePacks: packs }),
   setCourseWorkspace: (workspace) => set({ courseWorkspace: workspace }),
+  setActiveSpace: (space) => set({ activeSpace: space }),
 
   setEduSources: (sources) =>
     set((s) => ({

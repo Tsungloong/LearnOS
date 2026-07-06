@@ -74,6 +74,7 @@ describe("AgentManager.createAgent default skills.enabled", () => {
   function seedTemplate(enabledLiteral = '["skill-creator"]') {
     fs.mkdirSync(path.join(productDir, "yuan"), { recursive: true });
     fs.writeFileSync(path.join(productDir, "yuan", "hanako.md"), "Hanako yuan\n", "utf-8");
+    fs.writeFileSync(path.join(productDir, "yuan", "tutor.md"), "Tutor yuan\n", "utf-8");
     fs.writeFileSync(path.join(productDir, "yuan", "ming.md"), "Ming yuan\n", "utf-8");
     fs.writeFileSync(
       path.join(productDir, "config.example.yaml"),
@@ -165,6 +166,16 @@ describe("AgentManager.createAgent default skills.enabled", () => {
     const cfgPath = path.join(agentsDir, newId, "config.yaml");
     const cfg = YAML.load(fs.readFileSync(cfgPath, "utf-8"));
     expect(cfg.skills.enabled).toEqual(["pdf", "docx"]);
+  });
+
+  it("defaults omitted yuan to tutor for newly created agents", async () => {
+    skillsMock._allSkills = [];
+
+    const { id: newId } = await mgr.createAgent({ name: "TutorDefaultAgent" });
+
+    const cfgPath = path.join(agentsDir, newId, "config.yaml");
+    const cfg = YAML.load(fs.readFileSync(cfgPath, "utf-8"));
+    expect(cfg.agent.yuan).toBe("tutor");
   });
 
   it("falls back to seeded template default when snapshot is empty", async () => {

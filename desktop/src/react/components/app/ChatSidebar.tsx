@@ -5,6 +5,7 @@ import { ChannelListSidebar } from '../channels/ChannelList';
 import { RegionalErrorBoundary } from '../RegionalErrorBoundary';
 import { SessionList } from '../SessionList';
 import { SidebarNoticeSlot } from '../notices/SidebarNoticeSlot';
+import { isLegacySurfaceHidden } from '../../services/legacy-surfaces';
 
 interface ChatSidebarContentProps {
   showSettingsButton?: boolean;
@@ -43,6 +44,7 @@ export function ChatSidebarContent({
   const currentAgentId = useStore(s => s.currentAgentId);
   const browserRunning = useAnyBrowserRunning();
   const t = window.t ?? ((p: string) => p);
+  const bridgeHidden = isLegacySurfaceHidden('bridge');
 
   return (
     <>
@@ -73,6 +75,7 @@ export function ChatSidebarContent({
 
       {showActivityBars && (
         <>
+          {!bridgeHidden && (
           <button className="sidebar-activity-bar sidebar-bridge-card" onClick={() => onTogglePanel?.('bridge')}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
@@ -81,6 +84,7 @@ export function ChatSidebarContent({
             <span>{t('sidebar.bridgeShort')}</span>
             <BridgeDot />
           </button>
+          )}
           <button className="sidebar-activity-bar" onClick={() => onTogglePanel?.('activity')}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>

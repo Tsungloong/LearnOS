@@ -14,6 +14,7 @@ import { reorderTabs, hidePluginTab, showPluginTab } from '../../stores/plugin-u
 import { hydrateCurrentChannelIfNeeded } from '../../stores/channel-actions';
 import { PluginTabOverflow } from '../plugin/PluginTabOverflow';
 import { ContextMenu, type ContextMenuItem } from '../../ui';
+import { isLegacySurfaceHidden } from '../../services/legacy-surfaces';
 import styles from './Channels.module.css';
 
 declare function t(key: string, vars?: Record<string, string | number>): string;
@@ -24,6 +25,9 @@ const MAX_VISIBLE_DRAGGABLE = 5;
 
 export function switchTab(tab: TabType) {
   const s = useStore.getState();
+  if (tab === 'channels' && isLegacySurfaceHidden('channels') && isLegacySurfaceHidden('dm')) {
+    tab = 'chat';
+  }
   if (tab === s.currentTab) return;
 
   if (tab === 'channels') {
@@ -48,9 +52,9 @@ export function switchTab(tab: TabType) {
 
 // ── Build ordered tab list ──
 
-function buildTabList(pluginPages: PluginPageInfo[], tabOrder: string[]): TabType[] {
+function buildTabList(pluginPages: PluginPageInfo[], tabOrder: string[], includeChannels: boolean): TabType[] {
   const pluginTabs: TabType[] = pluginPages.map(p => `plugin:${p.pluginId}` as TabType);
-  const draggable: TabType[] = ['channels' as TabType, ...pluginTabs];
+  const draggable: TabType[] = [...(includeChannels ? ['channels' as TabType] : []), ...pluginTabs];
 
   // Order by user preference, with unordered at end
   const ordered: TabType[] = [];
@@ -88,12 +92,13 @@ export function ChannelTabBar() {
   const tabOrder = useStore(s => s.tabOrder);
   const hiddenPluginTabs = useStore(s => s.hiddenPluginTabs);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const channelsVisible = !isLegacySurfaceHidden('channels') || !isLegacySurfaceHidden('dm');
 
   // Filter out hidden plugin tabs
   const visiblePages = pluginPages.filter(p => !hiddenPluginTabs.includes(p.pluginId));
   const hiddenPages = pluginPages.filter(p => hiddenPluginTabs.includes(p.pluginId));
 
-  const allTabs = buildTabList(visiblePages, tabOrder);
+  const allTabs = buildTabList(visiblePages, tabOrder, channelsVisible);
   // chat is always first and not draggable; split into visible and overflow
   const draggableTabs = allTabs.slice(1);
   const visibleDraggable = draggableTabs.slice(0, MAX_VISIBLE_DRAGGABLE);

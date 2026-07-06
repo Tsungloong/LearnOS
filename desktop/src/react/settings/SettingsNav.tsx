@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useSettingsStore, type PluginSettingsTab } from './store';
 import { getNativeSettingsTabComponent } from './native-settings-tabs';
 import { t } from './helpers';
+import { isLegacySurfaceHidden } from '../services/legacy-surfaces';
 import styles from './Settings.module.css';
 
 function TabIcon({ d }: { d: string }) {
@@ -42,8 +43,14 @@ function titleToLabel(title: PluginSettingsTab['title']): string {
   return title[locale] || title[locale.split('-')[0]] || title.zh || title.en || Object.values(title)[0] || '';
 }
 
+function isHiddenSettingsNavItem(id: string): boolean {
+  if (id === 'bridge') return isLegacySurfaceHidden('bridge');
+  if (id === 'experiments') return isLegacySurfaceHidden('experiments');
+  return false;
+}
+
 function buildNavItems(pluginSettingsTabs: PluginSettingsTab[]) {
-  const tabItems = TAB_ITEMS;
+  const tabItems = TAB_ITEMS.filter(item => !isHiddenSettingsNavItem(item.id));
   const nativeTabs = pluginSettingsTabs
     .filter(tab => getNativeSettingsTabComponent(tab.nativeComponent))
     .map(tab => ({

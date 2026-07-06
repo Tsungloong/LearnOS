@@ -51,7 +51,7 @@ describe("first run default workspace", () => {
 
     expect(fs.statSync(workspace).isDirectory()).toBe(true);
     expect(cfg.agent.name).toBe("LearnOS");
-    expect(cfg.agent.yuan).toBe("hanako");
+    expect(cfg.agent.yuan).toBe("tutor");
     expect(cfg.desk.home_folder).toBe(workspace);
     expect(cfg.desk.heartbeat_enabled).toBe(false);
     expect(cfg.desk.heartbeat_interval).toBe(31);
@@ -180,6 +180,7 @@ describe("first run default workspace", () => {
     const cfgPath = path.join(hanakoHome, "agents", "learnos", "config.yaml");
     const cfg = YAML.load(fs.readFileSync(cfgPath, "utf-8"));
     expect(cfg.agent.name).toBe("LearnOS");
+    expect(cfg.agent.yuan).toBe("tutor");
     expect(fs.statSync(path.join(hanakoHome, "agents", "learnos", "sessions")).isDirectory()).toBe(true);
   });
 
@@ -192,6 +193,7 @@ describe("first run default workspace", () => {
     const cfgPath = path.join(hanakoHome, "agents", "hanako", "config.yaml");
     const cfg = YAML.load(fs.readFileSync(cfgPath, "utf-8"));
     expect(cfg.agent.name).toBe("LearnOS");
+    expect(cfg.agent.yuan).toBe("hanako");
     expect(fs.statSync(path.join(hanakoHome, "agents", "hanako", "sessions")).isDirectory()).toBe(true);
     expect(fs.existsSync(path.join(hanakoHome, "agents", "learnos"))).toBe(false);
     expect(JSON.parse(fs.readFileSync(path.join(hanakoHome, "user", "preferences.json"), "utf-8"))).toMatchObject({
@@ -238,6 +240,7 @@ describe("first run default workspace", () => {
 
     const cfg = YAML.load(fs.readFileSync(path.join(hanakoDir, "config.yaml"), "utf-8"));
     expect(cfg.agent.name).toBe("LearnOS");
+    expect(cfg.agent.yuan).toBe("hanako");
     expect(report.repairedDefaultAgent).toBe(true);
     const backups = fs.readdirSync(hanakoDir).filter((name) => name.startsWith("config.yaml.broken-"));
     expect(backups).toHaveLength(1);

@@ -29,7 +29,7 @@ describe("LearnOS source package identity", () => {
     const matrixScript = readText("scripts/test-education-matrix.mjs");
 
     expect(releaseCandidate).toContain("Product direction: LearnOS independent mainline");
-    expect(releaseCandidate).toContain("Demo target: simple teaching agent loop");
+    expect(releaseCandidate).toContain("deeper teaching workflow checks");
     expect(matrixScript).toContain("\"**/.worktrees/**\"");
   });
 });

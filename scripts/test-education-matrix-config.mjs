@@ -49,6 +49,7 @@ export const EDUCATION_MATRIX_LAYERS = [
     kind: "explicit",
     paths: [
       "tests/education-agent-loop.test.ts",
+      "tests/education-sources-e2e.test.ts",
     ],
   },
 ];

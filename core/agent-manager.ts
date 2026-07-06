@@ -565,7 +565,7 @@ export class AgentManager {
       throw new Error(t("error.agentAlreadyExists", { id: agentId }));
     }
 
-    const yuanType = assertKnownYuan(this._d.productDir, yuan || "hanako");
+    const yuanType = assertKnownYuan(this._d.productDir, yuan || "tutor");
 
     // 创建目录结构
     fs.mkdirSync(agentDir, { recursive: true });

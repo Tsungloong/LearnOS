@@ -35,6 +35,7 @@ import {
   type ServerConnection,
 } from './services/server-connection';
 import { persistAppearancePreferences } from './services/appearance-sync';
+import { isLegacySurfaceHidden } from './services/legacy-surfaces';
 import { errorBus as _errorBus } from '../../../shared/error-bus.ts';
 import { AppError as _AppError } from '../../../shared/errors.ts';
 
@@ -254,12 +255,14 @@ export async function initApp(): Promise<void> {
   } catch { /* ignore */ }
 
   // 15. Bridge 状态指示点（启动时就查一次，不等用户打开面板）
-  try {
-    const res = await hanaFetch('/api/bridge/status');
-    const data = await res.json();
-    const anyConnected = data.telegram?.status === 'connected' || data.feishu?.status === 'connected' || data.qq?.status === 'connected' || data.wechat?.status === 'connected' || data.whatsapp?.status === 'connected';
-    useStore.setState({ bridgeDotConnected: anyConnected });
-  } catch { /* ignore */ }
+  if (!isLegacySurfaceHidden('bridge')) {
+    try {
+      const res = await hanaFetch('/api/bridge/status');
+      const data = await res.json();
+      const anyConnected = data.telegram?.status === 'connected' || data.feishu?.status === 'connected' || data.qq?.status === 'connected' || data.wechat?.status === 'connected' || data.whatsapp?.status === 'connected';
+      useStore.setState({ bridgeDotConnected: anyConnected });
+    } catch { /* ignore */ }
+  }
 
   // 16. 加载插件 UI（pages / widgets）
   refreshPluginUI();

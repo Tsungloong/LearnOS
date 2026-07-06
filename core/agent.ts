@@ -999,7 +999,7 @@ export class Agent {
       .replace(/\{\{agentId\}\}/g, this.id);
     const readFile = (p) => safeReadFile(p, "");
     const langDir = isZh ? "" : "en/";
-    const yuanType = this._config?.agent?.yuan || "hanako";
+    const yuanType = this._config?.agent?.yuan || "tutor";
     const identityMd = readFile(path.join(this.agentDir, "identity.md"))
       || readFile(path.join(this.productDir, "identity-templates", `${langDir}${yuanType}.md`))
       || readFile(path.join(this.productDir, "identity-templates", `${yuanType}.md`))
@@ -1021,7 +1021,7 @@ export class Agent {
       .replace(/\{\{agentId\}\}/g, this.id);
     const readFile = (p) => safeReadFile(p, "");
     const langDir = isZh ? "" : "en/";
-    const yuanType = this._config?.agent?.yuan || "hanako";
+    const yuanType = this._config?.agent?.yuan || "tutor";
     const identityMd = readFile(path.join(this.agentDir, "identity.md"))
       || readFile(path.join(this.productDir, "identity-templates", `${langDir}${yuanType}.md`))
       || readFile(path.join(this.productDir, "identity-templates", `${yuanType}.md`))
@@ -1035,7 +1035,7 @@ export class Agent {
 
   /** 读取 yuan 模板（能力定义） */
   _readYuan() {
-    const yuanType = this._config?.agent?.yuan || "hanako";
+    const yuanType = this._config?.agent?.yuan || "tutor";
     const isZh = String(this._config.locale || "").startsWith("zh");
     const langDir = isZh ? "" : "en/";
     return safeReadFile(path.join(this.productDir, "yuan", `${langDir}${yuanType}.md`), "")
@@ -1049,7 +1049,7 @@ export class Agent {
       .replace(/\{\{userName\}\}/g, this.userName)
       .replace(/\{\{agentName\}\}/g, this.agentName)
       .replace(/\{\{agentId\}\}/g, this.id);
-    const yuanType = this._config?.agent?.yuan || "hanako";
+    const yuanType = this._config?.agent?.yuan || "tutor";
     const isZh = String(this._config.locale || "").startsWith("zh");
     const langDir = isZh ? "" : "en/";
     const raw = readFile(path.join(this.agentDir, "public-ishiki.md"))
@@ -1141,7 +1141,7 @@ export class Agent {
     const readFile = (filePath) => safeReadFile(filePath, "");
 
     // identity + yuan + ishiki（复用 personality getter）
-    const yuanType = this._config?.agent?.yuan || "hanako";
+    const yuanType = this._config?.agent?.yuan || "tutor";
     if (!this._readYuan()) throw new Error(`Cannot find yuan "${yuanType}". Check lib/yuan/`);
     const ishiki = this.personality;
 

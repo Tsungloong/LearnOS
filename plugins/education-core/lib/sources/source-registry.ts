@@ -33,6 +33,9 @@ const STATUS_ORDER: Record<LearnOSSourceStatus, LearnOSSourceStatus[]> = {
   ready: ["ready", "parsing", "error"],
   error: ["error", "parsing"],
 };
+const TITLE_MAX = 160;
+const TAGS_MAX = 20;
+const TAG_MAX = 40;
 
 function compact(value: unknown, fallback = "") {
   const text = String(value ?? "").replace(/\s+/g, " ").trim();
@@ -81,7 +84,14 @@ function writeJsonFile(filePath: string, value: unknown) {
 
 function sanitizeTags(tags: unknown) {
   if (!Array.isArray(tags)) return [];
-  return [...new Set(tags.map((tag) => compact(tag)).filter(Boolean))];
+  if (tags.length > TAGS_MAX) {
+    throw Object.assign(new Error("tags must contain 20 items or less"), { status: 422 });
+  }
+  const sanitized = tags.map((tag) => compact(tag)).filter(Boolean);
+  if (sanitized.some((tag) => tag.length > TAG_MAX)) {
+    throw Object.assign(new Error("tags must be 40 characters or less"), { status: 422 });
+  }
+  return [...new Set(sanitized)];
 }
 
 export function sanitizeSourceFileRef(file: CreateSourceRecordRequest["file"]): LearnOSSourceFileRef | undefined {
@@ -112,11 +122,15 @@ export function createSourceRecord(ctx: any, request: CreateSourceRecordRequest)
   const studentId = assertSafeStudentId(compact(request.studentId, "self"));
   const sourceId = createSourceId();
   const now = nowIso();
+  const title = defaultTitle(request);
+  if (title.length > TITLE_MAX) {
+    throw Object.assign(new Error("title must be 160 characters or less"), { status: 422 });
+  }
   const source: LearnOSSourceMetadata = {
     schemaVersion: 1,
     sourceId,
     studentId,
-    title: defaultTitle(request),
+    title,
     kind: request.kind || "unknown",
     status: "pending",
     tags: sanitizeTags(request.tags),

@@ -7,6 +7,7 @@ import { hanaFetch } from '../../api';
 import { loadSettingsConfig, updateSettingsSnapshot } from '../../actions';
 import { t } from '../../helpers';
 import type { BridgePermissionMode, KnownUser } from './BridgeWidgets';
+import { isLegacySurfaceHidden } from '../../../services/legacy-surfaces';
 
 // ── Types ──
 
@@ -159,6 +160,10 @@ export function useBridgeState() {
   };
 
   const loadStatus = useCallback(async (signal?: AbortSignal) => {
+    if (isLegacySurfaceHidden('bridge')) {
+      applyStatus(null);
+      return;
+    }
     try {
       const agentId = selectedAgentIdRef.current;
       const query = agentId ? `?agentId=${encodeURIComponent(agentId)}` : '';
@@ -175,6 +180,10 @@ export function useBridgeState() {
   // Auto-fetch when selectedAgentId changes (abort stale on switch)
   useEffect(() => {
     if (!selectedAgentId) return;
+    if (isLegacySurfaceHidden('bridge')) {
+      applyStatus(null);
+      return;
+    }
     if (settingsSnapshot?.agentId !== selectedAgentId) {
       applyStatus(null);
     }
@@ -184,6 +193,7 @@ export function useBridgeState() {
   }, [applyStatus, selectedAgentId, loadStatus, settingsSnapshot?.agentId]);
 
   useEffect(() => {
+    if (isLegacySurfaceHidden('bridge')) return;
     const handler = () => loadStatus();
     window.addEventListener('hana-bridge-reload', handler);
     return () => window.removeEventListener('hana-bridge-reload', handler);

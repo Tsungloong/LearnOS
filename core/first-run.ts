@@ -23,7 +23,7 @@ const log = createModuleLogger("first-run");
 const DEFAULT_AGENT_ID = "learnos";
 const LEGACY_DEFAULT_AGENT_ID = "hanako";
 const DEFAULT_AGENT_NAME = "LearnOS";
-const DEFAULT_AGENT_YUAN = "hanako";
+const DEFAULT_AGENT_YUAN = "tutor";
 const INITIAL_TEACHER_AGENT_ORDER = [LEGACY_DEFAULT_AGENT_ID, "butter", "ming", DEFAULT_AGENT_ID];
 const EDUCATION_ROLE_TEMPLATE_SEEDS = [
   { templateId: "yan", agentId: "education-yan" },
@@ -236,7 +236,7 @@ function seedDefaultAgent(agentsDir, productDir, agentId = DEFAULT_AGENT_ID) {
   raw.agent = {
     ...(raw.agent || {}),
     name: DEFAULT_AGENT_NAME,
-    yuan: raw.agent?.yuan || DEFAULT_AGENT_YUAN,
+    yuan: agentId === LEGACY_DEFAULT_AGENT_ID ? (raw.agent?.yuan || LEGACY_DEFAULT_AGENT_ID) : DEFAULT_AGENT_YUAN,
   };
   raw.desk = {
     ...(raw.desk || {}),

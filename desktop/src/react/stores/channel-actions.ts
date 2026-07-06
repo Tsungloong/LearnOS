@@ -9,6 +9,7 @@
 import { useStore } from './index';
 import { hanaFetch } from '../hooks/use-hana-fetch';
 import { hasServerConnection } from '../services/server-connection';
+import { isLegacySurfaceHidden } from '../services/legacy-surfaces';
 import type { AgentPhoneActivity, AgentPhoneSettings, AgentPhoneToolMode, Channel, ChannelAgentActivities, ChannelMessage } from '../types';
 
 // ══════════════════════════════════════════════════════
@@ -18,14 +19,20 @@ import type { AgentPhoneActivity, AgentPhoneSettings, AgentPhoneToolMode, Channe
 export async function loadChannels(): Promise<void> {
   const s = useStore.getState();
   if (!hasServerConnection(s)) return;
+  const channelsHidden = isLegacySurfaceHidden('channels');
+  const dmHidden = isLegacySurfaceHidden('dm');
+  if (channelsHidden && dmHidden) {
+    useStore.setState({ channels: [], channelTotalUnread: 0 });
+    return;
+  }
   try {
     const [chRes, dmRes] = await Promise.all([
-      hanaFetch('/api/channels'),
-      hanaFetch('/api/dm'),
+      channelsHidden ? Promise.resolve(null) : hanaFetch('/api/channels'),
+      dmHidden ? Promise.resolve(null) : hanaFetch('/api/dm'),
     ]);
 
-    const chData = chRes.ok ? await chRes.json() : { channels: [] };
-    const dmData = dmRes.ok ? await dmRes.json() : { dms: [] };
+    const chData = chRes?.ok ? await chRes.json() : { channels: [] };
+    const dmData = dmRes?.ok ? await dmRes.json() : { dms: [] };
 
     const channels: Channel[] = (chData.channels || []).map((ch: any) => ({
       ...ch,

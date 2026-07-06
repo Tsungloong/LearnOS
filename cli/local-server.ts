@@ -3,12 +3,12 @@ import os from "os";
 import path from "path";
 
 export function resolveCliHanaHome(env = process.env) {
-  return resolveHomePath(env.HANA_HOME || path.join(os.homedir(), ".hanako"));
+  return resolveHomePath(env.LEARNOS_HOME || env.HANA_HOME || path.join(os.homedir(), ".learnos"));
 }
 
 function resolveHomePath(value) {
   const raw = String(value || "").trim();
-  if (!raw) return path.join(os.homedir(), ".hanako");
+  if (!raw) return path.join(os.homedir(), ".learnos");
   if (raw === "~") return os.homedir();
   if (raw.startsWith(`~${path.sep}`) || raw.startsWith("~/")) {
     return path.resolve(path.join(os.homedir(), raw.slice(2)));
@@ -23,7 +23,7 @@ export function readLocalServerInfo({ hanaHome = resolveCliHanaHome(), checkProc
       ok: false,
       reason: "missing_server_info",
       filePath,
-      message: `No running HanaAgent Server was found at ${filePath}`,
+      message: `No running LearnOS Server was found at ${filePath}`,
     };
   }
 
@@ -53,7 +53,7 @@ export function readLocalServerInfo({ hanaHome = resolveCliHanaHome(), checkProc
       ok: false,
       reason: "stale_server_info",
       filePath,
-      message: `HanaAgent Server process ${info.pid} is no longer running`,
+      message: `LearnOS Server process ${info.pid} is no longer running`,
     };
   }
 

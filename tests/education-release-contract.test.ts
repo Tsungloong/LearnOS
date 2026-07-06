@@ -155,7 +155,7 @@ describe("LearnOS compatibility release contract", () => {
     });
     expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "agent-loop")).toMatchObject({
       kind: "explicit",
-      paths: ["tests/education-agent-loop.test.ts"],
+      paths: ["tests/education-agent-loop.test.ts", "tests/education-sources-e2e.test.ts"],
     });
 
     expect(allTests).toContain("tests/plugin-sdk-examples.test.ts");

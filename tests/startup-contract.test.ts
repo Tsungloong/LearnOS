@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
+import { execFileSync } from "child_process";
 import { fileURLToPath } from "url";
 import viteServerConfig from "../vite.config.server.js";
 import { applyDevEnvironment } from "../scripts/dev-env.js";
@@ -8,6 +9,22 @@ import { applyDevEnvironment } from "../scripts/dev-env.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "..");
+
+function ensureMainBundle() {
+  const bundlePath = path.join(ROOT, "desktop", "main.bundle.cjs");
+  if (!fs.existsSync(bundlePath)) {
+    execFileSync(process.execPath, [
+      path.join(ROOT, "node_modules", "vite", "bin", "vite.js"),
+      "build",
+      "--config",
+      path.join(ROOT, "vite.config.main.js"),
+    ], {
+      cwd: ROOT,
+      stdio: "pipe",
+    });
+  }
+  return fs.readFileSync(bundlePath, "utf-8");
+}
 
 describe("local startup contract", () => {
   it("start scripts build theme bundle before launching Electron", () => {
@@ -112,7 +129,7 @@ describe("local startup contract", () => {
 
   it("desktop visible shell fallbacks use LearnOS branding", () => {
     const mainCjs = fs.readFileSync(path.join(ROOT, "desktop", "main.cjs"), "utf-8");
-    const mainBundle = fs.readFileSync(path.join(ROOT, "desktop", "main.bundle.cjs"), "utf-8");
+    const mainBundle = ensureMainBundle();
 
     for (const source of [mainCjs, mainBundle]) {
       expect(source).toContain("LearnOS Quick Chat");

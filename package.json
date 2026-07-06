@@ -1,6 +1,6 @@
 {
   "name": "learnos",
-  "version": "0.312.20",
+  "version": "1.0.0-beta.1",
   "type": "module",
   "description": "LearnOS - an auditable personal learning operating system",
   "license": "Apache-2.0",
@@ -8,7 +8,7 @@
     "packages/*"
   ],
   "author": {
-    "name": "liliMozi"
+    "name": "users"
   },
   "keywords": [
     "ai-agent",
@@ -238,7 +238,7 @@
         "AppImage",
         "deb"
       ],
-      "maintainer": "liliMozi <liliMozi@users.noreply.github.com>",
+      "maintainer": "users <users@learnos.invalid>",
       "category": "Utility",
       "icon": "desktop/src/icon.png",
       "artifactName": "${productName}-${version}-Linux-${arch}.${ext}"

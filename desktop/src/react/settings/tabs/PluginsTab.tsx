@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useSettingsStore } from '../store';
 import { hanaFetch } from '../api';
 import { t } from '../helpers';
+import { isLegacySurfaceHidden } from '../../services/legacy-surfaces';
 import styles from '../Settings.module.css';
 import { SettingsSection } from '../components/SettingsSection';
 import { SettingsRow } from '../components/SettingsRow';
@@ -154,6 +155,7 @@ export function PluginsTab() {
   );
   const showToast = useSettingsStore(s => s.showToast);
   const set = useSettingsStore(s => s.set);
+  const marketplaceHidden = isLegacySurfaceHidden('plugin-marketplace');
 
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -435,12 +437,14 @@ export function PluginsTab() {
 
   return (
     <div className={`${styles['settings-tab-content']} ${styles['active']}`} data-tab="plugins">
-      <SettingsSection
-        title={t('settings.plugins.marketplaceTitle')}
-        variant="flush"
-      >
-        {marketplaceBody}
-      </SettingsSection>
+      {!marketplaceHidden && (
+        <SettingsSection
+          title={t('settings.plugins.marketplaceTitle')}
+          variant="flush"
+        >
+          {marketplaceBody}
+        </SettingsSection>
+      )}
 
       {/* 管理插件：dropzone + 列表 + 路径提示，同一 flush section；reload 按钮放 context */}
       <SettingsSection

@@ -6,6 +6,7 @@ import { switchToAgent } from '../actions';
 import { Overlay } from '../../ui';
 import styles from '../Settings.module.css';
 import { CharacterCardPreviewOverlay, type CharacterCardPlan } from './CharacterCardPreviewOverlay';
+import { isLegacySurfaceHidden } from '../../services/legacy-surfaces';
 
 export function AgentCreateOverlay() {
   const showToast = useSettingsStore(s => s.showToast);
@@ -17,6 +18,7 @@ export function AgentCreateOverlay() {
   const [dragActive, setDragActive] = useState(false);
   const [cardPlan, setCardPlan] = useState<CharacterCardPlan | null>(null);
   const [importMemory, setImportMemory] = useState(false);
+  const characterCardsHidden = isLegacySurfaceHidden('character-cards');
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -65,6 +67,7 @@ export function AgentCreateOverlay() {
   };
 
   const planCardFile = async (file: File | null | undefined) => {
+    if (characterCardsHidden) return;
     if (!file || planning || creating) return;
     setPlanning(true);
     try {
@@ -89,6 +92,7 @@ export function AgentCreateOverlay() {
   };
 
   const confirmCardImport = async () => {
+    if (characterCardsHidden) return;
     if (!cardPlan?.token || creating) return;
     setCreating(true);
     try {
@@ -162,6 +166,7 @@ export function AgentCreateOverlay() {
             </div>
           </div>
         </div>
+        {!characterCardsHidden && (
         <div className={styles['settings-form-field']}>
           <input
             ref={fileRef}
@@ -196,6 +201,7 @@ export function AgentCreateOverlay() {
             <span>{planning ? t('settings.characterCard.readingCard') : t('settings.characterCard.dropOrClick')}</span>
           </button>
         </div>
+        )}
         <div className={styles['agent-create-actions']}>
           <button className={styles['agent-create-cancel']} onClick={close} disabled={creating || planning}>{t('settings.agent.cancel')}</button>
           <button className={styles['agent-create-confirm']} onClick={create} disabled={creating}>
@@ -203,7 +209,7 @@ export function AgentCreateOverlay() {
           </button>
         </div>
     </Overlay>
-    {visible && cardPlan && (
+    {visible && cardPlan && !characterCardsHidden && (
       <CharacterCardPreviewOverlay
         plan={cardPlan}
         mode="import"

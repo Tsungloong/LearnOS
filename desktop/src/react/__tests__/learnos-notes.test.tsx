@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   updateNote: vi.fn(),
   deleteNote: vi.fn(),
   postLearnOSTurn: vi.fn(),
+  runDebate: vi.fn(),
 }));
 
 vi.mock('../hooks/use-education-api', () => ({
@@ -22,6 +23,7 @@ vi.mock('../hooks/use-education-api', () => ({
     updateNote: (...args: unknown[]) => mocks.updateNote(...args),
     deleteNote: (...args: unknown[]) => mocks.deleteNote(...args),
     postLearnOSTurn: (...args: unknown[]) => mocks.postLearnOSTurn(...args),
+    runDebate: (...args: unknown[]) => mocks.runDebate(...args),
   },
 }));
 
@@ -30,6 +32,7 @@ describe('LearnOS Studio notes persistence', () => {
     vi.clearAllMocks();
     useStore.setState({
       selectedSourceIds: [],
+      eduSources: [],
       learningProfile: { studentId: 'self' },
       notes: [],
       noteFolders: [],
@@ -73,6 +76,28 @@ describe('LearnOS Studio notes persistence', () => {
     });
     mocks.deleteNote.mockResolvedValue({ ok: true, studentId: 'self', deleted: true });
     mocks.postLearnOSTurn.mockResolvedValue({ ok: true });
+    mocks.runDebate.mockResolvedValue({
+      ok: true,
+      studentId: 'self',
+      artifact: {
+        schemaVersion: 1,
+        artifactId: 'art_aaaaaaaaaaaaaaaa',
+        studentId: 'self',
+        kind: 'debate',
+        title: 'attention',
+        payload: {
+          topic: 'attention',
+          rounds: [
+            { role: 'lan', text: '岚引用 QKV attention connects tokens 立论。' },
+            { role: 'yu', text: '隅质疑材料只说 connects tokens，边界不足。' },
+          ],
+          sourceRefs: [],
+        },
+        sourceIds: ['src_attention'],
+        sourceRefs: [],
+        createdAt: '2026-07-04T00:00:02.000Z',
+      },
+    });
   });
 
   afterEach(() => {
@@ -120,5 +145,48 @@ describe('LearnOS Studio notes persistence', () => {
     await waitFor(() => {
       expect(mocks.deleteNote).toHaveBeenCalledWith('note_aaaaaaaaaaaaaaaa', 'self');
     });
+  });
+
+  it('calls runDebate and renders returned rounds for ready selected sources', async () => {
+    useStore.setState({
+      selectedSourceIds: ['src_attention'],
+      eduSources: [{
+        schemaVersion: 1,
+        sourceId: 'src_attention',
+        studentId: 'self',
+        title: 'Attention Notes',
+        kind: 'markdown',
+        status: 'ready',
+        tags: [],
+        createdAt: '2026-07-04T00:00:00.000Z',
+        updatedAt: '2026-07-04T00:00:00.000Z',
+      }],
+    } as never);
+
+    render(<LearnOSStudioPanel />);
+
+    fireEvent.change(screen.getByPlaceholderText(/随时插话/), {
+      target: { value: 'attention' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /开始辩论/ }));
+
+    await waitFor(() => {
+      expect(mocks.runDebate).toHaveBeenCalledWith(expect.objectContaining({
+        studentId: 'self',
+        topic: 'attention',
+        sourceIds: ['src_attention'],
+        userStance: 'attention',
+      }));
+    });
+    expect(await screen.findByText(/岚引用 QKV attention/)).toBeInTheDocument();
+    expect(await screen.findByText(/隅质疑材料/)).toBeInTheDocument();
+  });
+
+  it('disables debate input and shows source requirement when no ready source is selected', () => {
+    render(<LearnOSStudioPanel />);
+
+    expect(screen.getByText('需先勾选已解析的学习材料')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/随时插话/)).toBeDisabled();
+    expect(screen.getByRole('button', { name: /开始辩论/ })).toBeDisabled();
   });
 });

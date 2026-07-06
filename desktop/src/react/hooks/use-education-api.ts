@@ -78,6 +78,11 @@ export const educationApi = {
   fetchSidecar: () => eduGet<Record<string, unknown>>('/sidecar'),
   fetchReflection: () => eduGet<Record<string, unknown>>('/reflection'),
   fetchCourseWorkspace: () => eduGet<Record<string, unknown>>('/course-workspace'),
+  generateStudioCard: (req: { kind: 'quiz' | 'analogy' | 'practical'; sourceIds: LearnOSSourceId[]; noteIds?: string[]; notes?: Array<{ noteId: string; title: string; content: string }> }) =>
+    eduPost<{ ok: boolean; card?: { title: string; content: string; mermaid?: string }; error?: string; message?: string }>(
+      '/studio-card',
+      req,
+    ),
   fetchTeacherTemplates: () =>
     eduGet<{
       ok: boolean;
@@ -102,6 +107,11 @@ export const educationApi = {
     ),
   searchSources: (req: SearchLearnOSSourcesRequest) =>
     eduPost<SearchLearnOSSourcesResponse>('/sources/search', req),
+  runDebate: (req: { studentId?: string; topic?: string; sourceIds: LearnOSSourceId[]; userStance?: string }) =>
+    eduPost<{ ok: boolean; studentId?: string; artifact?: LearnOSArtifact; error?: string; message?: string }>(
+      '/debate',
+      req,
+    ),
 
   listNotes: (studentId = 'self') =>
     eduGet<ListLearnOSNotesResponse>(`/notes?studentId=${encodeURIComponent(studentId)}`),
@@ -183,13 +193,15 @@ export function useEducationData(studentId = 'self') {
   const refresh = useCallback(async () => {
     setEducationFetchState('loading');
     try {
-      const [profileRes, pathsRes, sidecarRes, sourcesRes, notesRes, artifactsRes] = await Promise.allSettled([
+      const [profileRes, pathsRes, sidecarRes, sourcesRes, notesRes, artifactsRes, assessmentsRes, courseWorkspaceRes] = await Promise.allSettled([
         educationApi.fetchProfile(studentId),
         educationApi.fetchPaths(studentId),
         educationApi.fetchSidecar(),
         educationApi.listSources(studentId),
         educationApi.listNotes(studentId),
         educationApi.listArtifacts(studentId),
+        educationApi.fetchAssessments(studentId),
+        educationApi.fetchCourseWorkspace(),
       ]);
 
       if (profileRes.status === 'fulfilled') {
@@ -213,6 +225,12 @@ export function useEducationData(studentId = 'self') {
       }
       if (artifactsRes.status === 'fulfilled') {
         useStore.getState().setArtifacts(artifactsRes.value.items ?? []);
+      }
+      if (assessmentsRes.status === 'fulfilled') {
+        useStore.getState().setAssessments(assessmentsRes.value.assessments ?? []);
+      }
+      if (courseWorkspaceRes.status === 'fulfilled') {
+        useStore.getState().setCourseWorkspace(courseWorkspaceRes.value);
       }
 
       const failures = [profileRes, pathsRes, sidecarRes, sourcesRes, notesRes, artifactsRes].filter(

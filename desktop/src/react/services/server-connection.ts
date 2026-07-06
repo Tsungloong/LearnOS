@@ -51,6 +51,11 @@ export interface ServerConnection {
   officialServiceKind?: OfficialServiceKind | null;
   executionBoundary?: ExecutionBoundary;
   capabilities: string[];
+  product?: {
+    id: string;
+    hiddenLegacySurfaces: string[];
+    showLegacySurfaces: boolean;
+  };
 }
 
 export interface ServerIdentity {
@@ -71,6 +76,11 @@ export interface ServerIdentity {
   officialServiceKind?: OfficialServiceKind | null;
   executionBoundary?: ExecutionBoundary;
   capabilities?: string[];
+  product?: {
+    id: string;
+    hiddenLegacySurfaces: string[];
+    showLegacySurfaces: boolean;
+  };
   version?: string;
 }
 
@@ -252,6 +262,7 @@ export function createBrowserServerConnection({
     officialServiceKind,
     executionBoundary: identity.executionBoundary,
     capabilities: normalizeBrowserCapabilities(identity.capabilities, principal?.scopes),
+    product: identity.product,
   };
   validateStudioConnectionTrust(connection);
   return connection;
@@ -296,6 +307,7 @@ export function createDeviceServerConnection({
     officialServiceKind: identity.officialServiceKind ?? null,
     executionBoundary: identity.executionBoundary,
     capabilities: normalizeRemoteCapabilities(identity.capabilities),
+    product: identity.product,
   };
   validateStudioConnectionTrust(connection);
   return connection;
@@ -622,6 +634,7 @@ export function mergeServerIdentity(
     platformAccountId: identity.platformAccountId ?? connection.platformAccountId ?? null,
     officialServiceKind: identity.officialServiceKind ?? connection.officialServiceKind ?? null,
     capabilities: identity.capabilities ? [...identity.capabilities] : [...connection.capabilities],
+    product: identity.product ?? connection.product,
   };
   validateStudioConnectionTrust(next);
   return next;

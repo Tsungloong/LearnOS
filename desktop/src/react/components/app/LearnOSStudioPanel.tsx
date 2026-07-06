@@ -53,6 +53,7 @@ function createOptimisticNote(card: Omit<NoteCard, 'id'>): LearnOSNote {
 
 export function LearnOSStudioPanel() {
   const selectedSourceIds = useStore((s) => s.selectedSourceIds);
+  const eduSources = useStore((s) => s.eduSources);
   const learningProfile = useStore((s) => s.learningProfile);
   const setLearningProfile = useStore((s) => s.setLearningProfile);
   const notes = useStore((s) => s.notes);
@@ -60,9 +61,13 @@ export function LearnOSStudioPanel() {
   const setNoteFolders = useStore((s) => s.setNoteFolders);
   const upsertNote = useStore((s) => s.upsertNote);
   const removeNote = useStore((s) => s.removeNote);
+  const upsertArtifact = useStore((s) => s.upsertArtifact);
   const addToast = useStore((s) => s.addToast);
   const [answerStyle, setAnswerStyle] = useState<string>('socratic');
   const cards = notes.map(noteToCard);
+  const readySelectedSourceIds = selectedSourceIds.filter((sourceId) =>
+    eduSources.some((source) => source.sourceId === sourceId && source.status === 'ready'),
+  );
 
   // 掌握度信号：乐观更新画像雷达 + 上报 learnos/turn（后台异步，失败不阻塞 UI）
   const onTriggerAssessment = (aspect: AssessmentAspect, val: number) => {
@@ -84,16 +89,17 @@ export function LearnOSStudioPanel() {
   const [showAddForm, setShowAddForm] = useState(false);
 
   // 辩论对垒频道状态
-  const [debateMessages, setDebateMessages] = useState<Array<{ role: 'lan' | 'yu' | 'user', text: string }>>([
-    { role: 'lan', text: '【岚】: 从源文献的 Level 2 light OCR 来看，使用 PaddleOCR 结合 ONNX Node 封装完全替代了 Python，在桌面端打包极其轻量且避开了显存崩溃！' },
-    { role: 'yu', text: '【隅】: 等等，ONNX 确实轻量，但在密集公式和单元格合并的大型学术 PDF 下，Level 2 会产生版面解析漂移。这里必须通过 MinerU 的独立微服务作为高级兜底，不然引用链就会死锁！' }
-  ]);
+  const [debateMessages, setDebateMessages] = useState<Array<{ role: 'lan' | 'yu' | 'user', text: string }>>([]);
   const [userSpeech, setUserSpeech] = useState('');
+  const [debateLoading, setDebateLoading] = useState(false);
   
   // 播客声音研习会状态
   const [isPlayingPodcast, setIsPlayingPodcast] = useState(false);
-  const [podcastText, setPodcastText] = useState('欢迎来到 LearnOS 声音研习会。今天岚老师与隅老师将为您拆解多模态 RAG 以及本地 OCR 的最佳工程实践...');
-  const [speechEngine, setSpeechEngine] = useState<'spark' | 'local'>('local');
+  const podcastText = [
+    'LearnOS 声音研习会。本次播报仅基于当前界面中的真实数据。',
+    `选中来源：${readySelectedSourceIds.map((sourceId) => eduSources.find((source) => source.sourceId === sourceId)?.title).filter(Boolean).join('、') || '暂无'}`,
+    `选中笔记：${notes.filter((note) => selectedCardIds.includes(note.noteId)).map((note) => note.title).join('、') || '暂无'}`,
+  ].join(' ');
 
   const synthRef = useRef<SpeechSynthesis | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -187,20 +193,50 @@ export function LearnOSStudioPanel() {
   // 触发研学工坊的卡片转换逻辑
   const handleWorkshopAction = (action: 'quiz' | 'analogy' | 'practical') => {
     if (selectedCardIds.length === 0) return;
+    if (!readySelectedSourceIds.length) {
+      addToast('需先勾选已解析的学习材料', 'warning');
+      return;
+    }
+    const selectedNotes = notes
+      .filter((note) => selectedCardIds.includes(note.noteId))
+      .map((note) => ({ noteId: note.noteId, title: note.title, content: note.content }));
+    void educationApi.generateStudioCard({
+      kind: action,
+      sourceIds: readySelectedSourceIds,
+      noteIds: selectedCardIds,
+      notes: selectedNotes,
+    }).then((res) => {
+      if (!res.ok || !res.card) {
+        addToast(res.message || res.error || '卡片生成失败', 'error');
+        return;
+      }
+      void persistNoteCard({
+        title: res.card.title,
+        content: res.card.content,
+        type: action,
+        ...(res.card.mermaid ? { mermaid: res.card.mermaid } : {}),
+      }).then((note) => {
+        if (note) onTriggerAssessment(action, action === 'quiz' ? 88 : action === 'analogy' ? 82 : 70);
+      });
+      setSelectedCardIds([]);
+    }).catch((error) => {
+      addToast(error instanceof Error ? error.message : String(error), 'error');
+    });
+    return;
     
     if (action === 'quiz') {
       const quizCard: Omit<NoteCard, 'id'> = {
         title: '🧩 自测卡: 多模态架构测评',
-        content: `【Socratic Quiz】\n问题：如果本地 PDF 中既包含矢量文本，又掺杂了扫描插图，LearnOS 会如何调度 Ingestion 解析？\n\n答案：Level 1 原生提取矢量文本；识别出字符密度不足后，自动将插图图片分流至 Level 2 的 ONNX OCR 引擎。`,
+        content: `该卡片由真实来源生成。若模型不可用，界面会提示失败。`,
         type: 'quiz'
       };
       void persistNoteCard(quizCard).then((note) => { if (note) onTriggerAssessment('quiz', 88); });
     } else if (action === 'analogy') {
       const analogyCard: Omit<NoteCard, 'id'> = {
         title: '📊 类比图: Layout-Aware 切片管道',
-        content: '通过图解展示 Ingestion -> Chunking -> Vector -> Grounding 的完整引用回溯。',
+        content: '该卡片由真实来源生成。若模型不可用，界面会提示失败。',
         type: 'analogy',
-        mermaid: `graph TD\n    A[Ingest Document] --> B{Vector PDF?}\n    B -->|Yes| C[Level 1 Text Extract]\n    B -->|No| D[Level 2 ONNX OCR]\n    C & D --> E[Layout-Aware Chunking]\n    E --> F[LanceDB Vector Embed]`
+        mermaid: `graph TD\n    A[Selected Notes] --> B[Source Evidence]\n    B --> C[Generated Card]`
       };
       void persistNoteCard(analogyCard).then((note) => { if (note) onTriggerAssessment('analogy', 82); });
     } else {
@@ -215,28 +251,38 @@ export function LearnOSStudioPanel() {
     setSelectedCardIds([]);
   };
 
-  // 模拟 Socratic 论战插话
   const handleDebateSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (userSpeech.trim()) {
-      const nextMessages = [
-        ...debateMessages,
-        { role: 'user' as const, text: `【我】: ${userSpeech.trim()}` }
-      ];
-      setDebateMessages(nextMessages);
+    const stance = userSpeech.trim();
+    if (!readySelectedSourceIds.length) {
+      addToast('需先勾选已解析的学习材料', 'warning');
+      return;
+    }
+    setDebateLoading(true);
+    void educationApi.runDebate({
+      studentId: 'self',
+      topic: stance || '学习材料辩论',
+      sourceIds: readySelectedSourceIds,
+      ...(stance ? { userStance: stance } : {}),
+    }).then((res) => {
+      if (!res.ok || !res.artifact) {
+        addToast(res.message || res.error || '辩论生成失败', 'error');
+        return;
+      }
+      upsertArtifact(res.artifact);
+      const rounds = Array.isArray((res.artifact.payload as { rounds?: unknown }).rounds)
+        ? (res.artifact.payload as { rounds: Array<{ role?: unknown; text?: unknown }> }).rounds
+        : [];
+      setDebateMessages(rounds
+        .filter((round) => (round.role === 'lan' || round.role === 'yu') && typeof round.text === 'string')
+        .map((round) => ({ role: round.role as 'lan' | 'yu', text: String(round.text) })));
       setUserSpeech('');
       onTriggerAssessment('debate', 92);
-
-      // 模拟老师对我的插话的回应
-      setTimeout(() => {
-        setDebateMessages(prev => [
-          ...prev,
-          { role: 'lan', text: '【岚】: 问得好！用户插话触发了我们的一次性策略注入，砚老师正在 Sidecar 审计你问题的难度与掌握度画像适配。' },
-          { role: 'yu', text: '【隅】: 没错，但从对抗审查的角度出发，我们依旧需要确认，你刚才输入的问题是否严格依托勾选的源材料，否则会触发置信度拦截！' }
-        ]);
-        onTriggerAssessment('reflection', 95);
-      }, 1200);
-    }
+    }).catch((error) => {
+      addToast(error instanceof Error ? error.message : String(error), 'error');
+    }).finally(() => {
+      setDebateLoading(false);
+    });
   };
 
   // 声音研习会播客播放逻辑 (0-Key 本地降级 Web Speech API)
@@ -383,16 +429,27 @@ export function LearnOSStudioPanel() {
               <div className="bubble-body">{msg.text}</div>
             </div>
           ))}
+          {debateLoading && (
+            <div className="debate-bubble role-lan">
+              <div className="bubble-body"><span className="spinner">⌛</span> 正在生成真实辩论…</div>
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleDebateSend} className="debate-input-form">
+          {!readySelectedSourceIds.length && (
+            <div className="debate-meta">需先勾选已解析的学习材料</div>
+          )}
           <input
             type="text"
             placeholder="随时插话打断论战，表达你的观点..."
             value={userSpeech}
             onChange={(e) => setUserSpeech(e.target.value)}
+            disabled={!readySelectedSourceIds.length || debateLoading}
           />
-          <button type="submit">插话</button>
+          <button type="submit" disabled={!readySelectedSourceIds.length || debateLoading}>
+            {debateMessages.length ? '插话' : '开始辩论'}
+          </button>
         </form>
       </div>
 
@@ -406,22 +463,22 @@ export function LearnOSStudioPanel() {
           
           <div className="podcast-controls">
             <p className="podcast-desc">
-              点击下方按钮，将上述勾选的文献与卡片内容，一键生成 AI 双人播客对话。
+              使用本地 Web Speech 播报当前选中来源标题和笔记标题清单。
             </p>
             <div className="audio-engine-toggle">
               <button 
-                className={`engine-btn ${speechEngine === 'spark' ? 'active' : ''}`}
-                onClick={() => setSpeechEngine('spark')}
-                title="已配置接口时流式回传PCM"
+                className="engine-btn"
+                onClick={() => undefined}
+                title="使用浏览器本地语音合成"
               >
-                星火超拟真语音
+                本地语音播报
               </button>
               <button 
-                className={`engine-btn ${speechEngine === 'local' ? 'active' : ''}`}
-                onClick={() => setSpeechEngine('local')}
-                title="无接口时无缝降级到本地合成"
+                className="engine-btn active"
+                onClick={() => undefined}
+                title="使用浏览器本地语音合成"
               >
-                0-Key 离线本地降级
+                本地 Web Speech
               </button>
             </div>
             

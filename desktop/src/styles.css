@@ -5144,3 +5144,42 @@ html[data-platform="linux"] .onboarding {
     color: var(--lo-text-primary);
     white-space: pre-wrap;
 }
+
+.learnos-space-select {
+    width: 100%;
+    margin-top: 0.7rem;
+    padding: 0.45rem 0.65rem;
+    color: var(--lo-text-primary);
+    background: var(--lo-surface);
+    border: var(--lo-border);
+    border-radius: 8px;
+}
+
+.learnos-course-material-row {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.7rem 0;
+    border-bottom: var(--lo-border);
+}
+
+.learnos-course-material-title {
+    color: var(--lo-text-primary);
+    font-weight: 600;
+}
+
+.learnos-course-material-path,
+.learnos-course-material-summary,
+.learnos-radar-empty {
+    color: var(--lo-text-tertiary);
+}
+
+.learnos-course-material-path {
+    font-family: var(--lo-font-mono);
+    font-size: 0.72rem;
+}
+
+.learnos-radar-empty {
+    padding: 2.5rem 1rem;
+    text-align: center;
+    font-size: 0.85rem;
+}

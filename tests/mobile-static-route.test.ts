@@ -57,6 +57,7 @@ describe("mobile static route", () => {
     tmpDir = makeTmpDir();
     fs.mkdirSync(path.join(tmpDir, "assets"), { recursive: true });
     fs.writeFileSync(path.join(tmpDir, "mobile.html"), "<!doctype html><title>Mobile</title>", "utf-8");
+    fs.writeFileSync(path.join(tmpDir, "index.html"), "<!doctype html><title>Mobile</title>", "utf-8");
     fs.writeFileSync(path.join(tmpDir, "assets", "mobile.js"), "console.log('mobile')", "utf-8");
     const { createMobileStaticRoute } = await import("../server/routes/mobile-static.ts");
     const app = new Hono();

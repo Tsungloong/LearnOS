@@ -1,5 +1,7 @@
 # LearnOS
 
+> 独立声明：LearnOS 是独立教育 Agent 产品，基于 [openhanako](https://github.com/liliMozi/openhanako) fork 演进。项目保留对 openhanako 与原作者 liliMozi 的 Apache-2.0 致谢，同时自 `1.0.0-beta.1` 起按 LearnOS 产品主线独立发展。
+
 LearnOS 是一个面向自学与课程演示的本地优先个性化教学智能体系统。它把本地 Agent 运行时、记忆、工具、插件、课程资料和学习工作台组织成一条可审计的学习闭环：识别学习信号，形成学习画像，生成下一步路径，记录评估证据，并在用户确认后给下一轮对话注入一次性的教学策略。
 
 [English](README_EN.md)

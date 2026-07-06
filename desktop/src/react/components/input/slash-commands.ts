@@ -7,6 +7,7 @@
 import { hanaFetch } from '../../hooks/use-hana-fetch';
 import { getWebSocket } from '../../services/websocket';
 import { useStore } from '../../stores';
+import { isLegacySurfaceHidden } from '../../services/legacy-surfaces';
 
 // ── Xing Prompt ──
 
@@ -190,8 +191,9 @@ export function buildSlashCommands(
   executeCompactFn: () => Promise<void>,
   slashViaWsFactory?: (cmd: string) => () => Promise<void>,
 ): SlashItem[] {
-  const list: SlashItem[] = [
-    {
+  const list: SlashItem[] = [];
+  if (!isLegacySurfaceHidden('diary')) {
+    list.push({
       name: 'diary',
       label: '/diary',
       description: t('slash.diary'),
@@ -199,7 +201,9 @@ export function buildSlashCommands(
       icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
       type: 'builtin',
       execute: executeDiaryFn,
-    },
+    });
+  }
+  list.push(
     {
       name: 'xing',
       label: '/xing',
@@ -218,7 +222,7 @@ export function buildSlashCommands(
       type: 'builtin',
       execute: executeCompactFn,
     },
-  ];
+  );
   // slashViaWsFactory 由 InputArea 注入；没传则兼容既有调用方（如测试）
   if (slashViaWsFactory) {
     list.push(

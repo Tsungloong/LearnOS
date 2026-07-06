@@ -41,6 +41,7 @@ import { ClearMemoryConfirm } from './overlays/ClearMemoryConfirm';
 import { BridgeTutorial } from './overlays/BridgeTutorial';
 import { WechatQrcodeOverlay } from './overlays/WechatQrcodeOverlay';
 import { InputContextMenu } from '../components/InputContextMenu';
+import { isLegacySurfaceHidden } from '../services/legacy-surfaces';
 import styles from './Settings.module.css';
 
 const TAB_COMPONENTS: Record<string, React.ComponentType> = {
@@ -109,6 +110,13 @@ function normalizeSettingsTab(tab: string): string {
   return tab === 'computer' ? 'experiments' : tab;
 }
 
+function isHiddenSettingsTab(tab: string): boolean {
+  if (tab === 'bridge') return isLegacySurfaceHidden('bridge');
+  if (tab === 'experiments') return isLegacySurfaceHidden('experiments');
+  if (tab === 'plugin-marketplace') return isLegacySurfaceHidden('plugin-marketplace');
+  return false;
+}
+
 function titleToLabel(title: string | Record<string, string> | undefined): string {
   if (!title) return '';
   if (typeof title === 'string') return title;
@@ -166,6 +174,10 @@ export function SettingsContent({
       set({ activeTab: nextTab });
       lastReportedActiveTabRef.current = nextTab;
       onActiveTabChange?.(nextTab);
+    } else if (isHiddenSettingsTab(nextTab)) {
+      set({ activeTab: 'agent' });
+      lastReportedActiveTabRef.current = 'agent';
+      onActiveTabChange?.('agent');
     }
   }, [activeTab, set, onActiveTabChange]);
 
@@ -196,7 +208,8 @@ export function SettingsContent({
   }, []);
 
   const availablePluginSettingsTabs = pluginSettingsTabs || [];
-  const effectiveActiveTab = normalizeSettingsTab(activeTab);
+  const normalizedActiveTab = normalizeSettingsTab(activeTab);
+  const effectiveActiveTab = isHiddenSettingsTab(normalizedActiveTab) ? 'agent' : normalizedActiveTab;
   const dynamicTab = availablePluginSettingsTabs.find(tab => tab.id === effectiveActiveTab);
   const ActiveTab = TAB_COMPONENTS[effectiveActiveTab]
     || (dynamicTab ? getNativeSettingsTabComponent(dynamicTab.nativeComponent) : null)

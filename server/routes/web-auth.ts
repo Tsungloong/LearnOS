@@ -3,6 +3,7 @@ import { safeJson } from "../hono-helpers.ts";
 import { verifyLocalAccountPassword } from "../../core/local-user-account.ts";
 import {
   WEB_SESSION_COOKIE_NAME,
+  authenticateWebSession,
   createWebSession,
   revokeWebSession,
 } from "../../core/web-session-store.ts";
@@ -68,14 +69,13 @@ export function createWebAuthRoute({
   });
 
   route.get("/web-auth/session", async (c) => {
-    // 开发调试期间临时放行，使用户默认登录，便于抓取主页面截图进行审核
+    const principal = authenticateWebSession(hanakoHome, c.req.header("cookie"), { now: now() });
+    if (!principal) {
+      return c.json({ authenticated: false, principal: null });
+    }
     return c.json({
       authenticated: true,
-      principal: {
-        kind: "local_user",
-        connectionKind: "local",
-        scopes: ["chat", "resources.read", "files.read", "files.write"]
-      }
+      principal: sanitizePrincipal(principal),
     });
   });
 

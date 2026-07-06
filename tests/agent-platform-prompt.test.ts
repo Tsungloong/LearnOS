@@ -47,24 +47,23 @@ afterEach(() => {
 });
 
 describe("Agent platform prompt identity", () => {
-  it("describes the current HanaAgent platform name and the former OpenHanako name in Chinese", () => {
+  it("describes the current LearnOS platform name in Chinese", () => {
     const prompt = makeAgent("zh-CN").buildSystemPrompt({
       forceMemoryEnabled: false,
       forceExperienceEnabled: false,
     });
 
-    expect(prompt).toContain("你运行在 HanaAgent 平台上（原名 OpenHanako）");
-    expect(prompt).toContain("https://github.com/liliMozi/openhanako");
+    expect(prompt).toContain("LearnOS");
+    expect(prompt).toContain("liliMozi");
   });
 
-  it("describes the current HanaAgent platform name and the former OpenHanako name in English", () => {
+  it("describes the current LearnOS platform name in English", () => {
     const prompt = makeAgent("en").buildSystemPrompt({
       forceMemoryEnabled: false,
       forceExperienceEnabled: false,
     });
 
-    expect(prompt).toContain("You are running on the HanaAgent platform (formerly OpenHanako)");
-    expect(prompt).toContain("https://github.com/liliMozi/openhanako");
+    expect(prompt).toContain("You are running on the LearnOS platform, developed by liliMozi.");
   });
 
   it("formats prompt times with an unambiguous 24-hour clock", () => {

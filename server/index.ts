@@ -47,18 +47,13 @@ import { createProvidersRoute } from "./routes/providers.ts";
 import { createAvatarRoute } from "./routes/avatar.ts";
 import { createAgentsRoute } from "./routes/agents.ts";
 import { createDevicesRoute } from "./routes/devices.ts";
-import { createCharacterCardsRoute } from "./routes/character-cards.ts";
 import { createDeskRoute } from "./routes/desk.ts";
 import { createSkillsRoute } from "./routes/skills.ts";
-import { createChannelsRoute } from "./routes/channels.ts";
-import { createDmRoute } from "./routes/dm.ts";
 import { createFsRoute } from "./routes/fs.ts";
 import { createPreferencesRoute } from "./routes/preferences.ts";
 import { createSettingsSnapshotRoute } from "./routes/settings-snapshot.ts";
 import { createExperimentsRoute } from "./routes/experiments.ts";
-import { createBridgeRoute } from "./routes/bridge.ts";
 import { createAuthRoute } from "./routes/auth.ts";
-import { createDiaryRoute } from "./routes/diary.ts";
 import { createConfirmRoute } from "./routes/confirm.ts";
 import {
   createPluginsRoute,
@@ -107,6 +102,8 @@ import { Hub } from "../hub/index.ts";
 import { startCLI } from "./cli.ts";
 import { fromRoot } from "../shared/hana-root.ts";
 import { callText } from "../core/llm-client.ts";
+import { isLegacySurfaceHidden } from "../core/legacy-surfaces.ts";
+import { registerLegacyApiRoutes } from "./legacy-api-routes.ts";
 
 const productDir = fromRoot("lib");
 
@@ -777,13 +774,10 @@ app.route("/api", createProvidersRoute(engine));
 app.route("/api", createAvatarRoute(engine));
 app.route("/api", createAgentsRoute(engine));
 app.route("/api", createDevicesRoute(engine));
-app.route("/api", createCharacterCardsRoute(engine));
 app.route("/api", createDeskRoute(engine, hub));
 app.route("/api", createMobileWorkbenchRoute(engine));
 app.route("/api", createStudioWorkspacesRoute(engine));
 app.route("/api", createSkillsRoute(engine));
-app.route("/api", createChannelsRoute(engine, hub));
-app.route("/api", createDmRoute(engine, hub));
 app.route("/api", createFsRoute(engine));
 app.route("/api", createPreferencesRoute(engine));
 app.route("/api", createSettingsSnapshotRoute(engine, {
@@ -791,9 +785,8 @@ app.route("/api", createSettingsSnapshotRoute(engine, {
   runtimeState: serverRuntimeState,
 }));
 app.route("/api", createExperimentsRoute(engine));
-app.route("/api", createBridgeRoute(engine, bridgeManagerRef));
 app.route("/api", createAuthRoute(engine));
-app.route("/api", createDiaryRoute(engine));
+registerLegacyApiRoutes(app, { engine, hub, bridgeManagerRef });
 app.route("/api", createConfirmRoute(confirmStore, engine));
 app.route("/api", createMediaRoute(engine));
 app.route("/api", createPluginsRoute(engine));
@@ -1088,7 +1081,9 @@ try {
   // Bridge 平台依赖不属于 HTTP readiness 的前置条件。先让桌面端拿到
   // server-info，再在后台加载外部平台 adapter，避免 Windows 上依赖加载
   // 或杀毒扫描拖垮主启动握手。
-  startBridgeManager({ autoStart: true });
+  if (!isLegacySurfaceHidden("bridge")) {
+    startBridgeManager({ autoStart: true });
+  }
 
   // Legacy explicit attach mode. Normal headless server runs stay quiet.
   if (process.stdin.isTTY && (process.argv.includes("--cli") || process.argv.includes("--chat"))) {

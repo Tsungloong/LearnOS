@@ -46,6 +46,7 @@ export function AgentCardStack({
   onSetPrimary,
   onDelete,
   onExport,
+  showExport = true,
   onAdd,
   exportingAgentId = null,
 }: {
@@ -57,6 +58,7 @@ export function AgentCardStack({
   onSetPrimary: (id: string) => void;
   onDelete: (id: string) => void;
   onExport: (id: string) => void;
+  showExport?: boolean;
   onAdd: () => void;
   exportingAgentId?: string | null;
 }) {
@@ -327,6 +329,7 @@ export function AgentCardStack({
               {t('settings.agent.setPrimary')}
             </button>
           )}
+          {showExport && (
           <button
             type="button"
             className={styles['agent-card-action']}
@@ -335,6 +338,7 @@ export function AgentCardStack({
           >
             {isExportingSelected ? t('settings.agent.generatingPreview') : t('settings.agent.exportAgent')}
           </button>
+          )}
           {canDeleteSelected && (
             <button
               type="button"

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../stores';
 import { ingestFileAsSource, educationApi } from '../../hooks/use-education-api';
 import type { LearnOSSourceMetadata } from '../../../../../shared/learnos-sources';
@@ -33,6 +33,80 @@ interface RadarData {
 const RADAR_FALLBACK: RadarData = {
   concept: 0, quiz: 0, analogy: 0, practical: 0, reflection: 0, debate: 0,
 };
+
+const RADAR_KEYS: (keyof RadarData)[] = ['concept', 'quiz', 'analogy', 'practical', 'reflection', 'debate'];
+
+function asViewRecord(value: unknown): Record<string, unknown> {
+  const record = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  const current = record.current;
+  return current && typeof current === 'object' && !Array.isArray(current) ? current as Record<string, unknown> : record;
+}
+
+function assessmentScore(record: Record<string, unknown>) {
+  if (typeof record.masteryScore === 'number') return record.masteryScore <= 1 ? record.masteryScore * 100 : record.masteryScore;
+  const updates = Array.isArray(record.masteryUpdates) ? record.masteryUpdates : [];
+  const scores = updates
+    .map((item) => asViewRecord(item).mastery)
+    .filter((value): value is number => typeof value === 'number');
+  if (!scores.length) return 0;
+  const average = scores.reduce((sum, value) => sum + value, 0) / scores.length;
+  return average <= 1 ? average * 100 : average;
+}
+
+export function mapAssessmentToRadarData(assessments: unknown[]): RadarData {
+  const buckets: Record<keyof RadarData, number[]> = {
+    concept: [], quiz: [], analogy: [], practical: [], reflection: [], debate: [],
+  };
+  for (const assessment of assessments) {
+    const record = asViewRecord(assessment);
+    const text = [record.aspect, record.tag, record.topic, record.kind].map((value) => String(value ?? '').toLowerCase()).join(' ');
+    const key = text.includes('quiz') || text.includes('自测') || text.includes('练习')
+      ? 'quiz'
+      : text.includes('analogy') || text.includes('类比')
+        ? 'analogy'
+        : text.includes('practical') || text.includes('hands-on') || text.includes('lab') || text.includes('实操')
+          ? 'practical'
+          : text.includes('reflection') || text.includes('复盘') || text.includes('反思')
+            ? 'reflection'
+            : text.includes('debate') || text.includes('辩论') || text.includes('对垒')
+              ? 'debate'
+              : text.includes('concept') || text.includes('mastery') || text.includes('概念')
+                ? 'concept'
+                : null;
+    if (key) buckets[key].push(Math.round(Math.max(0, Math.min(100, assessmentScore(record)))));
+  }
+  return RADAR_KEYS.reduce((acc, key) => {
+    const values = buckets[key];
+    acc[key] = values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0;
+    return acc;
+  }, { ...RADAR_FALLBACK });
+}
+
+function getCourseSpaces(workspace: unknown) {
+  const record = asViewRecord(workspace);
+  const rawSpaces = Array.isArray(record.spaces)
+    ? record.spaces
+    : record.index || record.course
+      ? [{ id: 'course-workspace', title: record.title, index: record.index || record }]
+      : [];
+  return rawSpaces.map((space) => {
+    const item = asViewRecord(space);
+    const index = asViewRecord(item.index);
+    const files = Array.isArray(index.files) ? index.files : Array.isArray(item.files) ? item.files : [];
+    return {
+      id: String(item.id || item.courseId || item.title || 'course-workspace'),
+      title: String(item.title || asViewRecord(index.course).title || '课程空间'),
+      files: files.map((file) => {
+        const current = asViewRecord(file);
+        return {
+          path: String(current.path || current.filePath || ''),
+          title: String(current.title || current.path || current.filePath || '课程材料'),
+          summary: current.summary ? String(current.summary) : '',
+        };
+      }),
+    };
+  });
+}
 
 const KIND_LABEL: Record<string, string> = {
   pdf: 'PDF',
@@ -119,6 +193,11 @@ export function LearnOSSourcesPanel() {
   const selectedSourceIds = useStore((s) => s.selectedSourceIds);
   const activeSourceId = useStore((s) => s.activeSourceId);
   const learningProfile = useStore((s) => s.learningProfile);
+  const assessments = useStore((s) => s.assessments);
+  const courseWorkspace = useStore((s) => s.courseWorkspace);
+  const activeSpace = useStore((s) => s.activeSpace);
+  const setCourseWorkspace = useStore((s) => s.setCourseWorkspace);
+  const setActiveSpace = useStore((s) => s.setActiveSpace);
   const toggleSelectedSource = useStore((s) => s.toggleSelectedSource);
   const setActiveSource = useStore((s) => s.setActiveSource);
   const upsertEduSource = useStore((s) => s.upsertEduSource);
@@ -129,15 +208,33 @@ export function LearnOSSourcesPanel() {
   const [ingesting, setIngesting] = useState<string | null>(null);
   const [inlineText, setInlineText] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const spaces = useMemo(() => getCourseSpaces(courseWorkspace), [courseWorkspace]);
+  const selectedCourseSpace = spaces.find((space) => space.id === activeSpace);
+  const isLibrarySpace = activeSpace === 'library';
+
+  useEffect(() => {
+    let cancelled = false;
+    void educationApi.fetchCourseWorkspace()
+      .then((workspace) => {
+        if (!cancelled) setCourseWorkspace(workspace);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [setCourseWorkspace]);
 
   // 画像 → 雷达图数据（六维掌握度）；画像缺失时显示空雷达
   const radarData = useMemo<RadarData>(() => {
+    const fromAssessments = mapAssessmentToRadarData(assessments);
     const mastery = (learningProfile as Record<string, unknown> | null)?.mastery;
-    if (mastery && typeof mastery === 'object') {
-      return { ...RADAR_FALLBACK, ...(mastery as Partial<RadarData>) };
-    }
-    return RADAR_FALLBACK;
-  }, [learningProfile]);
+    const optimistic = mastery && typeof mastery === 'object' ? mastery as Partial<RadarData> : {};
+    return RADAR_KEYS.reduce((acc, key) => {
+      acc[key] = Math.max(fromAssessments[key], Number(optimistic[key] || 0));
+      return acc;
+    }, { ...RADAR_FALLBACK });
+  }, [assessments, learningProfile]);
+  const hasRadarData = RADAR_KEYS.some((key) => radarData[key] > 0);
 
   const ingestFiles = async (files: FileList | File[]) => {
     for (const file of Array.from(files)) {
@@ -210,10 +307,21 @@ export function LearnOSSourcesPanel() {
       <div className="panel-section header-section">
         <h2><GoldenTreeIcon /> 源材料文献库</h2>
         <p className="section-subtitle">{eduSources.length} 份材料 · Grounding 知识引擎</p>
+        <select
+          aria-label="learnos-space-select"
+          className="learnos-space-select"
+          value={activeSpace}
+          onChange={(event) => setActiveSpace(event.target.value)}
+        >
+          <option value="library">我的文献库</option>
+          {spaces.map((space) => (
+            <option key={space.id} value={space.id}>{space.title}</option>
+          ))}
+        </select>
       </div>
 
       {/* ── 拖拽/点选灌入 ── */}
-      <div className="panel-section upload-section">
+      {isLibrarySpace && <div className="panel-section upload-section">
         <input
           type="file"
           ref={fileInputRef}
@@ -254,16 +362,26 @@ export function LearnOSSourcesPanel() {
           />
           <button type="submit" disabled={!inlineText.trim() || !!ingesting}>添加</button>
         </form>
-      </div>
+      </div>}
 
       {/* ── 来源卡片列表 ── */}
       <div className="panel-section sources-list-section">
         <h3>文献列表</h3>
         <div className="sources-checkbox-list">
-          {eduSources.length === 0 && (
+          {!isLibrarySpace && (
+            <p className="sources-empty-hint">课程材料，暂不支持勾选进对话</p>
+          )}
+          {!isLibrarySpace && selectedCourseSpace?.files.map((file) => (
+            <div key={file.path || file.title} className="learnos-course-material-row">
+              <span className="learnos-course-material-title">{file.title}</span>
+              <span className="learnos-course-material-path">{file.path}</span>
+              {file.summary && <span className="learnos-course-material-summary">{file.summary}</span>}
+            </div>
+          ))}
+          {isLibrarySpace && eduSources.length === 0 && (
             <p className="sources-empty-hint">还没有学习材料。添加第一份材料以解锁研学对话。</p>
           )}
-          {eduSources.map((source) => (
+          {isLibrarySpace && eduSources.map((source) => (
             <SourceCard
               key={source.sourceId}
               source={source}
@@ -281,6 +399,9 @@ export function LearnOSSourcesPanel() {
       <div className="panel-section profile-section">
         <h3>📊 研学掌握度画像</h3>
         <div className="radar-chart-container">
+          {!hasRadarData ? (
+            <p className="learnos-radar-empty">完成研学互动后生成掌握度画像</p>
+          ) : (
           <svg viewBox="0 0 200 200" className="radar-svg">
             <polygon points="100,40 152,70 152,130 100,160 48,130 48,70" className="grid-polygon outer" />
             <polygon points="100,70 126,85 126,115 100,130 74,115 74,85" className="grid-polygon inner" />
@@ -298,6 +419,7 @@ export function LearnOSSourcesPanel() {
             <text x="38" y="68" textAnchor="end">对垒</text>
             <polygon points={getRadarPath()} className="data-polygon" />
           </svg>
+          )}
         </div>
         <div className="radar-stats-legend">
           <div>概念掌握: {radarData.concept}%</div>

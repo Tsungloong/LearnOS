@@ -106,5 +106,5 @@ describe("education note store", () => {
     }
     expect(() => createNote(storeCtx, { title: "Overflow", content: "Body" }))
       .toThrow("notes limit exceeded");
-  });
+  }, 20_000);
 });

@@ -15,6 +15,7 @@ import { SettingsSection } from '../components/SettingsSection';
 import { SettingsRow } from '../components/SettingsRow';
 import { Toggle } from '../widgets/Toggle';
 import { readConfigBoolean } from '../resource-state';
+import { isLegacySurfaceHidden } from '../../services/legacy-surfaces';
 import styles from '../Settings.module.css';
 import {
   type ExpCategory, parseExperience,
@@ -52,6 +53,7 @@ export function AgentTab() {
   const [exportingCharacterCard, setExportingCharacterCard] = useState(false);
   const [exportPlan, setExportPlan] = useState<CharacterCardPlan | null>(null);
   const [exportMemory, setExportMemory] = useState(false);
+  const characterCardsHidden = isLegacySurfaceHidden('character-cards');
 
   useEffect(() => {
     if (settingsConfig) {
@@ -177,6 +179,7 @@ export function AgentTab() {
   };
 
   const openAgentExportPreview = async (agentId: string) => {
+    if (characterCardsHidden) return;
     if (exportPlanningAgentId || exportingCharacterCard) return;
     setExportPlanningAgentId(agentId);
     try {
@@ -199,6 +202,7 @@ export function AgentTab() {
   };
 
   const confirmAgentExport = async () => {
+    if (characterCardsHidden) return;
     if (!exportPlan?.agentId || exportingCharacterCard) return;
     setExportingCharacterCard(true);
     try {
@@ -256,6 +260,7 @@ export function AgentTab() {
             detail: { agentId: id },
           }))}
           onExport={openAgentExportPreview}
+          showExport={!characterCardsHidden}
           onAdd={() => window.dispatchEvent(new Event('hana-show-agent-create'))}
           exportingAgentId={exportPlanningAgentId}
         />
@@ -422,12 +427,12 @@ export function AgentTab() {
         disabled={settingsConfig ? settingsConfig.tools?.disabled ?? ["dm", "beautify", "workflow"] : undefined}
       />
 
-      {exportPlanningAgentId && createPortal((
+      {exportPlanningAgentId && !characterCardsHidden && createPortal((
         <div className={styles['character-card-preview-overlay']} role="dialog" aria-modal="true">
           <div className={styles['character-card-loading-card']}>{t('settings.agent.generatingCardPreview')}</div>
         </div>
       ), document.body)}
-      {exportPlan && (
+      {exportPlan && !characterCardsHidden && (
         <CharacterCardPreviewOverlay
           plan={exportPlan}
           mode="export"

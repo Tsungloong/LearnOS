@@ -51,19 +51,20 @@ describe("plugin context session file lookup", () => {
         },
       },
     });
-    expect(file.privateRegistryField).toBeUndefined();
+    expect((file as any).privateRegistryField).toBeUndefined();
   });
 
   it("can receive session file lookup through the engine registerSessionFile hook", () => {
-    const registerSessionFile = vi.fn();
-    registerSessionFile.getSessionFile = vi.fn((fileId) => ({
-      id: fileId,
-      filePath: "/tmp/source.txt",
-      filename: "source.txt",
-      mime: "text/plain",
-      size: 5,
-      status: "available",
-    }));
+    const registerSessionFile = Object.assign(vi.fn(), {
+      getSessionFile: vi.fn((fileId) => ({
+        id: fileId,
+        filePath: "/tmp/source.txt",
+        filename: "source.txt",
+        mime: "text/plain",
+        size: 5,
+        status: "available",
+      })),
+    });
     const ctx = createPluginContext({
       pluginId: "education-core",
       pluginDir: "/plugins/education-core",

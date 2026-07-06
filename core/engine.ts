@@ -38,6 +38,7 @@ import { getToolSessionPath, normalizeToolRuntimeContext } from "../lib/tools/to
 import { loadLocale } from "../lib/i18n.ts";
 import { createApprovalGateway, createModelApprovalReviewer } from "../lib/approval-gateway.ts";
 import { callText } from "./llm-client.ts";
+import { isLegacySurfaceHidden } from "./legacy-surfaces.ts";
 
 /** 已知的外部 AI 工具技能目录（相对 $HOME） */
 export const WELL_KNOWN_SKILL_PATHS = [
@@ -2152,6 +2153,14 @@ export class HanaEngine {
   // ════════════════════════════
 
   async writeDiary() {
+    if (isLegacySurfaceHidden("diary")) {
+      moduleLog.warn("writeDiary skipped: diary surface hidden by product profile");
+      return {
+        skipped: true,
+        reason: "legacy_surface_hidden",
+        surface: "diary",
+      };
+    }
     const currentPath = this.currentSessionPath;
     if (currentPath && this.agent.memoryTicker) {
       await this.agent.memoryTicker.flushSession(currentPath);
@@ -2324,3 +2333,5 @@ export class HanaEngine {
 
   static PATROL_TOOLS_DEFAULT = "*";
 }
+
+export { HanaEngine as LearnOSEngine };

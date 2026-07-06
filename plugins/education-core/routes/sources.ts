@@ -27,6 +27,9 @@ interface SearchSourcesRequest extends SearchLearnOSSourcesRequest {
   maxContextChars?: number;
 }
 
+const INLINE_TEXT_MAX = 200000;
+const QUERY_MAX = 500;
+
 function asRecord(value: unknown): Record<string, any> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {};
 }
@@ -62,6 +65,10 @@ function invalidSource(c: any, message: string, status = 400) {
   return c.json({ ok: false, error: "invalid_source", message }, status);
 }
 
+function boundaryError(c: any, message: string) {
+  return c.json({ ok: false, error: "limit_exceeded", message }, 422);
+}
+
 function parseInput(value: unknown): LearnOSSourceInput | null {
   const input = asRecord(value);
   if ("filePath" in input || "realPath" in input) return null;
@@ -73,6 +80,9 @@ function parseInput(value: unknown): LearnOSSourceInput | null {
     };
   }
   if (input.kind === "inline_text" && typeof input.content === "string") {
+    if (input.content.length > INLINE_TEXT_MAX) {
+      throw Object.assign(new Error("inline text must be 200000 characters or less"), { status: 422 });
+    }
     return {
       kind: "inline_text",
       content: input.content,
@@ -157,6 +167,14 @@ async function parseAndIndexSource(ctx: any, source: LearnOSSourceMetadata, inpu
       error: sourceParseError(error),
     });
     return { ok: false as const, source: failed, chunks: [] as LearnOSSourceChunk[] };
+  }
+}
+
+function validateSessionPathMatch(input: Extract<LearnOSSourceInput, { kind: "session_file" }>, file: any) {
+  const requested = compact(input.sessionPath);
+  const actual = compact(file?.sessionPath);
+  if (requested && actual && requested !== actual) {
+    throw Object.assign(new Error("sessionPath does not match session file"), { status: 422 });
   }
 }
 
@@ -272,7 +290,12 @@ function reindexInputFromSource(ctx: any, source: LearnOSSourceMetadata): { inpu
 export default function registerEducationSourcesRoutes(app: any, ctx: any) {
   app.post("/sources", async (c: any) => {
     const body = await readBody(c);
-    const parsedInput = parseInput(body.input);
+    let parsedInput: LearnOSSourceInput | null;
+    try {
+      parsedInput = parseInput(body.input);
+    } catch (error: any) {
+      return boundaryError(c, error?.message || "source input exceeds limits");
+    }
     if (!parsedInput) return invalidSource(c, "sources input must be session_file or inline_text and cannot include filePath");
     const parsedStudent = requireStudentId(c, body.studentId);
     if (!parsedStudent.ok) return parsedStudent.error;
@@ -298,18 +321,28 @@ export default function registerEducationSourcesRoutes(app: any, ctx: any) {
         });
         return c.json({ ok: false, studentId: parsedStudent.studentId, source: failed, error: failed.error }, 422);
       }
+      try {
+        validateSessionPathMatch(parsedInput, file);
+      } catch (error: any) {
+        return invalidSource(c, error?.message || "invalid sessionPath", 422);
+      }
     }
 
     const fileRef = parsedInput.kind === "session_file"
       ? fileRefFromSessionFile(parsedInput, file)
       : fileRefFromInline(parsedInput);
-    const source = createSourceRecord(ctx, {
-      studentId: parsedStudent.studentId,
-      title: body.title,
-      tags: body.tags,
-      kind: kindForInput(parsedInput, file),
-      file: fileRef as any,
-    });
+    let source: LearnOSSourceMetadata;
+    try {
+      source = createSourceRecord(ctx, {
+        studentId: parsedStudent.studentId,
+        title: body.title,
+        tags: body.tags,
+        kind: kindForInput(parsedInput, file),
+        file: fileRef as any,
+      });
+    } catch (error: any) {
+      return c.json({ ok: false, error: "limit_exceeded", message: error?.message || "source metadata exceeds limits" }, error?.status === 422 ? 422 : 400);
+    }
 
     if (body.parseNow === false) {
       return c.json({ ok: true, studentId: parsedStudent.studentId, source });
@@ -393,6 +426,9 @@ export default function registerEducationSourcesRoutes(app: any, ctx: any) {
   app.post("/sources/search", async (c: any) => {
     const body = await readBody(c);
     try {
+      if (compact(body.query).length > QUERY_MAX) {
+        return boundaryError(c, "query must be 500 characters or less");
+      }
       const result = searchLearnOSSources(ctx, {
         studentId: body.studentId,
         query: body.query,

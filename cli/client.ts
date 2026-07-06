@@ -77,6 +77,8 @@ export class HanaCliClient {
   }
 }
 
+export { HanaCliClient as LearnOSCliClient };
+
 function safeJson(text) {
   try {
     return JSON.parse(text);

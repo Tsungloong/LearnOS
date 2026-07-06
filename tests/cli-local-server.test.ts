@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { readLocalServerInfo, resolveConnection } from "../cli/local-server.ts";
+import { LearnOSCliClient } from "../cli/client.ts";
+import { LearnOSEngine } from "../core/engine.ts";
+import { HanaCliClient } from "../cli/client.ts";
+import { HanaEngine } from "../core/engine.ts";
+import { readLocalServerInfo, resolveCliHanaHome, resolveConnection } from "../cli/local-server.ts";
 
 function makeTmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "hana-cli-server-"));
@@ -52,5 +56,18 @@ describe("CLI local server discovery", () => {
       source: "explicit",
       queryTokenAllowed: false,
     });
+  });
+
+  it("prefers LEARNOS_HOME while preserving HANA_HOME fallback", () => {
+    const learnosHome = path.join(os.tmpdir(), "learnos-home-priority");
+    const hanaHome = path.join(os.tmpdir(), "hana-home-fallback");
+
+    expect(resolveCliHanaHome({ LEARNOS_HOME: learnosHome, HANA_HOME: hanaHome })).toBe(path.resolve(learnosHome));
+    expect(resolveCliHanaHome({ HANA_HOME: hanaHome })).toBe(path.resolve(hanaHome));
+  });
+
+  it("exports LearnOS compatibility aliases for CLI client and engine", () => {
+    expect(LearnOSCliClient).toBe(HanaCliClient);
+    expect(LearnOSEngine).toBe(HanaEngine);
   });
 });
