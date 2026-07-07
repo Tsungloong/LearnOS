@@ -1,0 +1,11 @@
+{"_example": "Fill with {\"file\": \"path\", \"reason\": \"why\"}. Seed rows are skipped."}
+{"file": ".ccg/tasks/p3-course-builder/requirements.md", "reason": "P3 需求与轮次 R1-R4、红线、验收标准"}
+{"file": ".ccg/tasks/p3-course-builder/analysis.md", "reason": "双模型分析（前端已写，后端待合并）"}
+{"file": "plugins/education-core/lib/course-knowledge/types.ts", "reason": "CourseManifest/CourseWorkspaceIndex 类型，P3 持久化实体的基础"}
+{"file": "plugins/education-core/lib/course-knowledge/course-indexer.ts", "reason": "纯函数索引器，build 输入"}
+{"file": "plugins/education-core/lib/learnos-control/review-rules.ts", "reason": "质量门 reviewResourceCandidate，需 adapter 复用"}
+{"file": "plugins/education-core/lib/learnos-trace-store.ts", "reason": "P2 文件持久化惯例参照（atomic rewrite、bare-ctx 降级）"}
+{"file": "plugins/education-core/routes/course-workspace.ts", "reason": "现有索引路由，新端点挂同文件"}
+{"file": "plugins/education-core/assets/education-page.js", "reason": "前端 IIFE，新增课程构建 tab 渲染"}
+{"file": "plugins/education-core/routes/page.ts", "reason": "tab 注册处"}
+{"file": "tests/learnos-course-workspace-routes.test.ts", "reason": "路由测试惯例"}

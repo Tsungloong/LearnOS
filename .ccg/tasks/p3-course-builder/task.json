@@ -1,0 +1,12 @@
+{
+  "id": "p3-course-builder",
+  "title": "P3 课程构建器与多模态生产：course builder 工作流、资源包创作与审查、教师模板复用、素材质量门。执行模式沿用 P2：Fable 总指挥兼前端，Codex 后端，双向交叉审查；最小 demo 先行，跑通后扩写。用户授权自主决策（含计划审批）",
+  "status": "done",
+  "strategy": "full-collaborate",
+  "currentPhase": "completed",
+  "nextAction": "P3-core 收官：course store + 构建流水线 + 教师审查/发布 + 课程构建 tab 全交付。验证全绿（learnos+education 203/203、plugin-routes 57/57、typecheck 0、eslint 0 error、CCG 质量门通过、live e2e 含 409 状态机全通过）。双向交叉审查完成（1 Critical 已修复：strip-only runtime 兼容）。deferred 项见 roadmap。后续（多模态摄取/模板实例化/合并 mainline）等用户指示",
+  "gate": null,
+  "branch": "feat/p2-dynamic-teaching-workflow",
+  "scope": "p3-course-builder",
+  "createdAt": "2026-07-07T21:05:00+08:00"
+}
