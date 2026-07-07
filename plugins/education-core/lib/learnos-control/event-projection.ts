@@ -1,9 +1,10 @@
-import type { ResourceOfferDecision, TeachingObservation } from "./types.ts";
+import type { MisconceptionProbe, ResourceOfferDecision, TeachingObservation } from "./types.ts";
 
 export interface TeachingTurnProjectionInput {
   observation: TeachingObservation;
   offer: ResourceOfferDecision;
   collaborationSummary?: string;
+  probe?: MisconceptionProbe | null;
 }
 
 export interface TeachingTurnProjection {
@@ -19,6 +20,10 @@ export interface TeachingTurnProjection {
     choices: ResourceOfferDecision["choices"];
   };
   collaboration: {
+    text: string;
+  };
+  probe: {
+    visible: boolean;
     text: string;
   };
 }
@@ -43,6 +48,10 @@ export function projectTeachingTurn(input: TeachingTurnProjectionInput): Teachin
     },
     collaboration: {
       text: compact(input.collaborationSummary, "本轮暂未调用多智能体。"),
+    },
+    probe: {
+      visible: Boolean(input.probe),
+      text: input.probe ? compact(input.probe.prompt) : "",
     },
   };
 }

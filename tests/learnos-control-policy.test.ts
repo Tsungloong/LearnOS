@@ -13,6 +13,7 @@ describe("LearnOS teaching spec registry", () => {
       "adversarial_review",
       "assessment_update",
       "path_adjustment",
+      "misconception_probe",
     ];
     expect(specs.map((spec) => spec.id)).toEqual(expectedIds);
 
@@ -74,6 +75,13 @@ describe("LearnOS teaching spec registry", () => {
         mayOfferResources: false,
         mayInvokeWorkflow: false,
         frontendProjection: "path_panel",
+      },
+      misconception_probe: {
+        mayWriteProfile: false,
+        mayAdjustPath: false,
+        mayOfferResources: false,
+        mayInvokeWorkflow: false,
+        frontendProjection: "probe_prompt",
       },
     });
   });

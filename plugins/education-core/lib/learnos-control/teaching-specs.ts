@@ -71,6 +71,16 @@ const TEACHING_SPECS: Record<TeachingSpecId, TeachingSpec> = {
     mayInvokeWorkflow: false,
     frontendProjection: "path_panel",
   },
+  misconception_probe: {
+    id: "misconception_probe",
+    label: "错因探测",
+    description: "练习失败后引导学生定位错误原因，不直接给答案。",
+    mayWriteProfile: false,
+    mayAdjustPath: false,
+    mayOfferResources: false,
+    mayInvokeWorkflow: false,
+    frontendProjection: "probe_prompt",
+  },
 };
 
 export function listTeachingSpecs(): TeachingSpec[] {

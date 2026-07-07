@@ -1,8 +1,11 @@
 import { assertSafeStudentId } from "../lib/education-ids.ts";
-import { runLearnOSTurn } from "../lib/learnos-control/dynamic-loop.ts";
+import { deriveHandoffEdges } from "../lib/learnos-handoff.ts";
+import { runLearnOSTurn, type LearnOSTurnInput } from "../lib/learnos-control/dynamic-loop.ts";
 import type { ResourceGateMode } from "../lib/learnos-control/policy-gate.ts";
 import { reviewResourceCandidate } from "../lib/learnos-control/review-rules.ts";
 import type { CourseSourceRef, LearnOSSourceRef, LearnOSTurnSourceContext, ResourceOfferChoice } from "../lib/learnos-control/types.ts";
+import { replayLearnOSTraces } from "../lib/learnos-replay.ts";
+import { appendLearnOSTraceEntry, readLearnOSTraceEntries, type LearnOSTraceEntryDraft, type LearnOSTracePrimarySpecId } from "../lib/learnos-trace-store.ts";
 import { searchLearnOSSources } from "./sources.ts";
 
 function asRecord(value: unknown): Record<string, any> {
@@ -17,6 +20,11 @@ function compact(value: unknown, fallback = "") {
 function asCount(value: unknown) {
   const count = Number(value ?? 0);
   return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+}
+
+function asLimit(value: unknown, fallback = 50) {
+  const count = asCount(value);
+  return count > 0 ? count : fallback;
 }
 
 function hasChoice(choices: ResourceOfferChoice[], choiceId: string) {
@@ -158,6 +166,129 @@ function parseSourceIds(value: unknown) {
   return [...new Set(value.map((item) => compact(item)).filter(Boolean))];
 }
 
+function uniqueStrings(values: string[]) {
+  return [...new Set(values.filter(Boolean))];
+}
+
+function traceResponse(result: ReturnType<typeof appendLearnOSTraceEntry>) {
+  return result.recorded ? { recorded: true, traceId: result.traceId } : { recorded: false };
+}
+
+function recordTrace(ctx: any, studentId: string, draft: LearnOSTraceEntryDraft) {
+  try {
+    return traceResponse(appendLearnOSTraceEntry(ctx, studentId, draft));
+  } catch {
+    // 审计存储故障不能打断教学轮次：录制保持 best-effort。
+    return { recorded: false };
+  }
+}
+
+function summarizeSourceContext(sourceContext: LearnOSTurnSourceContext | null | undefined) {
+  if (!sourceContext) return null;
+  return {
+    sourceIds: Array.isArray(sourceContext.sourceIds) ? sourceContext.sourceIds : [],
+    injected: sourceContext.injected === true,
+    ...(compact((sourceContext as any).skippedReason) ? { skippedReason: compact((sourceContext as any).skippedReason) } : {}),
+    refs: Array.isArray(sourceContext.refs)
+      ? sourceContext.refs.slice(0, 6).map((ref: any) => ({
+        sourceId: compact(ref.sourceId),
+        title: compact(ref.title),
+        ...(compact(ref.chunkId) ? { chunkId: compact(ref.chunkId) } : {}),
+        ...(compact(ref.locator) ? { locator: compact(ref.locator) } : {}),
+        ...(compact(ref.excerpt) ? { excerpt: compact(ref.excerpt) } : {}),
+      })).filter((ref: any) => ref.sourceId || ref.title)
+      : [],
+  };
+}
+
+function buildTurnInput(
+  studentId: string,
+  body: Record<string, any>,
+  resourceGateMode: ResourceGateMode,
+  sourceContext?: LearnOSTurnSourceContext | null,
+): LearnOSTurnInput {
+  return {
+    studentId,
+    message: compact(body.message || body.learningSignal),
+    topic: compact(body.topic),
+    resourceGateMode,
+    repeatedConfusionCount: asCount(body.repeatedConfusionCount),
+    recentOfferCount: asCount(body.recentOfferCount),
+    evidenceCount: asCount(body.evidenceCount || 1),
+    userConfirmedProfile: body.userConfirmedProfile === true,
+    explicitResourceRequest: body.explicitResourceRequest === true,
+    practiceFailed: body.practiceFailed === true,
+    pathRequiresResource: body.pathRequiresResource === true,
+    ...(sourceContext !== undefined ? { sourceContext } : {}),
+  };
+}
+
+function primarySpecForTurn(result: ReturnType<typeof runLearnOSTurn>): LearnOSTracePrimarySpecId {
+  return result.offer.allowed ? "resource_offer" : "turn_observation";
+}
+
+function buildReasonChain(result: ReturnType<typeof runLearnOSTurn>, extras: string[] = []) {
+  return [
+    `offer.reasonCode=${result.offer.reasonCode}`,
+    `profileWrite.status=${result.profileWrite.status}`,
+    `profileWrite.reason=${result.profileWrite.reason}`,
+    `stateEvent.type=${result.stateEvent.type}`,
+    `stateEvent.level=${result.stateEvent.level}`,
+    ...result.stateEvent.reasons.map((reason) => `stateEvent.reason=${reason}`),
+    ...extras,
+  ].filter(Boolean);
+}
+
+function buildTraceDraft(input: {
+  route: "turn" | "resource_choice";
+  turnInput: LearnOSTurnInput;
+  result: ReturnType<typeof runLearnOSTurn>;
+  primarySpecId?: LearnOSTracePrimarySpecId;
+  involvedSpecIds?: string[];
+  inputExtras?: Record<string, any>;
+  decisionExtras?: Record<string, any>;
+  reasonExtras?: string[];
+  sourceContext?: LearnOSTurnSourceContext | null;
+}): LearnOSTraceEntryDraft {
+  const sourceContext = summarizeSourceContext(input.sourceContext ?? input.turnInput.sourceContext ?? null);
+  const primarySpecId = input.primarySpecId || primarySpecForTurn(input.result);
+  return {
+    route: input.route,
+    primarySpecId,
+    involvedSpecIds: uniqueStrings([
+      "turn_observation",
+      "profile_candidate",
+      ...(input.result.offer.allowed ? ["resource_offer"] : []),
+      ...(input.result.probe ? ["misconception_probe"] : []),
+      primarySpecId,
+      ...(input.involvedSpecIds || []),
+    ]),
+    inputSnapshot: {
+      ...input.turnInput,
+      sourceContext,
+      ...(input.inputExtras || {}),
+    },
+    decisionSnapshot: {
+      observation: input.result.observation,
+      profileWrite: input.result.profileWrite,
+      offer: input.result.offer,
+      stateEvent: input.result.stateEvent,
+      ...(input.result.probe ? { probe: input.result.probe } : {}),
+      ...(input.decisionExtras || {}),
+    },
+    reasonChain: buildReasonChain(input.result, input.reasonExtras),
+    handoff: deriveHandoffEdges({
+      route: input.route,
+      offer: input.result.offer,
+      practiceFailed: input.turnInput.practiceFailed === true,
+      probe: input.result.probe,
+      profileWrite: input.result.profileWrite,
+      review: input.decisionExtras?.review,
+    }),
+    sourceContext,
+  };
+}
+
 function buildSourceContextText(refs: LearnOSSourceRef[]) {
   return refs.slice(0, 6).map((ref, index) => [
     `[${index + 1}] ${ref.title}${ref.locator ? ` (${ref.locator})` : ""}`,
@@ -228,6 +359,18 @@ export default function registerLearnOSRoutes(app: any, _ctx: any) {
     });
   });
 
+  app.get("/learnos/trace", (c: any) => {
+    const parsed = requireStudentId(c, c.req.query("studentId"));
+    if (!parsed.ok) return parsed.error;
+    const trace = readLearnOSTraceEntries(_ctx, parsed.studentId, { limit: asLimit(c.req.query("limit")) });
+    return c.json({
+      ok: true,
+      studentId: parsed.studentId,
+      total: trace.total,
+      entries: trace.entries,
+    });
+  });
+
   app.post("/learnos/turn", async (c: any) => {
     const body = await readBody(c);
     const parsed = requireStudentId(c, body.studentId);
@@ -240,21 +383,15 @@ export default function registerLearnOSRoutes(app: any, _ctx: any) {
     } catch (error: any) {
       return c.json({ ok: false, error: error?.message || "invalid sources" }, 400);
     }
-    const result = runLearnOSTurn({
-      studentId: parsed.studentId,
-      message: compact(body.message || body.learningSignal),
-      topic: compact(body.topic),
-      resourceGateMode: resourceGateMode.value,
-      repeatedConfusionCount: asCount(body.repeatedConfusionCount),
-      recentOfferCount: asCount(body.recentOfferCount),
-      evidenceCount: asCount(body.evidenceCount || 1),
-      userConfirmedProfile: body.userConfirmedProfile === true,
-      explicitResourceRequest: body.explicitResourceRequest === true,
-      practiceFailed: body.practiceFailed === true,
-      pathRequiresResource: body.pathRequiresResource === true,
+    const turnInput = buildTurnInput(parsed.studentId, body, resourceGateMode.value, sourceContext);
+    const result = runLearnOSTurn(turnInput);
+    const trace = recordTrace(_ctx, parsed.studentId, buildTraceDraft({
+      route: "turn",
+      turnInput,
+      result,
       sourceContext,
-    });
-    return c.json({ ok: true, studentId: parsed.studentId, result });
+    }));
+    return c.json({ ok: true, studentId: parsed.studentId, result, trace });
   });
 
   app.post("/learnos/review", async (c: any) => {
@@ -279,6 +416,20 @@ export default function registerLearnOSRoutes(app: any, _ctx: any) {
     return c.json({ ok: true, review });
   });
 
+  app.post("/learnos/replay", async (c: any) => {
+    const body = await readBody(c);
+    const parsed = requireStudentId(c, body.studentId);
+    if (!parsed.ok) return parsed.error;
+    const trace = readLearnOSTraceEntries(_ctx, parsed.studentId, { limit: asLimit(body.limit) });
+    const replay = replayLearnOSTraces(trace.entries);
+    return c.json({
+      ok: true,
+      studentId: parsed.studentId,
+      summary: replay.summary,
+      rounds: replay.rounds,
+    });
+  });
+
   app.post("/learnos/resource-choice", async (c: any) => {
     const body = await readBody(c);
     const parsed = requireStudentId(c, body.studentId);
@@ -292,19 +443,8 @@ export default function registerLearnOSRoutes(app: any, _ctx: any) {
     const overloadRisk = parseRisk(c, body.overloadRisk, "overloadRisk");
     if ("error" in overloadRisk) return overloadRisk.error;
     const choiceId = compact(body.choiceId);
-    const turn = runLearnOSTurn({
-      studentId: parsed.studentId,
-      message: compact(body.message || body.learningSignal),
-      topic: compact(body.topic),
-      resourceGateMode: resourceGateMode.value,
-      repeatedConfusionCount: asCount(body.repeatedConfusionCount),
-      recentOfferCount: asCount(body.recentOfferCount),
-      evidenceCount: asCount(body.evidenceCount || 1),
-      userConfirmedProfile: body.userConfirmedProfile === true,
-      explicitResourceRequest: body.explicitResourceRequest === true,
-      practiceFailed: body.practiceFailed === true,
-      pathRequiresResource: body.pathRequiresResource === true,
-    });
+    const turnInput = buildTurnInput(parsed.studentId, body, resourceGateMode.value);
+    const turn = runLearnOSTurn(turnInput);
 
     if (!turn.offer.allowed || !hasChoice(turn.offer.choices, choiceId)) {
       return c.json({
@@ -316,15 +456,26 @@ export default function registerLearnOSRoutes(app: any, _ctx: any) {
     }
 
     if (choiceId === "continue_dialogue") {
+      const result = {
+        action: "continue_dialogue",
+        collaborationSummary: "辅导智能体继续追问当前卡点，不生成额外资源。",
+        writeBoundary: "不生成资源，不写入稳定画像；仅保留本轮学习观察。",
+      };
+      const trace = recordTrace(_ctx, parsed.studentId, buildTraceDraft({
+        route: "resource_choice",
+        turnInput,
+        result: turn,
+        primarySpecId: "resource_offer",
+        inputExtras: { choiceId },
+        decisionExtras: { writeBoundary: result.writeBoundary },
+        reasonExtras: [`writeBoundary=${result.writeBoundary}`],
+      }));
       return c.json({
         ok: true,
         studentId: parsed.studentId,
         generated: false,
-        result: {
-          action: "continue_dialogue",
-          collaborationSummary: "辅导智能体继续追问当前卡点，不生成额外资源。",
-          writeBoundary: "不生成资源，不写入稳定画像；仅保留本轮学习观察。",
-        },
+        trace,
+        result,
       });
     }
 
@@ -345,19 +496,47 @@ export default function registerLearnOSRoutes(app: any, _ctx: any) {
       hallucinationRisk: hallucinationRisk.value,
       overloadRisk: overloadRisk.value,
     });
+    const writeBoundary = review.status === "pass"
+      ? "可以挂到学习会话；画像与路径写入仍需独立证据。"
+      : "先进入审查抽屉，不挂到学习会话。";
+    const trace = recordTrace(_ctx, parsed.studentId, buildTraceDraft({
+      route: "resource_choice",
+      turnInput,
+      result: turn,
+      primarySpecId: "resource_generation",
+      involvedSpecIds: ["resource_generation", "adversarial_review"],
+      inputExtras: {
+        choiceId,
+        reviewInput: {
+          hasCourseSource,
+          matchesLearnerProfile: body.matchesLearnerProfile !== false,
+          difficulty: difficulty.value,
+          hallucinationRisk: hallucinationRisk.value,
+          overloadRisk: overloadRisk.value,
+          sourceRefs,
+        },
+      },
+      decisionExtras: {
+        review,
+        writeBoundary,
+      },
+      reasonExtras: [
+        `review.status=${review.status}`,
+        `writeBoundary=${writeBoundary}`,
+      ],
+    }));
 
     return c.json({
       ok: true,
       studentId: parsed.studentId,
       generated: true,
+      trace,
       result: {
         action: choiceId,
         resource: resourceWithSources,
         review,
         collaborationSummary: collaborationForChoice(choiceId),
-        writeBoundary: review.status === "pass"
-          ? "可以挂到学习会话；画像与路径写入仍需独立证据。"
-          : "先进入审查抽屉，不挂到学习会话。",
+        writeBoundary,
       },
     });
   });

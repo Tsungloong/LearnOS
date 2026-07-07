@@ -34,6 +34,40 @@ describe("LearnOS event projection and review", () => {
       },
     });
     expect(projection.resourceOffer.choices).toHaveLength(3);
+    expect(projection.probe).toEqual({ visible: false, text: "" });
+  });
+
+  it("projects misconception probes without changing the existing projection shape", () => {
+    const projection = projectTeachingTurn({
+      observation: { text: "学生练习失败。", source: "rule", confidence: 0.72 },
+      offer: {
+        allowed: false,
+        reasonCode: "insufficient_signal",
+        summary: "继续观察。",
+        choices: [],
+      },
+      probe: {
+        specId: "misconception_probe",
+        prompt: "请回看刚才的解题过程，指出你认为哪一步开始偏离；只描述判断依据，不需要马上修正。",
+        confidence: 0.66,
+      },
+    });
+
+    expect(projection).toMatchObject({
+      bubble: {
+        tone: "calm",
+      },
+      resourceOffer: {
+        visible: false,
+      },
+      collaboration: {
+        text: expect.any(String),
+      },
+      probe: {
+        visible: true,
+        text: "请回看刚才的解题过程，指出你认为哪一步开始偏离；只描述判断依据，不需要马上修正。",
+      },
+    });
   });
 
   it("rejects resource candidates without course source or learner fit", () => {
@@ -117,5 +151,43 @@ describe("LearnOS dynamic teaching loop", () => {
       type: "resource_gate_suggested",
       level: "suggest",
     });
+  });
+
+  it("adds a misconception probe only when practice failed", () => {
+    const failed = runLearnOSTurn({
+      studentId: "self",
+      message: "我这道练习做错了。",
+      topic: "递归出口",
+      resourceGateMode: "strict_review",
+      repeatedConfusionCount: 0,
+      recentOfferCount: 0,
+      evidenceCount: 2,
+      userConfirmedProfile: false,
+      practiceFailed: true,
+    });
+    const normal = runLearnOSTurn({
+      studentId: "self",
+      message: "我在继续学习递归。",
+      topic: "递归出口",
+      resourceGateMode: "strict_review",
+      repeatedConfusionCount: 0,
+      recentOfferCount: 0,
+      evidenceCount: 2,
+      userConfirmedProfile: false,
+      practiceFailed: false,
+    });
+
+    expect(failed.probe).toMatchObject({
+      specId: "misconception_probe",
+      confidence: expect.any(Number),
+    });
+    expect(failed.probe?.prompt).toContain("哪一步");
+    expect(failed.probe?.prompt).not.toMatch(/答案|直接给/);
+    expect(failed.projection.probe).toMatchObject({
+      visible: true,
+      text: failed.probe?.prompt,
+    });
+    expect(normal.probe).toBeNull();
+    expect(normal.projection.probe).toEqual({ visible: false, text: "" });
   });
 });

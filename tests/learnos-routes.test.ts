@@ -307,3 +307,142 @@ describe("LearnOS sources in turn routes", () => {
     }
   });
 });
+
+describe("LearnOS trace and replay routes", () => {
+  it("records three turn traces and replays them with zero drift", async () => {
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "learnos-trace-routes-"));
+    const app = new Hono();
+    registerLearnOSRoutes(app, { pluginId: "education-core", dataDir });
+
+    async function turn(body: Record<string, any>) {
+      const res = await app.request("http://plugin/learnos/turn", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          studentId: "self",
+          message: "I am learning Transformer QKV.",
+          topic: "Transformer QKV",
+          resourceGateMode: "strict_review",
+          repeatedConfusionCount: 0,
+          recentOfferCount: 0,
+          evidenceCount: 1,
+          ...body,
+        }),
+      });
+      expect(res.status).toBe(200);
+      return res.json();
+    }
+
+    try {
+      const first = await turn({});
+      const second = await turn({ repeatedConfusionCount: 2, evidenceCount: 2 });
+      const third = await turn({ explicitResourceRequest: true, evidenceCount: 2 });
+
+      expect([first.trace, second.trace, third.trace]).toEqual([
+        expect.objectContaining({ recorded: true, traceId: expect.stringMatching(/^ltr-/) }),
+        expect.objectContaining({ recorded: true, traceId: expect.stringMatching(/^ltr-/) }),
+        expect.objectContaining({ recorded: true, traceId: expect.stringMatching(/^ltr-/) }),
+      ]);
+
+      const traceRes = await app.request("http://plugin/learnos/trace?studentId=self&limit=10");
+      const trace = await traceRes.json();
+      expect(traceRes.status).toBe(200);
+      expect(trace.total).toBe(3);
+      expect(trace.entries).toHaveLength(3);
+      expect(trace.entries.map((entry: any) => entry.reasonChain[0])).toEqual([
+        "offer.reasonCode=insufficient_signal",
+        "offer.reasonCode=repeated_confusion",
+        "offer.reasonCode=explicit_request",
+      ]);
+
+      const replayRes = await app.request("http://plugin/learnos/replay", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ studentId: "self", limit: 10 }),
+      });
+      const replay = await replayRes.json();
+      expect(replayRes.status).toBe(200);
+      expect(replay.summary).toMatchObject({
+        total: 3,
+        drifted: 0,
+        driftRate: 0,
+      });
+      expect(replay.rounds).toHaveLength(3);
+      expect(replay.rounds.every((round: any) => round.diff.changed === false)).toBe(true);
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("degrades trace recording to recorded false when ctx has no dataDir", async () => {
+    const app = new Hono();
+    registerLearnOSRoutes(app, { pluginId: "education-core" });
+
+    const res = await app.request("http://plugin/learnos/turn", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        studentId: "self",
+        message: "I am learning Transformer QKV.",
+        topic: "Transformer QKV",
+        resourceGateMode: "strict_review",
+        repeatedConfusionCount: 0,
+        recentOfferCount: 0,
+        evidenceCount: 1,
+      }),
+    });
+    const data = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(data.trace).toEqual({ recorded: false });
+  });
+
+  it("records misconception probes and handoff edges for failed practice turns", async () => {
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "learnos-probe-routes-"));
+    const app = new Hono();
+    registerLearnOSRoutes(app, { pluginId: "education-core", dataDir });
+
+    try {
+      const res = await app.request("http://plugin/learnos/turn", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          studentId: "self",
+          message: "我这道练习失败了。",
+          topic: "递归出口",
+          resourceGateMode: "strict_review",
+          repeatedConfusionCount: 0,
+          recentOfferCount: 0,
+          evidenceCount: 2,
+          practiceFailed: true,
+        }),
+      });
+      const data = await res.json();
+      expect(res.status).toBe(200);
+      expect(data.result.probe).toMatchObject({
+        specId: "misconception_probe",
+        confidence: expect.any(Number),
+      });
+      expect(data.trace).toMatchObject({ recorded: true });
+
+      const traceRes = await app.request("http://plugin/learnos/trace?studentId=self&limit=1");
+      const trace = await traceRes.json();
+      expect(trace.entries).toHaveLength(1);
+      expect(trace.entries[0].involvedSpecIds).toContain("misconception_probe");
+      expect(trace.entries[0].decisionSnapshot.probe).toMatchObject({
+        specId: "misconception_probe",
+      });
+      expect(trace.entries[0].handoff).toEqual(expect.arrayContaining([
+        { from: "assessment", to: "misconception_probe", reason: "练习失败进入错因探测" },
+      ]));
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+});

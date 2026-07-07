@@ -1,7 +1,7 @@
 import { projectTeachingTurn } from "./event-projection.ts";
 import { decideProfileWrite, decideResourceOffer, type ResourceGateMode } from "./policy-gate.ts";
 import { buildTurnStateEvent } from "./state-writer.ts";
-import type { LearnOSTurnSourceContext, TeachingObservation } from "./types.ts";
+import type { LearnOSTurnSourceContext, MisconceptionProbe, TeachingObservation } from "./types.ts";
 
 export interface LearnOSTurnInput {
   studentId: string;
@@ -36,6 +36,18 @@ export function buildObservation(input: Pick<LearnOSTurnInput, "message" | "topi
   };
 }
 
+function buildMisconceptionProbe(input: LearnOSTurnInput): MisconceptionProbe | null {
+  if (input.practiceFailed !== true) return null;
+  const topic = input.topic?.trim();
+  return {
+    specId: "misconception_probe",
+    prompt: topic
+      ? `请回看刚才关于「${topic}」的解题过程，指出你认为哪一步开始偏离；只描述判断依据，不需要马上修正。`
+      : "请回看刚才的解题过程，指出你认为哪一步开始偏离；只描述判断依据，不需要马上修正。",
+    confidence: 0.66,
+  };
+}
+
 export function runLearnOSTurn(input: LearnOSTurnInput) {
   const observation = buildObservation(input);
   const profileWrite = decideProfileWrite({
@@ -51,10 +63,12 @@ export function runLearnOSTurn(input: LearnOSTurnInput) {
     pathRequiresResource: input.pathRequiresResource === true,
     recentOfferCount: input.recentOfferCount,
   });
+  const probe = buildMisconceptionProbe(input);
   const projection = projectTeachingTurn({
     observation,
     offer,
     collaborationSummary: "本轮暂未调用多智能体资源生成。",
+    probe,
   });
   const stateEvent = buildTurnStateEvent({
     studentId: input.studentId,
@@ -68,6 +82,7 @@ export function runLearnOSTurn(input: LearnOSTurnInput) {
     profileWrite,
     offer,
     projection,
+    probe,
     stateEvent,
     workflowRequest: null,
     sourceContext: input.sourceContext ?? null,

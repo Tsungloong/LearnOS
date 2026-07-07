@@ -8,7 +8,8 @@ export type TeachingSpecId =
   | "resource_generation"
   | "adversarial_review"
   | "assessment_update"
-  | "path_adjustment";
+  | "path_adjustment"
+  | "misconception_probe";
 
 export type FrontendProjection =
   | "bubble_observation"
@@ -17,7 +18,8 @@ export type FrontendProjection =
   | "resource_card"
   | "review_drawer"
   | "assessment_panel"
-  | "path_panel";
+  | "path_panel"
+  | "probe_prompt";
 
 export type EvidenceStatus = "candidate" | "confirmed" | "stable";
 
@@ -62,5 +64,11 @@ export interface ResourceOfferDecision {
 export interface TeachingObservation {
   text: string;
   source: "rule" | "model" | "fallback";
+  confidence: number;
+}
+
+export interface MisconceptionProbe {
+  specId: "misconception_probe";
+  prompt: string;
   confidence: number;
 }
