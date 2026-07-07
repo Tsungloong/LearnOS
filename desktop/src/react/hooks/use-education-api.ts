@@ -64,20 +64,20 @@ export const educationApi = {
       `/profile?studentId=${encodeURIComponent(studentId)}`,
     ),
   fetchPaths: (studentId = 'self') =>
-    eduGet<{ studentId: string; paths?: unknown[] }>(
+    eduGet<{ studentId: string; items?: unknown[] }>(
       `/paths?studentId=${encodeURIComponent(studentId)}`,
     ),
   fetchAssessments: (studentId = 'self') =>
-    eduGet<{ studentId: string; assessments?: unknown[] }>(
+    eduGet<{ studentId: string; items?: unknown[] }>(
       `/assessments?studentId=${encodeURIComponent(studentId)}`,
     ),
   fetchResourcePacks: (studentId = 'self') =>
-    eduGet<{ studentId: string; resourcePacks?: unknown[] }>(
+    eduGet<{ studentId: string; items?: unknown[] }>(
       `/resource-packs?studentId=${encodeURIComponent(studentId)}`,
     ),
   fetchSidecar: () => eduGet<Record<string, unknown>>('/sidecar'),
   fetchReflection: () => eduGet<Record<string, unknown>>('/reflection'),
-  fetchCourseWorkspace: () => eduGet<Record<string, unknown>>('/course-workspace'),
+  fetchCourseWorkspace: () => eduGet<Record<string, unknown>>('/course-workspace/courses'),
   generateStudioCard: (req: { kind: 'quiz' | 'analogy' | 'practical'; sourceIds: LearnOSSourceId[]; noteIds?: string[]; notes?: Array<{ noteId: string; title: string; content: string }> }) =>
     eduPost<{ ok: boolean; card?: { title: string; content: string; mermaid?: string }; error?: string; message?: string }>(
       '/studio-card',
@@ -208,10 +208,11 @@ export function useEducationData(studentId = 'self') {
         setLearningProfile({ studentId, ...(profileRes.value.profile as object) });
       }
       if (pathsRes.status === 'fulfilled') {
-        setLearningPaths(pathsRes.value.paths ?? []);
+        setLearningPaths(pathsRes.value.items ?? []);
       }
       if (sidecarRes.status === 'fulfilled') {
-        const observations = (sidecarRes.value as { observations?: unknown[] }).observations;
+        const state = (sidecarRes.value as { state?: { events?: unknown[] } }).state;
+        const observations = state?.events;
         setSidecarObservations(
           Array.isArray(observations) ? (observations as import('../stores/education-slice').SidecarObservation[]) : [],
         );
@@ -227,7 +228,7 @@ export function useEducationData(studentId = 'self') {
         useStore.getState().setArtifacts(artifactsRes.value.items ?? []);
       }
       if (assessmentsRes.status === 'fulfilled') {
-        useStore.getState().setAssessments(assessmentsRes.value.assessments ?? []);
+        useStore.getState().setAssessments(assessmentsRes.value.items ?? []);
       }
       if (courseWorkspaceRes.status === 'fulfilled') {
         useStore.getState().setCourseWorkspace(courseWorkspaceRes.value);
@@ -238,7 +239,7 @@ export function useEducationData(studentId = 'self') {
       );
       setEducationFetchState(
         failures.length === 6 ? 'error' : 'ready',
-        failures.length === 6 ? String((failures[0] as PromiseRejectedResult).reason) : null,
+        failures.length > 0 ? String((failures[0] as PromiseRejectedResult).reason) : null,
       );
     } catch (error) {
       setEducationFetchState('error', error instanceof Error ? error.message : String(error));
