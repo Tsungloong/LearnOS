@@ -252,6 +252,7 @@ export default function registerEducationPage(app: any, ctx: any) {
         <button class="education-tab" data-education-nav="education-panel-resource-packs" aria-current="false">资源建议</button>
         <button class="education-tab" data-education-nav="education-panel-events" aria-current="false">事件流</button>
         <button class="education-tab" data-education-nav="education-panel-trace" aria-current="false">教学轨迹</button>
+        <button class="education-tab" data-education-nav="education-panel-course-builder" aria-current="false">课程构建</button>
         <button class="education-tab" data-education-nav="education-panel-memory" aria-current="false">记忆管理</button>
       </nav>
 
@@ -316,6 +317,17 @@ export default function registerEducationPage(app: any, ctx: any) {
           </div>
           <div id="learnos-replay-summary"></div>
           <div id="learnos-teaching-trace-section" class="education-loading">正在加载教学轨迹...</div>
+        </article>
+
+        <article id="education-panel-course-builder" class="education-panel" data-education-endpoint="${escapeAttr(base + "/course-workspace/courses")}">
+          <div class="education-panel__header">
+            <div>
+              <h2 class="education-panel__title">课程构建</h2>
+              <p class="education-panel__hint">创建课程、生成构建草稿、逐项审查后发布。</p>
+            </div>
+            <button type="button" class="education-button" id="learnos-course-builder-refresh">刷新课程</button>
+          </div>
+          <div id="learnos-course-builder-section" class="education-loading">正在加载课程列表...</div>
         </article>
 
         <article id="education-panel-memory" class="education-panel" data-education-endpoint="${escapeAttr(base + "/memory")}">

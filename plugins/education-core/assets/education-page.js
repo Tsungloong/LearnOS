@@ -1634,6 +1634,385 @@
     }
   }
 
+  const COURSE_STATUS_LABELS = {
+    draft: "草稿",
+    in_review: "审查中",
+    published: "已发布",
+  };
+
+  function courseStatusChip(status) {
+    const key = compact(status, "draft");
+    const label = COURSE_STATUS_LABELS[key] || COURSE_STATUS_LABELS.draft;
+    if (key === "published") {
+      return '<span class="education-status education-status--ready" data-course-status="true">' + escapeHtml(label) + "</span>";
+    }
+    if (key === "in_review") {
+      return '<span class="education-status education-status--pending" data-course-status="true">' + escapeHtml(label) + "</span>";
+    }
+    return '<span class="education-badge" data-course-status="true">' + escapeHtml(label) + "</span>";
+  }
+
+  const COURSE_BUILDER_DEMO_SEED = {
+    manifest: {
+      courseId: "ai-intro-builder-demo",
+      title: "人工智能导论（示例）",
+      discipline: "计算机与人工智能",
+      chapters: [
+        { id: "01-foundations", title: "智能体基础", objectives: ["理解智能体与环境的边界"], prerequisites: [] },
+        { id: "02-representation", title: "知识表示与特征", objectives: ["比较不同知识表示方式"], prerequisites: [] },
+      ],
+    },
+    files: [
+      { path: "chapters/01-foundations/jian.md", content: "# 笔记\n学生容易混淆智能体、环境和任务边界。" },
+      { path: "chapters/01-foundations/lecture.md", content: "# 智能体讲义\n智能体需要感知环境并选择动作。" },
+      { path: "chapters/02-representation/jian.md", content: "# 笔记\n知识表示会影响推理和学习效果。" },
+      { path: "chapters/02-representation/lecture.md", content: "# 知识表示讲义\n符号、向量和特征工程都是常见表示方式。" },
+      { path: "chapters/02-representation/exercises.md", content: "# 表示练习\n比较两种知识表示对推理任务的影响。" },
+    ],
+  };
+
+  let courseBuilderView = { mode: "list", courseId: null };
+  let latestCourseList = [];
+
+  function renderCourseCreateForm() {
+    return [
+      '<form class="learnos-controls__form" data-course-create-form="true">',
+      '<label>课程标题<input type="text" name="courseTitle" placeholder="例如：人工智能导论" /></label>',
+      '<label>学科<input type="text" name="courseDiscipline" placeholder="例如：计算机与人工智能" /></label>',
+      '<div class="learnos-controls__actions">',
+      '<button type="submit" class="education-button">创建课程</button>',
+      '<button type="button" class="education-button" data-course-action="create-demo">用示例课程快速创建</button>',
+      "</div>",
+      "</form>",
+    ].join("");
+  }
+
+  function renderCourseBuilderList(payload) {
+    const courses = Array.isArray(payload && payload.courses) ? payload.courses : [];
+    const stored = payload && payload.stored === true;
+    const cards = courses.map((course) => {
+      const courseId = compact(course && course.courseId, "");
+      return [
+        '<article class="education-event" data-course-card="true">',
+        '<div class="education-event__head">',
+        '<span class="education-event__type">' + escapeHtml(compact(course && course.title, "未命名课程")) + "</span>",
+        courseStatusChip(course && course.status),
+        '<span class="education-badge">' + escapeHtml(String(Number(course && course.fileCount) || 0)) + " 份资料</span>",
+        "</div>",
+        '<div class="learnos-controls__actions">',
+        '<button type="button" class="education-button" data-course-action="detail" data-course-id="' + escapeHtml(courseId) + '">查看详情</button>',
+        "</div>",
+        "</article>",
+      ].join("");
+    }).join("");
+    return [
+      stored ? "" : '<p class="education-panel__hint">当前环境没有可写的数据目录，课程不会被保存。</p>',
+      renderCourseCreateForm(),
+      courses.length
+        ? '<div class="education-event-list">' + cards + "</div>"
+        : renderEmpty("还没有课程。", "先创建课程，再生成构建草稿并逐项审查。"),
+    ].join("");
+  }
+
+  const COURSE_QUALITY_LABELS = {
+    pass: "通过",
+    partial: "部分达标",
+    revise: "需修改",
+  };
+
+  const COURSE_TEACHER_DECISION_LABELS = {
+    pending: "待审查",
+    approve: "已通过",
+    revise: "已退回",
+  };
+
+  const COURSE_ACTION_ERROR_LABELS = {
+    course_published: "课程已发布，不能再修改。",
+    build_not_ready: "还有未通过的草稿项，暂时不能发布。",
+    stale_build: "这份草稿已被更新的构建取代，请刷新后重试。",
+    invalid_course_state: "请先生成构建草稿，再进行发布。",
+    invalid_decision: "无效的审查决定。",
+    build_not_found: "找不到对应的构建草稿。",
+    item_not_found: "找不到对应的草稿项。",
+    course_not_found: "找不到对应的课程。",
+  };
+
+  function courseActionErrorText(error) {
+    const message = error && error.message ? error.message : String(error);
+    const codes = Object.keys(COURSE_ACTION_ERROR_LABELS);
+    for (let i = 0; i < codes.length; i += 1) {
+      if (message.indexOf(codes[i]) !== -1) return COURSE_ACTION_ERROR_LABELS[codes[i]];
+    }
+    return message;
+  }
+
+  function courseQualityChip(status) {
+    const key = compact(status, "");
+    const label = COURSE_QUALITY_LABELS[key];
+    if (!label) return "";
+    const tone = key === "pass" ? "ready" : key === "revise" ? "failed" : "pending";
+    return '<span class="education-status education-status--' + tone + '" data-course-quality="true">' + escapeHtml(label) + "</span>";
+  }
+
+  function courseTeacherDecisionChip(decision) {
+    const key = compact(decision, "pending");
+    const label = COURSE_TEACHER_DECISION_LABELS[key] || COURSE_TEACHER_DECISION_LABELS.pending;
+    if (key === "approve") {
+      return '<span class="education-status education-status--ready" data-course-decision="true">' + escapeHtml(label) + "</span>";
+    }
+    if (key === "revise") {
+      return '<span class="education-status education-status--failed" data-course-decision="true">' + escapeHtml(label) + "</span>";
+    }
+    return '<span class="education-badge" data-course-decision="true">' + escapeHtml(label) + "</span>";
+  }
+
+  const COURSE_DRAFT_SECTION_LABELS = {
+    goal: "学习目标",
+    sourceExcerpts: "来源摘录",
+    teachingMoves: "教学动作",
+    checkQuestion: "检查题",
+  };
+
+  function renderCourseDraftMaterial(material) {
+    if (!material) return "";
+    if (typeof material === "string") {
+      return '<p class="education-event__summary">' + escapeHtml(material) + "</p>";
+    }
+    if (typeof material !== "object") return "";
+    const parts = [];
+    Object.keys(COURSE_DRAFT_SECTION_LABELS).forEach((key) => {
+      const value = material[key];
+      if (!value) return;
+      const label = COURSE_DRAFT_SECTION_LABELS[key];
+      if (Array.isArray(value)) {
+        const rows = value.map((entry) => "<li>" + escapeHtml(compact(entry, "")) + "</li>").filter((row) => row !== "<li></li>").join("");
+        if (rows) parts.push("<details class=\"education-audit\"><summary>" + escapeHtml(label) + "</summary><div class=\"education-audit__body\"><ul class=\"education-copy-list\">" + rows + "</ul></div></details>");
+        return;
+      }
+      const text = compact(value, "");
+      if (text) parts.push('<p class="education-event__summary"><span class="education-badge">' + escapeHtml(label) + "</span> " + escapeHtml(text) + "</p>");
+    });
+    return parts.join("");
+  }
+
+  function renderCourseBuildItems(course, build, chapterTitles) {
+    const items = Array.isArray(build && build.items) ? build.items : [];
+    if (!items.length) {
+      return renderEmpty("这次构建没有生成草稿项。", "课程材料不足时，构建可能没有可展示的内容。");
+    }
+    const published = course && course.status === "published";
+    const groups = {};
+    const order = [];
+    items.forEach((item) => {
+      const chapterId = compact(item && item.chapterId, "");
+      if (!groups[chapterId]) {
+        groups[chapterId] = [];
+        order.push(chapterId);
+      }
+      groups[chapterId].push(item);
+    });
+    return order.map((chapterId) => {
+      const rows = groups[chapterId].map((item) => {
+        const quality = item && item.qualityReview ? item.qualityReview : {};
+        const teacher = item && item.teacherReview ? item.teacherReview : {};
+        const reasons = Array.isArray(quality.reasons) ? quality.reasons : [];
+        const refs = Array.isArray(item && item.sourceRefs) ? item.sourceRefs : [];
+        const decision = compact(teacher.decision, "pending");
+        return [
+          '<article class="education-event" data-course-build-item="true">',
+          '<div class="education-event__head">',
+          '<span class="education-event__type">' + escapeHtml(compact(item && item.title, "未命名草稿")) + "</span>",
+          courseQualityChip(quality.status),
+          courseTeacherDecisionChip(decision),
+          "</div>",
+          item && item.objective ? '<p class="education-event__summary">' + escapeHtml(compact(item.objective, "")) + "</p>" : "",
+          renderCourseDraftMaterial(item && item.draftMaterial),
+          refs.length
+            ? '<div class="learnos-course-source-strip">' + refs.map((ref) => "<span>" + escapeHtml(displayCourseFileKind(ref && ref.kind)) + " · " + escapeHtml(ref && ref.kind === "note" ? "课程笔记" : compact(ref && ref.title, "课程来源")) + "</span>").join("") + "</div>"
+            : "",
+          reasons.length
+            ? '<details class="education-audit"><summary>查看质量审查依据</summary><div class="education-audit__body"><ul class="education-copy-list">' + reasons.map((reason) => "<li>" + escapeHtml(compact(reason, "")) + "</li>").join("") + "</ul></div></details>"
+            : "",
+          !published
+            ? [
+              '<div class="learnos-controls__actions">',
+              '<button type="button" class="education-button" data-course-action="review-approve" data-item-id="' + escapeHtml(compact(item && item.itemId, "")) + '"' + (decision === "approve" ? " disabled" : "") + ">通过</button>",
+              '<button type="button" class="education-button" data-course-action="review-revise" data-item-id="' + escapeHtml(compact(item && item.itemId, "")) + '"' + (decision === "revise" ? " disabled" : "") + ">退回</button>",
+              "</div>",
+            ].join("")
+            : "",
+          "</article>",
+        ].join("");
+      }).join("");
+      const chapterTitle = chapterTitles[chapterId] || "未分组章节";
+      return '<section class="learnos-course-chapter" data-course-build-chapter="true"><h3>' + escapeHtml(chapterTitle) + "</h3>" + rows + "</section>";
+    }).join("");
+  }
+
+  function renderCourseBuilderDetail(payload, build) {
+    const course = payload && payload.course ? payload.course : {};
+    const index = payload && payload.index ? payload.index : {};
+    const coverage = index && index.coverage ? index.coverage : {};
+    const chapters = Array.isArray(index && index.chapters) ? index.chapters : [];
+    const manifest = course && course.manifest ? course.manifest : {};
+    const published = course && course.status === "published";
+    const chapterTitles = {};
+    chapters.forEach((chapter) => {
+      const id = compact(chapter && chapter.chapter && chapter.chapter.id, "");
+      if (id) chapterTitles[id] = compact(chapter.chapter.title, "未命名章节");
+    });
+    const items = Array.isArray(build && build.items) ? build.items : [];
+    const approved = items.filter((item) => item && item.teacherReview && item.teacherReview.decision === "approve").length;
+    const publishReady = items.length > 0 && approved === items.length;
+    return [
+      '<div class="learnos-controls__actions">',
+      '<button type="button" class="education-button" data-course-action="back">返回课程列表</button>',
+      !published ? '<button type="button" class="education-button" data-course-action="build">' + (build ? "重新生成构建草稿" : "生成构建草稿") + "</button>" : "",
+      build && !published
+        ? '<button type="button" class="education-button" data-course-action="publish"' + (publishReady ? "" : " disabled") + ">发布课程</button>"
+        : "",
+      "</div>",
+      '<div class="education-event__head">',
+      '<span class="education-event__type">' + escapeHtml(compact(manifest.title, "未命名课程")) + "</span>",
+      courseStatusChip(course && course.status),
+      "</div>",
+      '<div class="education-kv education-kv--wide">',
+      "<strong>资料</strong><span>" + escapeHtml(String(Number(coverage.fileCount) || 0)) + " 份，其中笔记 " + escapeHtml(String(Number(coverage.noteCount) || 0)) + " 条</span>",
+      "<strong>章节</strong><span>" + escapeHtml(String(Number(coverage.chapterCount) || chapters.length || 0)) + " 章</span>",
+      build
+        ? "<strong>草稿审查</strong><span>" + escapeHtml(String(approved)) + " / " + escapeHtml(String(items.length)) + " 项已通过" + (published ? "，课程已发布" : publishReady ? "，可以发布" : "") + "</span>"
+        : "",
+      "</div>",
+      build
+        ? renderCourseBuildItems(course, build, chapterTitles)
+        : [
+          '<div class="learnos-course-chapters">',
+          chapters.map((chapter) => [
+            '<article class="learnos-course-chapter">',
+            '<h3>' + escapeHtml(compact(chapter && chapter.chapter && chapter.chapter.title, "未命名章节")) + "</h3>",
+            '<p>' + escapeHtml(compact(chapter && chapter.noteSummary, "本章还没有笔记摘要。")) + "</p>",
+            "</article>",
+          ].join("")).join(""),
+          "</div>",
+        ].join(""),
+    ].join("");
+  }
+
+  async function loadCourseBuilder(base) {
+    const section = byId("learnos-course-builder-section");
+    if (!section) return;
+    try {
+      if (courseBuilderView.mode === "detail" && courseBuilderView.courseId) {
+        const encodedCourseId = encodeURIComponent(courseBuilderView.courseId);
+        const detail = await fetchJson(apiUrl(base, "/course-workspace/courses/" + encodedCourseId));
+        const currentBuildId = detail && detail.course ? compact(detail.course.currentBuildId, "") : "";
+        let build = null;
+        if (currentBuildId) {
+          build = await fetchJson(apiUrl(base, "/course-workspace/courses/" + encodedCourseId + "/builds/" + encodeURIComponent(currentBuildId)))
+            .then((data) => (data && data.build ? data.build : null))
+            .catch(() => null);
+        }
+        courseBuilderView.buildId = build ? currentBuildId : "";
+        setSection("learnos-course-builder-section", renderCourseBuilderDetail(detail, build));
+        return;
+      }
+      const data = await fetchJson(apiUrl(base, "/course-workspace/courses"));
+      latestCourseList = Array.isArray(data && data.courses) ? data.courses : [];
+      setSection("learnos-course-builder-section", renderCourseBuilderList(data));
+    } catch (error) {
+      const message = error && error.message ? error.message : String(error);
+      setSection("learnos-course-builder-section", renderEmpty("课程列表暂时不可用。", "课程接口返回错误：" + message));
+    }
+  }
+
+  async function createCourseFromPayload(base, payload) {
+    const data = await postJson(apiUrl(base, "/course-workspace/courses"), payload);
+    courseBuilderView = { mode: "list", courseId: null };
+    await loadCourseBuilder(base);
+    return data;
+  }
+
+  function bindCourseBuilderActions(base) {
+    const panel = byId("education-panel-course-builder");
+    if (!panel || panel.dataset.learnosBound === "true") return;
+    panel.dataset.learnosBound = "true";
+    const refreshButton = byId("learnos-course-builder-refresh");
+    if (refreshButton) {
+      refreshButton.addEventListener("click", () => {
+        courseBuilderView = { mode: "list", courseId: null };
+        loadCourseBuilder(base).catch((error) => {
+          console.warn("LearnOS course builder refresh failed", error);
+        });
+      });
+    }
+    panel.addEventListener("submit", async (event) => {
+      const form = event.target && event.target.closest ? event.target.closest("[data-course-create-form]") : null;
+      if (!form) return;
+      event.preventDefault();
+      const data = new FormData(form);
+      const title = compact(data.get("courseTitle"), "");
+      const discipline = compact(data.get("courseDiscipline"), "");
+      try {
+        await createCourseFromPayload(base, {
+          manifest: {
+            title: title || "未命名课程",
+            ...(discipline ? { discipline } : {}),
+            chapters: [],
+          },
+          files: [],
+        });
+        setActionStatus("课程已创建", "success");
+      } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        setActionStatus("课程创建失败：" + message, "error");
+      }
+    });
+    panel.addEventListener("click", async (event) => {
+      const button = event.target && event.target.closest ? event.target.closest("[data-course-action]") : null;
+      if (!button) return;
+      const action = button.dataset.courseAction;
+      button.disabled = true;
+      try {
+        if (action === "create-demo") {
+          await createCourseFromPayload(base, COURSE_BUILDER_DEMO_SEED);
+          setActionStatus("示例课程已创建", "success");
+        } else if (action === "detail" && button.dataset.courseId) {
+          courseBuilderView = { mode: "detail", courseId: button.dataset.courseId };
+          await loadCourseBuilder(base);
+        } else if (action === "back") {
+          courseBuilderView = { mode: "list", courseId: null };
+          await loadCourseBuilder(base);
+        } else if (action === "build" && courseBuilderView.courseId) {
+          await postJson(apiUrl(base, "/course-workspace/courses/" + encodeURIComponent(courseBuilderView.courseId) + "/build"), {});
+          await loadCourseBuilder(base);
+          setActionStatus("构建草稿已生成，请逐项审查", "success");
+        } else if ((action === "review-approve" || action === "review-revise") && courseBuilderView.courseId && button.dataset.itemId) {
+          const buildId = compact(courseBuilderView.buildId, "");
+          if (!buildId) return;
+          await postJson(
+            apiUrl(base, "/course-workspace/courses/" + encodeURIComponent(courseBuilderView.courseId) + "/builds/" + encodeURIComponent(buildId) + "/items/" + encodeURIComponent(button.dataset.itemId) + "/review"),
+            { decision: action === "review-approve" ? "approve" : "revise" },
+          );
+          await loadCourseBuilder(base);
+          setActionStatus(action === "review-approve" ? "草稿项已通过" : "草稿项已退回", "success");
+        } else if (action === "publish" && courseBuilderView.courseId) {
+          await postJson(apiUrl(base, "/course-workspace/courses/" + encodeURIComponent(courseBuilderView.courseId) + "/publish"), {});
+          await loadCourseBuilder(base);
+          setActionStatus("课程已发布", "success");
+        }
+      } catch (error) {
+        setActionStatus("课程操作失败：" + courseActionErrorText(error), "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
+  async function refreshCourseBuilder(base) {
+    if (!byId("learnos-course-builder-section")) return;
+    await loadCourseBuilder(base);
+  }
+
   if (window.__LEARNOS_TEST_HOOKS__ === true) {
     window.addEventListener("learnos:test-render", () => {
       loadLearnOSTestProjection().catch((error) => {
@@ -1658,6 +2037,14 @@
         console.warn("LearnOS course knowledge render failed", error);
       });
     });
+
+    window.addEventListener("learnos:test-course-builder", () => {
+      const base = pluginBasePath();
+      bindCourseBuilderActions(base);
+      loadCourseBuilder(base).catch((error) => {
+        console.warn("LearnOS course builder render failed", error);
+      });
+    });
   }
 
   async function main() {
@@ -1669,11 +2056,13 @@
     bindSuggestionActions(base);
     bindMemoryActions(base);
     bindTraceActions(base);
+    bindCourseBuilderActions(base);
 
     try {
       await refreshData(base);
       await refreshLearnOSProjection(base);
       await refreshLearnOSCourseKnowledge();
+      await refreshCourseBuilder(base);
       setActionStatus("准备接收信号", "neutral");
     } catch (error) {
       const message = error && error.message ? error.message : String(error);
