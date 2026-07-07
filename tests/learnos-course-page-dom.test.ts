@@ -10,7 +10,14 @@ function okJson(body: any) {
 }
 
 describe("LearnOS course knowledge page", () => {
-  it("wires the real page shell to the course workspace index route", async () => {
+  const courseListJson = {
+    ok: true,
+    stored: true,
+    courses: [{ courseId: "ai-intro", title: "人工智能导论", status: "draft", fileCount: 2, updatedAt: "2026-07-08T00:00:00.000Z" }],
+    meta: { count: 1 },
+  };
+
+  it("wires the real page shell to the stored course detail route", async () => {
     const app = new Hono();
     registerEducationPage(app, { pluginId: "education-core" });
     const res = await app.request("http://plugin/page");
@@ -21,11 +28,11 @@ describe("LearnOS course knowledge page", () => {
       pretendToBeVisual: true,
     });
 
-    (dom.window as any).fetch = vi.fn((url: string, init?: RequestInit) => {
-      if (url.includes("/course-workspace/index")) {
-        expect(init?.method).toBe("POST");
+    (dom.window as any).fetch = vi.fn((url: string) => {
+      if (url.includes("/course-workspace/courses/ai-intro")) {
         return okJson({
           ok: true,
+          course: courseListJson.courses[0],
           index: {
             course: { title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba" },
             coverage: { fileCount: 2, noteCount: 1, chapterCount: 1 },
@@ -39,6 +46,9 @@ describe("LearnOS course knowledge page", () => {
             ],
           },
         });
+      }
+      if (url.includes("/course-workspace/courses")) {
+        return okJson(courseListJson);
       }
       if (url.includes("/learnos/turn")) {
         return okJson({ ok: true, result: { projection: null } });
@@ -59,8 +69,16 @@ describe("LearnOS course knowledge page", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect((dom.window as any).fetch).toHaveBeenCalledWith(
+      expect.stringContaining("/course-workspace/courses/ai-intro"),
+      expect.anything(),
+    );
+    expect((dom.window as any).fetch).not.toHaveBeenCalledWith(
       expect.stringContaining("/course-workspace/index"),
-      expect.objectContaining({ method: "POST" }),
+      expect.anything(),
+    );
+    expect((dom.window as any).fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining("/learnos/turn"),
+      expect.anything(),
     );
     const text = dom.window.document.body.textContent || "";
     expect(text).toContain("\u8bfe\u7a0b\u77e5\u8bc6\u7a7a\u95f4");
@@ -70,7 +88,7 @@ describe("LearnOS course knowledge page", () => {
     expect(text).not.toContain("jian.md");
   });
 
-  it("loads demo course coverage with the second chapter while hiding jian.md", async () => {
+  it("loads stored course coverage with the second chapter while hiding jian.md", async () => {
     const html = `
       <main>
         <section id="learnos-course-workspace"></section>
@@ -81,13 +99,11 @@ describe("LearnOS course knowledge page", () => {
       runScripts: "dangerously",
       pretendToBeVisual: true,
     });
-    const indexBodies: any[] = [];
-
-    (dom.window as any).fetch = vi.fn((url: string, init?: RequestInit) => {
-      if (url.includes("/course-workspace/index")) {
-        indexBodies.push(JSON.parse(String(init?.body || "{}")));
+    (dom.window as any).fetch = vi.fn((url: string) => {
+      if (url.includes("/course-workspace/courses/ai-intro")) {
         return okJson({
           ok: true,
+          course: courseListJson.courses[0],
           index: {
             course: { title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba" },
             coverage: { fileCount: 7, noteCount: 2, chapterCount: 2 },
@@ -115,6 +131,9 @@ describe("LearnOS course knowledge page", () => {
           },
         });
       }
+      if (url.includes("/course-workspace/courses")) {
+        return okJson(courseListJson);
+      }
       return okJson({ ok: true });
     });
 
@@ -123,22 +142,11 @@ describe("LearnOS course knowledge page", () => {
     dom.window.eval(script);
     dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-course-knowledge"));
     await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(indexBodies).toHaveLength(1);
-    expect(indexBodies[0].manifest.chapters).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: "01-foundations" }),
-        expect.objectContaining({ id: "02-representation" }),
-      ]),
-    );
-    expect(indexBodies[0].files.map((file: any) => file.path)).toEqual(
-      expect.arrayContaining([
-        "chapters/01-foundations/jian.md",
-        "chapters/01-foundations/lecture.md",
-        "chapters/02-representation/jian.md",
-        "chapters/02-representation/lecture.md",
-        "chapters/02-representation/exercises.md",
-      ]),
+    expect((dom.window as any).fetch).toHaveBeenCalledWith(
+      expect.stringContaining("/course-workspace/courses/ai-intro"),
+      expect.anything(),
     );
     const text = dom.window.document.body.textContent || "";
     expect(text).toContain("\u77e5\u8bc6\u8868\u793a");
@@ -158,9 +166,10 @@ describe("LearnOS course knowledge page", () => {
     });
 
     (dom.window as any).fetch = vi.fn((url: string) => {
-      if (url.includes("/course-workspace/index")) {
+      if (url.includes("/course-workspace/courses/ai-intro")) {
         return okJson({
           ok: true,
+          course: courseListJson.courses[0],
           index: {
             course: { title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba" },
             coverage: { fileCount: 2, noteCount: 1, chapterCount: 1 },
@@ -178,6 +187,9 @@ describe("LearnOS course knowledge page", () => {
           },
         });
       }
+      if (url.includes("/course-workspace/courses")) {
+        return okJson(courseListJson);
+      }
       return okJson({ ok: true });
     });
 
@@ -185,6 +197,7 @@ describe("LearnOS course knowledge page", () => {
     (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
     dom.window.eval(script);
     dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-course-knowledge"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     const text = dom.window.document.body.textContent || "";
@@ -230,9 +243,10 @@ describe("LearnOS course knowledge page", () => {
     const choiceBodies: any[] = [];
 
     (dom.window as any).fetch = vi.fn((url: string, init?: RequestInit) => {
-      if (url.includes("/course-workspace/index")) {
+      if (url.includes("/course-workspace/courses/ai-intro")) {
         return okJson({
           ok: true,
+          course: courseListJson.courses[0],
           index: {
             course: { title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba" },
             coverage: { fileCount: 1, noteCount: 1, chapterCount: 1 },
@@ -244,9 +258,12 @@ describe("LearnOS course knowledge page", () => {
                 files: [{ ...sourceRef, path: sourceRef.filePath }],
               },
             ],
+            sourceRefs: [sourceRef],
           },
-          sourceRefs: [sourceRef],
         });
+      }
+      if (url.includes("/course-workspace/courses")) {
+        return okJson(courseListJson);
       }
       if (url.includes("/learnos/turn")) {
         return okJson({
@@ -286,7 +303,12 @@ describe("LearnOS course knowledge page", () => {
     });
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
+    (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
     dom.window.eval(script);
+    dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-course-knowledge"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-render"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -326,9 +348,10 @@ describe("LearnOS course knowledge page", () => {
     const choiceBodies: any[] = [];
 
     (dom.window as any).fetch = vi.fn((url: string, init?: RequestInit) => {
-      if (url.includes("/course-workspace/index")) {
+      if (url.includes("/course-workspace/courses/ai-intro")) {
         return okJson({
           ok: true,
+          course: courseListJson.courses[0],
           index: {
             course: {
               title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba",
@@ -386,6 +409,9 @@ describe("LearnOS course knowledge page", () => {
           },
         });
       }
+      if (url.includes("/course-workspace/courses")) {
+        return okJson(courseListJson);
+      }
       if (url.includes("/learnos/turn")) {
         return okJson({
           ok: true,
@@ -417,7 +443,12 @@ describe("LearnOS course knowledge page", () => {
     });
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
+    (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
     dom.window.eval(script);
+    dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-course-knowledge"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-render"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -463,9 +494,10 @@ describe("LearnOS course knowledge page", () => {
     const choiceBodies: any[] = [];
 
     (dom.window as any).fetch = vi.fn((url: string, init?: RequestInit) => {
-      if (url.includes("/course-workspace/index")) {
+      if (url.includes("/course-workspace/courses/ai-intro")) {
         return okJson({
           ok: true,
+          course: courseListJson.courses[0],
           index: {
             course: { title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba" },
             coverage: { fileCount: 2, noteCount: 1, chapterCount: 1 },
@@ -496,6 +528,9 @@ describe("LearnOS course knowledge page", () => {
             ],
           },
         });
+      }
+      if (url.includes("/course-workspace/courses")) {
+        return okJson(courseListJson);
       }
       if (url.includes("/learnos/turn")) {
         return okJson({
@@ -528,7 +563,12 @@ describe("LearnOS course knowledge page", () => {
     });
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
+    (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
     dom.window.eval(script);
+    dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-course-knowledge"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-render"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
