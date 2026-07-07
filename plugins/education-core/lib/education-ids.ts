@@ -26,6 +26,20 @@ export function assertSafePackId(value: string) {
   return value;
 }
 
+export function assertSafeCourseId(courseId: string) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(courseId)) {
+    throw new Error("courseId must be a safe path segment");
+  }
+  return courseId;
+}
+
+export function assertSafeBuildId(buildId: string) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(buildId)) {
+    throw new Error("buildId must be a safe path segment");
+  }
+  return buildId;
+}
+
 export function assertSafeSourceId(sourceId: string) {
   if (!/^src_[a-f0-9]{16,32}$/.test(sourceId)) {
     throw new Error("sourceId must be a safe source id");
