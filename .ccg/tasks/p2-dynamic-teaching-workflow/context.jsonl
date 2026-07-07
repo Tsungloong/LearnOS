@@ -1,0 +1,6 @@
+{"_example": "Fill with {\"file\": \"path\", \"reason\": \"why\"}. Seed rows are skipped."}
+{"file": "docs/learnos-program/roadmap/p0-p4.md", "reason": "P2 范围定义：更多 TeachingSpec 变体、workflow replay 与评估、教师可审查事件轨迹、profile/path/assessment/resource-pack 显式交接"}
+{"file": "plugins/education-core/lib/learnos-control", "reason": "P2 核心改动区：dynamic-loop/teaching-specs/policy-gate/event-projection/state-writer"}
+{"file": "plugins/education-core/lib/orchestration.ts", "reason": "路线图指定的 P2 相关编排层"}
+{"file": "plugins/education-core/tools/orchestrate-learning-pack.ts", "reason": "路线图指定的学习包编排工具"}
+{"file": "plugins/education-core/routes/learnos.ts", "reason": "P0 教学控制循环 HTTP 入口，P2 replay/评估 API 的挂载点"}

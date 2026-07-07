@@ -1,0 +1,12 @@
+{
+  "id": "p2-dynamic-teaching-workflow",
+  "title": "P2 动态教学工作流：扩展 TeachingSpec 变体、workflow replay 与评估、教师可审查事件轨迹。执行模式：Fable 总指挥兼前端，Codex 负责后端，双向交叉验证；最小 demo 先行，跑通后扩写至阶段性收官",
+  "status": "done",
+  "strategy": "full-collaborate",
+  "currentPhase": "completed",
+  "nextAction": "P2 收官完成：R1-R6 全交付，验证全绿（LearnOS 套件 41/41、教育矩阵 752/752、typecheck 0、lint 0 error、live server 端到端实测），roadmap P2 标记 done，分 3 个逻辑 commit 提交于 feat/p2-dynamic-teaching-workflow。后续方向（P3 课程构建器 / 合并回 mainline）等用户指示",
+  "gate": null,
+  "branch": "feat/p2-dynamic-teaching-workflow",
+  "scope": "p2-dynamic-teaching-workflow",
+  "createdAt": "2026-07-07T18:30:03+08:00"
+}
