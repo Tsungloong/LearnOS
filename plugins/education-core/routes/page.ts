@@ -251,6 +251,7 @@ export default function registerEducationPage(app: any, ctx: any) {
         <button class="education-tab" data-education-nav="education-panel-assessments" aria-current="false">学习评估</button>
         <button class="education-tab" data-education-nav="education-panel-resource-packs" aria-current="false">资源建议</button>
         <button class="education-tab" data-education-nav="education-panel-events" aria-current="false">事件流</button>
+        <button class="education-tab" data-education-nav="education-panel-trace" aria-current="false">教学轨迹</button>
         <button class="education-tab" data-education-nav="education-panel-memory" aria-current="false">记忆管理</button>
       </nav>
 
@@ -303,6 +304,18 @@ export default function registerEducationPage(app: any, ctx: any) {
             </div>
           </div>
           <div id="education-events-section" class="education-loading">正在加载教育事件...</div>
+        </article>
+
+        <article id="education-panel-trace" class="education-panel" data-education-endpoint="${escapeAttr(base + "/learnos/trace")}">
+          <div class="education-panel__header">
+            <div>
+              <h2 class="education-panel__title">教学轨迹</h2>
+              <p class="education-panel__hint">回看每一轮教学决策的依据；重放检查会用当前策略重新推演，标出与录制时不同的轮次。</p>
+            </div>
+            <button type="button" class="education-button" id="learnos-replay-trace">重放检查</button>
+          </div>
+          <div id="learnos-replay-summary"></div>
+          <div id="learnos-teaching-trace-section" class="education-loading">正在加载教学轨迹...</div>
         </article>
 
         <article id="education-panel-memory" class="education-panel" data-education-endpoint="${escapeAttr(base + "/memory")}">

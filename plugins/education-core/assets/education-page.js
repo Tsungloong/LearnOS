@@ -344,6 +344,257 @@
     ].join("");
   }
 
+  const TEACHING_SPEC_LABELS = {
+    turn_observation: "教学观察",
+    profile_candidate: "画像候选",
+    resource_offer: "资源建议",
+    resource_generation: "资源生成",
+    adversarial_review: "对抗审查",
+    assessment_update: "学习评估",
+    path_adjustment: "路径调整",
+    misconception_probe: "错因探测",
+  };
+
+  const HANDOFF_NODE_LABELS = {
+    profile: "学习画像",
+    profile_candidate: "画像候选",
+    path: "学习路径",
+    assessment: "学习评估",
+    resource_offer: "资源建议",
+    resource_generation: "资源生成",
+    adversarial_review: "对抗审查",
+    misconception_probe: "错因探测",
+  };
+
+  function handoffNodeLabel(value) {
+    const text = compact(value, "");
+    return HANDOFF_NODE_LABELS[text] || TEACHING_SPEC_LABELS[text] || text || "环节";
+  }
+
+  const TRACE_LEVEL_LABELS = {
+    observe: "旁路观察",
+    suggest: "资源建议",
+    review: "审查",
+  };
+
+  const TRACE_REASON_CODE_LABELS = {
+    explicit_request: "学生明确索要",
+    repeated_confusion: "反复困惑",
+    practice_failed: "练习失败",
+    path_requires_resource: "路径需要资源",
+    insufficient_signal: "信号不足",
+    cooldown_active: "建议冷却中",
+    resource_gate_off: "资源机关关闭",
+  };
+
+  const TRACE_EVENT_TYPE_LABELS = {
+    observation_created: "生成教学观察",
+    resource_gate_suggested: "给出资源建议",
+    review_completed: "完成审查",
+  };
+
+  const TRACE_PROFILE_STATUS_LABELS = {
+    candidate: "候选",
+    confirmed: "已确认",
+    stable: "稳定",
+  };
+
+  const TRACE_DRIFT_FIELD_LABELS = {
+    "offer.allowed": "是否给出资源建议",
+    "offer.reasonCode": "触发原因",
+    "profileWrite.status": "画像写入状态",
+    "stateEvent.type": "决策动作",
+    "stateEvent.level": "决策层级",
+    primarySpecId: "教学决策类型",
+  };
+
+  function traceValueLabel(field, value) {
+    if (value === true) return "是";
+    if (value === false) return "否";
+    const text = compact(value, "");
+    if (!text) return "-";
+    if (field === "offer.reasonCode") return TRACE_REASON_CODE_LABELS[text] || text;
+    if (field === "profileWrite.status") return TRACE_PROFILE_STATUS_LABELS[text] || text;
+    if (field === "stateEvent.type") return TRACE_EVENT_TYPE_LABELS[text] || text;
+    if (field === "stateEvent.level") return TRACE_LEVEL_LABELS[text] || text;
+    if (field === "primarySpecId") return TEACHING_SPEC_LABELS[text] || text;
+    return text;
+  }
+
+  function traceReasonText(reason) {
+    const text = compact(reason, "");
+    const match = /^([a-zA-Z.]+)=(.*)$/.exec(text);
+    if (!match) return text;
+    const key = match[1];
+    const value = match[2];
+    if (key === "stateEvent.reason") return value;
+    if (key === "offer.reasonCode") return "触发原因：" + traceValueLabel("offer.reasonCode", value);
+    if (key === "profileWrite.status") return "画像写入状态：" + traceValueLabel("profileWrite.status", value);
+    if (key === "profileWrite.reason") return "画像写入依据：" + value;
+    if (key === "stateEvent.type") return "决策动作：" + traceValueLabel("stateEvent.type", value);
+    if (key === "stateEvent.level") return "决策层级：" + traceValueLabel("stateEvent.level", value);
+    if (key === "review.status") return "审查结果：" + value;
+    if (key === "writeBoundary") return "写入边界：" + value;
+    return text;
+  }
+
+  function traceTimeText(value) {
+    const text = compact(value, "");
+    if (!text) return "";
+    const date = new Date(text);
+    if (Number.isNaN(date.getTime())) return text;
+    return date.toLocaleString("zh-CN", { hour12: false });
+  }
+
+  function traceDriftDetail(round) {
+    const fields = Array.isArray(round && round.diff && round.diff.fields) ? round.diff.fields : [];
+    const rows = fields.map((field) => {
+      if (field && typeof field === "object") {
+        const key = compact(field.field || field.name, "");
+        const name = TRACE_DRIFT_FIELD_LABELS[key] || key || "决策字段";
+        return "<li>" + escapeHtml(name) + "：录制时「" + escapeHtml(traceValueLabel(key, field.recorded)) + "」→ 当前策略「" + escapeHtml(traceValueLabel(key, field.replayed)) + "」</li>";
+      }
+      const text = compact(field, "");
+      return "<li>" + escapeHtml(TRACE_DRIFT_FIELD_LABELS[text] || text) + "</li>";
+    });
+    if (!rows.length && round) {
+      rows.push("<li>录制决策：" + escapeHtml(JSON.stringify(round.recorded || {})) + "</li>");
+      rows.push("<li>当前策略：" + escapeHtml(JSON.stringify(round.replayed || {})) + "</li>");
+    }
+    return '<ul class="education-copy-list">' + rows.join("") + "</ul>";
+  }
+
+  function renderTeachingTrace(payload, replay) {
+    const entries = Array.isArray(payload && payload.entries) ? payload.entries : [];
+    if (!entries.length) {
+      return renderEmpty("暂无教学轨迹。", "每一轮教学观察与资源建议的决策依据会记录在这里，供回看与重放检查。");
+    }
+    const driftByTraceId = {};
+    const rounds = Array.isArray(replay && replay.rounds) ? replay.rounds : [];
+    rounds.forEach((round) => {
+      if (round && round.traceId && round.diff && round.diff.changed === true) {
+        driftByTraceId[round.traceId] = round;
+      }
+    });
+    const renderEntry = (entry) => {
+      const decision = entry && entry.decisionSnapshot ? entry.decisionSnapshot : {};
+      const stateEvent = decision.stateEvent || {};
+      const level = compact(stateEvent.level, "observe");
+      const specLabel = TEACHING_SPEC_LABELS[entry && entry.primarySpecId] || "教学决策";
+      const drifted = entry && entry.traceId ? driftByTraceId[entry.traceId] : null;
+      const reasons = Array.isArray(entry && entry.reasonChain) ? entry.reasonChain : [];
+      const probePrompt = decision.probe ? compact(decision.probe.prompt, "") : "";
+      const handoffEdges = Array.isArray(entry && entry.handoff) ? entry.handoff : [];
+      const handoffChips = handoffEdges
+        .map((edge) => {
+          if (!edge || typeof edge !== "object") return "";
+          const fromLabel = handoffNodeLabel(edge.from);
+          const toLabel = handoffNodeLabel(edge.to);
+          const reason = compact(edge.reason, "");
+          return '<span class="education-chip" data-trace-handoff="true">' + escapeHtml(fromLabel) + " → " + escapeHtml(toLabel) + (reason ? "（" + escapeHtml(reason) + "）" : "") + "</span>";
+        })
+        .filter(Boolean)
+        .join("");
+      return [
+        '<article class="education-event learnos-trace-entry" data-trace-drifted="' + (drifted ? "true" : "false") + '">',
+        '<div class="education-event__head">',
+        '<span class="education-event__type">' + escapeHtml(specLabel) + "</span>",
+        '<span class="education-badge">' + escapeHtml(TRACE_LEVEL_LABELS[level] || level) + "</span>",
+        entry && entry.createdAt ? '<span class="education-badge">' + escapeHtml(traceTimeText(entry.createdAt)) + "</span>" : "",
+        drifted ? '<span class="education-status education-status--failed">与当前策略不同</span>' : "",
+        "</div>",
+        '<p class="education-event__summary">' + escapeHtml(compact(stateEvent.summary, "记录了一次教学决策。")) + "</p>",
+        probePrompt ? '<p class="education-event__summary" data-trace-probe="true"><span class="education-badge">错因探测</span> ' + escapeHtml(probePrompt) + "</p>" : "",
+        handoffChips ? '<div class="education-chip-list" data-trace-handoff-list="true">' + handoffChips + "</div>" : "",
+        reasons.length
+          ? '<details class="education-audit"><summary>查看决策依据</summary><div class="education-audit__body"><ul class="education-copy-list">' + reasons.map((reason) => "<li>" + escapeHtml(traceReasonText(reason)) + "</li>").join("") + "</ul></div></details>"
+          : "",
+        drifted ? '<details class="education-audit" open><summary>重放对照</summary><div class="education-audit__body">' + traceDriftDetail(drifted) + "</div></details>" : "",
+        "</article>",
+      ].join("");
+    };
+    const ordered = entries.slice().reverse();
+    const visible = ordered.slice(0, 5);
+    return [
+      '<div class="education-event-list">',
+      visible.map(renderEntry).join(""),
+      "</div>",
+      renderHistory(ordered.slice(4), "折叠更早轨迹", renderEntry),
+    ].join("");
+  }
+
+  function renderReplaySummary(replay) {
+    const summary = replay && replay.summary ? replay.summary : null;
+    if (!summary) return "";
+    const drifted = Number(summary.drifted || 0);
+    const total = Number(summary.total || 0);
+    const rate = Math.round(Number(summary.driftRate || 0) * 100);
+    const rounds = Array.isArray(replay && replay.rounds) ? replay.rounds : [];
+    const skipped = rounds.filter((round) => round && round.skipped === true).length;
+    const checked = Math.max(0, total - skipped);
+    const gates = summary.gateDistribution && typeof summary.gateDistribution === "object" ? summary.gateDistribution : {};
+    const gateChips = Object.entries(gates)
+      .map(([key, count]) => '<span class="education-chip">' + escapeHtml(TRACE_REASON_CODE_LABELS[key] || key) + " × " + escapeHtml(String(count)) + "</span>")
+      .join("");
+    let resultBadge;
+    if (checked === 0) {
+      resultBadge = '<span class="education-status education-status--pending">没有可检查的轨迹</span>';
+    } else if (drifted === 0) {
+      resultBadge = '<span class="education-status education-status--ready">与录制时一致</span>';
+    } else {
+      resultBadge = '<span class="education-status education-status--failed">' + escapeHtml(String(drifted)) + " 轮与当前策略不同（" + escapeHtml(String(rate)) + "%）</span>";
+    }
+    return [
+      '<div class="education-kv education-kv--wide">',
+      "<strong>检查轮次</strong><span>" + escapeHtml(String(checked)) + (skipped > 0 ? "（另有 " + escapeHtml(String(skipped)) + " 轮记录格式过旧，未参与检查）" : "") + "</span>",
+      "<strong>结果</strong><span>" + resultBadge + "</span>",
+      "</div>",
+      gateChips ? '<div class="education-chip-list">' + gateChips + "</div>" : "",
+    ].join("");
+  }
+
+  let latestTracePayload = null;
+  let latestTraceReplay = null;
+
+  async function loadTeachingTrace(base) {
+    if (!byId("learnos-teaching-trace-section")) return;
+    const result = await fetchJson(apiUrl(base, "/learnos/trace", { studentId: INTERNAL_STUDENT_ID, limit: 50 }))
+      .then((data) => ({ ok: true, data }))
+      .catch((error) => ({ ok: false, error }));
+    if (result.ok) {
+      latestTracePayload = result.data;
+      setSection("learnos-teaching-trace-section", renderTeachingTrace(latestTracePayload, latestTraceReplay));
+    } else {
+      setSection("learnos-teaching-trace-section", renderEmpty("教学轨迹暂时不可用。", "轨迹接口返回错误：" + (result.error && result.error.message ? result.error.message : String(result.error))));
+    }
+  }
+
+  function bindTraceActions(base) {
+    const button = byId("learnos-replay-trace");
+    if (!button || button.dataset.bound === "true") return;
+    button.dataset.bound = "true";
+    button.addEventListener("click", async function () {
+      button.disabled = true;
+      setSection("learnos-replay-summary", '<div class="education-loading">正在用当前策略重放教学轨迹...</div>');
+      try {
+        const replay = await postJson(apiUrl(base, "/learnos/replay"), {
+          studentId: INTERNAL_STUDENT_ID,
+          limit: 50,
+        });
+        latestTraceReplay = replay;
+        setSection("learnos-replay-summary", renderReplaySummary(replay));
+        setSection("learnos-teaching-trace-section", renderTeachingTrace(latestTracePayload, latestTraceReplay));
+        setActionStatus("教学轨迹重放检查完成", "success");
+      } catch (error) {
+        const message = error && error.message ? error.message : String(error);
+        setSection("learnos-replay-summary", renderEmpty("重放检查失败。", message));
+        setActionStatus("重放检查失败：" + message, "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
   function renderMemory(data) {
     const hasLayeredMemory = data && (data.temporary || data.projection || data.hana);
     if (hasLayeredMemory) {
@@ -1005,6 +1256,7 @@
     const memoryResult = await fetchJson(apiUrl(base, "/memory", { studentId: INTERNAL_STUDENT_ID }))
       .then((data) => ({ ok: true, data }))
       .catch((error) => ({ ok: false, error }));
+    await loadTeachingTrace(base);
 
     const profile = results[0];
     const paths = results[1];
@@ -1042,9 +1294,11 @@
     const collaboration = byId("learnos-collaboration-summary");
     const drawer = byId("learnos-review-drawer");
     if (observation) {
+      const probe = projection && projection.probe && projection.probe.visible === true ? compact(projection.probe.text, "") : "";
       observation.innerHTML = [
         '<div class="learnos-kicker">教学观察</div>',
         '<p class="learnos-observation">' + escapeHtml(projection && projection.bubble && projection.bubble.text || "继续观察学习状态。") + "</p>",
+        probe ? '<div class="learnos-probe" data-learnos-probe="true"><span class="education-badge">错因探测</span><p>' + escapeHtml(probe) + "</p></div>" : "",
       ].join("");
     }
     if (offer) {
@@ -1391,6 +1645,14 @@
       renderLearnOSCourseWorkspace();
     });
 
+    window.addEventListener("learnos:test-teaching-trace", () => {
+      const base = pluginBasePath();
+      bindTraceActions(base);
+      loadTeachingTrace(base).catch((error) => {
+        console.warn("LearnOS teaching trace render failed", error);
+      });
+    });
+
     window.addEventListener("learnos:test-course-knowledge", () => {
       loadLearnOSCourseKnowledge().catch((error) => {
         console.warn("LearnOS course knowledge render failed", error);
@@ -1406,6 +1668,7 @@
     bindControlActions(base);
     bindSuggestionActions(base);
     bindMemoryActions(base);
+    bindTraceActions(base);
 
     try {
       await refreshData(base);
