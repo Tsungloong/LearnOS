@@ -213,6 +213,9 @@ export default function registerCourseWorkspaceRoutes(app: any, ctx: any) {
 
     const index = indexCourseWorkspace({ manifest, files });
     const store = maybeCreateCourseStore(ctx);
+    if (store && body.overwrite !== true && store.readCourse(manifest.courseId)) {
+      return c.json({ ok: false, error: "course_exists", courseId: manifest.courseId }, 409);
+    }
     if (!store) {
       return c.json({
         ok: true,

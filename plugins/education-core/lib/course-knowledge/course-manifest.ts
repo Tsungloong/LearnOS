@@ -41,7 +41,13 @@ export function slugifyCourseId(value: string) {
     .map((char) => PINYIN_SLUGS.get(char) || "")
     .filter(Boolean)
     .join("-");
-  return pinyin || "course";
+  if (pinyin) return pinyin;
+  // 拼音表覆盖不到的标题不能都坍缩成同一个 "course"，否则不同课程会互相覆盖
+  let hash = 0;
+  for (const char of value) {
+    hash = ((hash * 31) + (char.codePointAt(0) || 0)) >>> 0;
+  }
+  return value.trim() ? `course-${hash.toString(36)}` : "course";
 }
 
 function normalizeLevel(value: unknown): CourseLevel {

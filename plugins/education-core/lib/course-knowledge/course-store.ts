@@ -183,6 +183,7 @@ function createFileCourseStore(dataDir: string): CourseStore {
     saveCourse(input: SaveCourseInput) {
       const courseId = assertSafeCourseId(input.manifest.courseId);
       const existing = readCourseMeta(dataDir, courseId);
+      if (existing?.status === "published") fail("course_published", 409);
       const now = nowIso();
       const files: CourseFilesSnapshot = {
         schemaVersion: 1,
