@@ -1,0 +1,12 @@
+{
+  "id": "install-plugincc",
+  "title": "安装用于 Codex 与 Claude 联动的 PluginCC 插件",
+  "status": "completed",
+  "complexity": "S",
+  "risk": "medium",
+  "domain": "tooling",
+  "currentPhase": "completed",
+  "nextAction": "已安装并验证；归档任务记录",
+  "createdAt": "2026-07-10T00:00:00Z",
+  "branch": "main"
+}
