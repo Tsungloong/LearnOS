@@ -17,7 +17,7 @@ vi.mock('../hooks/use-education-api', () => ({
   },
 }));
 
-describe('LearnOS honesty', () => {
+describe('LearnOS 真实数据显示', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useStore.setState({
@@ -31,13 +31,16 @@ describe('LearnOS honesty', () => {
     } as never);
     mocks.fetchCourseWorkspace.mockResolvedValue({
       ok: true,
-      spaces: [{
-        id: 'course-demo',
+      plugin: 'education-core',
+      stored: true,
+      courses: [{
+        courseId: 'course-demo',
         title: 'Demo Course',
-        index: {
-          files: [{ path: 'week1.md', title: 'Week 1', summary: 'Intro' }],
-        },
+        status: 'draft',
+        fileCount: 1,
+        updatedAt: '2026-07-10T00:00:00.000Z',
       }],
+      meta: { count: 1 },
     });
   });
 
@@ -45,7 +48,7 @@ describe('LearnOS honesty', () => {
     cleanup();
   });
 
-  it('maps assessment tags and aspects to six radar dimensions', () => {
+  it('把评估标签与维度映射到六维雷达图', () => {
     expect(mapAssessmentToRadarData([
       { current: { aspect: 'quiz', masteryScore: 0.7 } },
       { current: { tag: 'hands-on lab', masteryUpdates: [{ mastery: 0.4 }] } },
@@ -60,18 +63,18 @@ describe('LearnOS honesty', () => {
     });
   });
 
-  it('shows an empty radar state instead of a fake polygon when all values are zero', () => {
+  it('无掌握度数据时显示空状态而非虚构多边形', () => {
     render(<LearnOSSourcesPanel />);
 
     expect(screen.getByText('完成研学互动后生成掌握度画像')).toBeInTheDocument();
     expect(document.querySelector('.data-polygon')).not.toBeInTheDocument();
   });
 
-  it('renders a space selector with the default library option', async () => {
+  it('课程列表响应能在空间选择器显示真实课程选项', async () => {
     render(<LearnOSSourcesPanel />);
 
     expect(await screen.findByLabelText('learnos-space-select')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: '我的文献库' })).toBeInTheDocument();
-    expect(await screen.findByRole('option', { name: 'Demo Course' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Demo Course' })).toHaveValue('course-demo');
   });
 });

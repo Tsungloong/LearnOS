@@ -123,6 +123,18 @@ function memoryPolicyText(policy: string) {
   return "写入教育画像投影，但不直接改写底层助手长期记忆。";
 }
 
+function thinkingIntensityText(intensity: string) {
+  if (intensity === "light") return "轻量";
+  if (intensity === "deep") return "深入";
+  return "正常";
+}
+
+function pathStatusText(status: string) {
+  if (status === "completed") return "已完成";
+  if (status === "failed") return "失败";
+  return "已规划";
+}
+
 function buildBubble(params: {
   topic: string;
   weakness: string;
@@ -220,8 +232,8 @@ export function readReflectionView(ctx: any, studentId: string) {
       "学习节奏",
       sidecar.thinkingIntensity === "deep" ? 62 : sidecar.thinkingIntensity === "light" ? 44 : 54,
       [
-        `思考强度：${sidecar.thinkingIntensity}`,
-        latestPath?.status ? `路径状态：${latestPath.status}` : "",
+        `思考强度：${thinkingIntensityText(sidecar.thinkingIntensity)}`,
+        latestPath?.status ? `路径状态：${pathStatusText(latestPath.status)}` : "",
       ],
       "看当前问题适合轻量推进、正常解释还是深入审查。",
     ),

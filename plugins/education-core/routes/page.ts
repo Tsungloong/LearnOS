@@ -1,8 +1,30 @@
+import {
+  EDUCATION_BROWSER_CONTRACT,
+  EDUCATION_BROWSER_CONTRACT_ELEMENT_ID,
+} from "../../../shared/education-contract.ts";
+
+const EDUCATION_PAGE_ASSET_REVISION = "education-contract-v1-20260710";
+
 function escapeAttr(value: unknown) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/"/g, "&quot;")
     .replace(/</g, "&lt;");
+}
+
+function serializeJsonForHtml(value: unknown) {
+  const json = JSON.stringify(value);
+  if (typeof json !== "string") throw new Error("Education browser contract must be JSON serializable");
+  return json.replace(/[<>&\u2028\u2029]/g, (character) => {
+    const escapes: Record<string, string> = {
+      "<": "\\u003c",
+      ">": "\\u003e",
+      "&": "\\u0026",
+      "\u2028": "\\u2028",
+      "\u2029": "\\u2029",
+    };
+    return escapes[character] || character;
+  });
 }
 
 function withQueryParams(url: string, params: Record<string, string>) {
@@ -33,9 +55,16 @@ export default function registerEducationPage(app: any, ctx: any) {
     const pluginSurfaceSession = c.req.query("pluginSurfaceSession") || "";
     const sessionPath = requestSessionPath(c);
     const base = `/api/plugins/${ctx.pluginId}`;
-    const assetQuery = { token, pluginSurfaceSession, sessionPath };
+    const assetQuery = {
+      token,
+      pluginSurfaceSession,
+      sessionPath,
+      revision: EDUCATION_PAGE_ASSET_REVISION,
+    };
     const cssUrl = withQueryParams(`${base}/assets/education-page.css`, assetQuery);
+    const contractBrowserUrl = withQueryParams(`${base}/assets/education-contract-browser.js`, assetQuery);
     const jsUrl = withQueryParams(`${base}/assets/education-page.js`, assetQuery);
+    const browserContractJson = serializeJsonForHtml(EDUCATION_BROWSER_CONTRACT);
 
     return c.html(`<!doctype html>
 <html lang="zh-CN">
@@ -116,7 +145,6 @@ export default function registerEducationPage(app: any, ctx: any) {
           <div class="education-kicker">学习反思镜</div>
           <h2 id="education-reflection-title">当前学习状态</h2>
         </div>
-        <span class="education-badge">/api/plugins/education-core/reflection?studentId=self</span>
       </div>
       <div id="education-reflection-section" class="education-loading">正在整理画像、路径、评估和 LearnOS 事件...</div>
     </section>
@@ -334,16 +362,18 @@ export default function registerEducationPage(app: any, ctx: any) {
           <div class="education-panel__header">
             <div>
               <h2 class="education-panel__title">记忆管理</h2>
-              <p class="education-panel__hint">读取 /memory 的真实返回；接口不可用时显示实际错误。</p>
+              <p class="education-panel__hint">读取记忆服务的真实返回；服务不可用时显示明确状态。</p>
             </div>
             <button type="button" class="education-button" id="education-refresh-memory">刷新记忆</button>
           </div>
-          <div id="education-memory-section" class="education-loading">正在读取 /memory...</div>
+          <div id="education-memory-section" class="education-loading">正在读取记忆服务...</div>
         </article>
 
       </section>
     </div>
   </main>
+  <script id="${escapeAttr(EDUCATION_BROWSER_CONTRACT_ELEMENT_ID)}" type="application/json">${browserContractJson}</script>
+  <script src="${escapeAttr(contractBrowserUrl)}"></script>
   <script type="module" src="${escapeAttr(jsUrl)}"></script>
 </body>
 </html>`);

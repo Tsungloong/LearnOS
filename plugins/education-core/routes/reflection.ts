@@ -1,3 +1,7 @@
+import {
+  EDUCATION_ERROR_CODE,
+  type EducationReflectionResponse,
+} from "../../../shared/education-contract.ts";
 import { assertSafeStudentId } from "../lib/education-ids.ts";
 import { readReflectionView } from "../lib/education-read-model.ts";
 
@@ -5,8 +9,8 @@ function requireStudentId(c: any) {
   const studentId = c.req.query("studentId") || "self";
   try {
     return { studentId: assertSafeStudentId(studentId) };
-  } catch (error: any) {
-    return { error: c.json({ error: error?.message || "invalid studentId" }, 400) };
+  } catch {
+    return { error: c.json({ error: EDUCATION_ERROR_CODE.INVALID_STUDENT_ID }, 400) };
   }
 }
 
@@ -16,7 +20,7 @@ export default function registerEducationReflectionRoutes(app: any, ctx: any) {
     if (parsed.error) return parsed.error;
 
     const reflection = readReflectionView(ctx, parsed.studentId);
-    return c.json({
+    const response = {
       ok: true,
       studentId: parsed.studentId,
       reflection,
@@ -24,6 +28,7 @@ export default function registerEducationReflectionRoutes(app: any, ctx: any) {
         pluginId: ctx.pluginId,
         schemaVersion: 1,
       },
-    });
+    } satisfies EducationReflectionResponse;
+    return c.json(response);
   });
 }

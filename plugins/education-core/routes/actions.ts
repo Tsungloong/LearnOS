@@ -1,4 +1,5 @@
 import { assertSafeStudentId } from "../lib/education-ids.ts";
+import { EDUCATION_ERROR_CODE } from "../../../shared/education-contract.ts";
 import { execute as analyzeStudentProfile } from "../tools/analyze-student-profile.ts";
 import { execute as assessLearning } from "../tools/assess-learning.ts";
 import { execute as orchestrateLearningPack } from "../tools/orchestrate-learning-pack.ts";
@@ -111,7 +112,7 @@ function rejectInvalidAction(c: any, action: string, body: Record<string, any>) 
   return c.json({
     ok: false,
     error: {
-      code: "EDUCATION_ACTION_REQUIRES_REAL_LEARNING_SIGNAL",
+      code: EDUCATION_ERROR_CODE.ACTION_REQUIRES_REAL_LEARNING_SIGNAL,
       action,
       message,
       rejectedPlaceholders: [

@@ -41,7 +41,10 @@ export const EDUCATION_MATRIX_LAYERS = [
     name: "workbench-dom",
     kind: "explicit",
     paths: [
+      "desktop/src/react/__tests__/use-education-data.test.tsx",
+      "tests/education-contract.integration.test.ts",
       "tests/education-core-page-dom.test.ts",
+      "tests/learnos-course-builder-dom.test.ts",
     ],
   },
   {

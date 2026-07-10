@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../stores';
 import { ingestFileAsSource, educationApi } from '../../hooks/use-education-api';
+import { toCourseSpaceViewModels } from '../../hooks/education-response-parser';
 import type { LearnOSSourceMetadata } from '../../../../../shared/learnos-sources';
 
 // Golden Tree 品牌标识（来自 crystal-studio favicon.svg）
@@ -80,32 +81,6 @@ export function mapAssessmentToRadarData(assessments: unknown[]): RadarData {
     acc[key] = values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0;
     return acc;
   }, { ...RADAR_FALLBACK });
-}
-
-function getCourseSpaces(workspace: unknown) {
-  const record = asViewRecord(workspace);
-  const rawSpaces = Array.isArray(record.spaces)
-    ? record.spaces
-    : record.index || record.course
-      ? [{ id: 'course-workspace', title: record.title, index: record.index || record }]
-      : [];
-  return rawSpaces.map((space) => {
-    const item = asViewRecord(space);
-    const index = asViewRecord(item.index);
-    const files = Array.isArray(index.files) ? index.files : Array.isArray(item.files) ? item.files : [];
-    return {
-      id: String(item.id || item.courseId || item.title || 'course-workspace'),
-      title: String(item.title || asViewRecord(index.course).title || '课程空间'),
-      files: files.map((file) => {
-        const current = asViewRecord(file);
-        return {
-          path: String(current.path || current.filePath || ''),
-          title: String(current.title || current.path || current.filePath || '课程材料'),
-          summary: current.summary ? String(current.summary) : '',
-        };
-      }),
-    };
-  });
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -208,7 +183,10 @@ export function LearnOSSourcesPanel() {
   const [ingesting, setIngesting] = useState<string | null>(null);
   const [inlineText, setInlineText] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const spaces = useMemo(() => getCourseSpaces(courseWorkspace), [courseWorkspace]);
+  const spaces = useMemo(
+    () => courseWorkspace ? toCourseSpaceViewModels(courseWorkspace) : [],
+    [courseWorkspace],
+  );
   const selectedCourseSpace = spaces.find((space) => space.id === activeSpace);
   const isLibrarySpace = activeSpace === 'library';
 

@@ -1,7 +1,18 @@
 // LearnOS 教育 API hooks — 消费 education-core HTTP routes
 // 端点契约：plugins/education-core/routes/* 与 shared/learnos-sources.ts
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useStore } from '../stores';
+import {
+  parseEducationAssessmentsResponse,
+  parseEducationCourseListResponse,
+  parseEducationPathsResponse,
+  parseEducationProfileResponse,
+  parseEducationReflectionResponse,
+  parseEducationResourcePacksResponse,
+  parseEducationSidecarResponse,
+  toLearningProfileViewModel,
+  toSidecarObservationViewModels,
+} from './education-response-parser';
 import { hanaFetch } from './use-hana-fetch';
 import type {
   CreateLearnOSSourceRequest,
@@ -26,12 +37,44 @@ import type {
   ListLearnOSNotesResponse,
   UpdateLearnOSNoteRequest,
 } from '../../../../shared/learnos-notes';
+import {
+  educationErrorText,
+  readEducationErrorCode,
+  type EducationErrorCode,
+} from '../../../../shared/education-contract';
 
 const EDU_BASE = '/api/plugins/education-core';
 
+export class EducationApiError extends Error {
+  readonly code: EducationErrorCode;
+  readonly status: number;
+  readonly body: unknown;
+
+  constructor(body: unknown, status: number) {
+    super(educationErrorText(body));
+    this.name = 'EducationApiError';
+    this.code = readEducationErrorCode(body);
+    this.status = status;
+    this.body = body;
+  }
+}
+
+export function toEducationApiError(body: unknown, status = 0): EducationApiError {
+  return new EducationApiError(body, status);
+}
+
+async function eduGetJson(path: string): Promise<unknown> {
+  const res = await hanaFetch(`${EDU_BASE}${path}`, { throwOnHttpError: false });
+  let body: unknown = null;
+  try {
+    body = await res.json();
+  } catch {}
+  if (!res.ok) throw toEducationApiError(body, res.status);
+  return body;
+}
+
 async function eduGet<T>(path: string): Promise<T> {
-  const res = await hanaFetch(`${EDU_BASE}${path}`);
-  return (await res.json()) as T;
+  return (await eduGetJson(path)) as T;
 }
 
 async function eduPost<T>(path: string, body: unknown): Promise<T> {
@@ -59,25 +102,34 @@ async function eduDelete<T>(path: string): Promise<T> {
 
 /** 低层 API 客户端（无 React 依赖，可在事件回调中直接使用） */
 export const educationApi = {
-  fetchProfile: (studentId = 'self') =>
-    eduGet<{ studentId: string; profile: Record<string, unknown> }>(
-      `/profile?studentId=${encodeURIComponent(studentId)}`,
+  fetchProfile: async (studentId = 'self') =>
+    parseEducationProfileResponse<Record<string, unknown>>(
+      await eduGetJson(`/profile?studentId=${encodeURIComponent(studentId)}`),
     ),
-  fetchPaths: (studentId = 'self') =>
-    eduGet<{ studentId: string; items?: unknown[] }>(
-      `/paths?studentId=${encodeURIComponent(studentId)}`,
+  fetchPaths: async (studentId = 'self') =>
+    parseEducationPathsResponse(
+      await eduGetJson(`/paths?studentId=${encodeURIComponent(studentId)}`),
     ),
-  fetchAssessments: (studentId = 'self') =>
-    eduGet<{ studentId: string; items?: unknown[] }>(
-      `/assessments?studentId=${encodeURIComponent(studentId)}`,
+  fetchAssessments: async (studentId = 'self') =>
+    parseEducationAssessmentsResponse(
+      await eduGetJson(`/assessments?studentId=${encodeURIComponent(studentId)}`),
     ),
-  fetchResourcePacks: (studentId = 'self') =>
-    eduGet<{ studentId: string; items?: unknown[] }>(
-      `/resource-packs?studentId=${encodeURIComponent(studentId)}`,
+  fetchResourcePacks: async (studentId = 'self') =>
+    parseEducationResourcePacksResponse(
+      await eduGetJson(`/resource-packs?studentId=${encodeURIComponent(studentId)}`),
     ),
-  fetchSidecar: () => eduGet<Record<string, unknown>>('/sidecar'),
-  fetchReflection: () => eduGet<Record<string, unknown>>('/reflection'),
-  fetchCourseWorkspace: () => eduGet<Record<string, unknown>>('/course-workspace/courses'),
+  fetchSidecar: async (studentId = 'self') =>
+    parseEducationSidecarResponse(
+      await eduGetJson(`/sidecar?studentId=${encodeURIComponent(studentId)}`),
+    ),
+  fetchReflection: async () =>
+    parseEducationReflectionResponse(
+      await eduGetJson('/reflection'),
+    ),
+  fetchCourseWorkspace: async () =>
+    parseEducationCourseListResponse<Record<string, unknown>>(
+      await eduGetJson('/course-workspace/courses'),
+    ),
   generateStudioCard: (req: { kind: 'quiz' | 'analogy' | 'practical'; sourceIds: LearnOSSourceId[]; noteIds?: string[]; notes?: Array<{ noteId: string; title: string; content: string }> }) =>
     eduPost<{ ok: boolean; card?: { title: string; content: string; mermaid?: string }; error?: string; message?: string }>(
       '/studio-card',
@@ -184,70 +236,110 @@ export async function ingestFileAsSource(file: File): Promise<CreateLearnOSSourc
 
 /** 教育数据装载 hook：挂载时拉取画像/路径/旁注/来源，暴露 refresh */
 export function useEducationData(studentId = 'self') {
+  const requestSequence = useRef(0);
   const setLearningProfile = useStore((s) => s.setLearningProfile);
   const setLearningPaths = useStore((s) => s.setLearningPaths);
+  const setAssessments = useStore((s) => s.setAssessments);
   const setSidecarObservations = useStore((s) => s.setSidecarObservations);
+  const setResourcePacks = useStore((s) => s.setResourcePacks);
+  const setCourseWorkspace = useStore((s) => s.setCourseWorkspace);
   const setEduSources = useStore((s) => s.setEduSources);
+  const setNotes = useStore((s) => s.setNotes);
+  const setNoteFolders = useStore((s) => s.setNoteFolders);
+  const setArtifacts = useStore((s) => s.setArtifacts);
   const setEducationFetchState = useStore((s) => s.setEducationFetchState);
 
   const refresh = useCallback(async () => {
+    const requestId = ++requestSequence.current;
     setEducationFetchState('loading');
     try {
-      const [profileRes, pathsRes, sidecarRes, sourcesRes, notesRes, artifactsRes, assessmentsRes, courseWorkspaceRes] = await Promise.allSettled([
+      const results = await Promise.allSettled([
         educationApi.fetchProfile(studentId),
         educationApi.fetchPaths(studentId),
-        educationApi.fetchSidecar(),
+        educationApi.fetchSidecar(studentId),
         educationApi.listSources(studentId),
         educationApi.listNotes(studentId),
         educationApi.listArtifacts(studentId),
         educationApi.fetchAssessments(studentId),
+        educationApi.fetchResourcePacks(studentId),
         educationApi.fetchCourseWorkspace(),
       ]);
+      const [
+        profileRes,
+        pathsRes,
+        sidecarRes,
+        sourcesRes,
+        notesRes,
+        artifactsRes,
+        assessmentsRes,
+        resourcePacksRes,
+        courseWorkspaceRes,
+      ] = results;
+
+      if (requestId !== requestSequence.current) return;
 
       if (profileRes.status === 'fulfilled') {
-        setLearningProfile({ studentId, ...(profileRes.value.profile as object) });
+        setLearningProfile(toLearningProfileViewModel(profileRes.value));
       }
       if (pathsRes.status === 'fulfilled') {
-        setLearningPaths(pathsRes.value.items ?? []);
+        setLearningPaths(pathsRes.value.items);
       }
       if (sidecarRes.status === 'fulfilled') {
-        const state = (sidecarRes.value as { state?: { events?: unknown[] } }).state;
-        const observations = state?.events;
-        setSidecarObservations(
-          Array.isArray(observations) ? (observations as import('../stores/education-slice').SidecarObservation[]) : [],
-        );
+        setSidecarObservations(toSidecarObservationViewModels(sidecarRes.value));
       }
       if (sourcesRes.status === 'fulfilled') {
         setEduSources(sourcesRes.value.items ?? []);
       }
       if (notesRes.status === 'fulfilled') {
-        useStore.getState().setNotes(notesRes.value.notes ?? []);
-        useStore.getState().setNoteFolders(notesRes.value.folders ?? []);
+        setNotes(notesRes.value.notes ?? []);
+        setNoteFolders(notesRes.value.folders ?? []);
       }
       if (artifactsRes.status === 'fulfilled') {
-        useStore.getState().setArtifacts(artifactsRes.value.items ?? []);
+        setArtifacts(artifactsRes.value.items ?? []);
       }
       if (assessmentsRes.status === 'fulfilled') {
-        useStore.getState().setAssessments(assessmentsRes.value.items ?? []);
+        setAssessments(assessmentsRes.value.items);
+      }
+      if (resourcePacksRes.status === 'fulfilled') {
+        setResourcePacks(resourcePacksRes.value.items);
       }
       if (courseWorkspaceRes.status === 'fulfilled') {
-        useStore.getState().setCourseWorkspace(courseWorkspaceRes.value);
+        setCourseWorkspace(courseWorkspaceRes.value);
       }
 
-      const failures = [profileRes, pathsRes, sidecarRes, sourcesRes, notesRes, artifactsRes].filter(
-        (r) => r.status === 'rejected',
-      );
+      const failures = results.filter((result) => result.status === 'rejected');
       setEducationFetchState(
-        failures.length === 6 ? 'error' : 'ready',
+        failures.length === 0
+          ? 'ready'
+          : failures.length === results.length
+            ? 'error'
+            : 'partial',
         failures.length > 0 ? String((failures[0] as PromiseRejectedResult).reason) : null,
       );
     } catch (error) {
+      if (requestId !== requestSequence.current) return;
       setEducationFetchState('error', error instanceof Error ? error.message : String(error));
     }
-  }, [studentId, setLearningProfile, setLearningPaths, setSidecarObservations, setEduSources, setEducationFetchState]);
+  }, [
+    studentId,
+    setLearningProfile,
+    setLearningPaths,
+    setAssessments,
+    setSidecarObservations,
+    setResourcePacks,
+    setCourseWorkspace,
+    setEduSources,
+    setNotes,
+    setNoteFolders,
+    setArtifacts,
+    setEducationFetchState,
+  ]);
 
   useEffect(() => {
     void refresh();
+    return () => {
+      requestSequence.current += 1;
+    };
   }, [refresh]);
 
   return { refresh };

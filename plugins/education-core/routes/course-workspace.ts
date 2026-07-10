@@ -1,14 +1,34 @@
 import fs from "node:fs";
 import path from "node:path";
+import {
+  EDUCATION_ERROR_CODE,
+  type EducationCourseBuildResponse,
+  type EducationCourseDetailResponse,
+  type EducationCourseListResponse,
+} from "../../../shared/education-contract.ts";
 import { buildCourseDraft } from "../lib/course-knowledge/course-builder.ts";
 import { createDefaultCourseManifest, normalizeCourseManifest } from "../lib/course-knowledge/course-manifest.ts";
 import { indexCourseWorkspace } from "../lib/course-knowledge/course-indexer.ts";
-import { CourseStoreError, maybeCreateCourseStore, type PersistedCourse } from "../lib/course-knowledge/course-store.ts";
+import {
+  CourseStoreError,
+  maybeCreateCourseStore,
+  type CourseSummary,
+  type PersistedCourse,
+} from "../lib/course-knowledge/course-store.ts";
 import type { CourseManifest, CourseWorkspaceFile, CourseWorkspaceIndex } from "../lib/course-knowledge/types.ts";
 import { assertSafeBuildId, assertSafeCourseId } from "../lib/education-ids.ts";
 
 const MAX_FILE_BYTES = 512 * 1024;
 const MAX_FILES = 120;
+const COURSE_STORE_ERROR_CODES = new Set<string>([
+  EDUCATION_ERROR_CODE.COURSE_NOT_FOUND,
+  EDUCATION_ERROR_CODE.BUILD_NOT_FOUND,
+  EDUCATION_ERROR_CODE.COURSE_PUBLISHED,
+  EDUCATION_ERROR_CODE.STALE_BUILD,
+  EDUCATION_ERROR_CODE.ITEM_NOT_FOUND,
+  EDUCATION_ERROR_CODE.INVALID_COURSE_STATE,
+  EDUCATION_ERROR_CODE.BUILD_NOT_READY,
+]);
 
 function asRecord(value: unknown): Record<string, any> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {};
@@ -119,11 +139,11 @@ function volatileCourse(manifest: CourseManifest, index: CourseWorkspaceIndex): 
 }
 
 function invalidCourseId(c: any) {
-  return c.json({ ok: false, error: "invalid_course_id" }, 400);
+  return c.json({ ok: false, error: EDUCATION_ERROR_CODE.INVALID_COURSE_ID }, 400);
 }
 
 function invalidBuildId(c: any) {
-  return c.json({ ok: false, error: "invalid_build_id" }, 400);
+  return c.json({ ok: false, error: EDUCATION_ERROR_CODE.INVALID_BUILD_ID }, 400);
 }
 
 function makeBuildId() {
@@ -146,10 +166,10 @@ function parseChapterIds(value: unknown) {
 }
 
 function storeError(c: any, error: any) {
-  if (error instanceof CourseStoreError) {
+  if (error instanceof CourseStoreError && COURSE_STORE_ERROR_CODES.has(error.code)) {
     return c.json({ ok: false, error: error.code }, error.status);
   }
-  return c.json({ ok: false, error: "course_store_unavailable" }, 503);
+  return c.json({ ok: false, error: EDUCATION_ERROR_CODE.COURSE_STORE_UNAVAILABLE }, 503);
 }
 
 function workspaceFromBody(body: Record<string, any>, fallbackTitle: string) {
@@ -175,7 +195,7 @@ export default function registerCourseWorkspaceRoutes(app: any, ctx: any) {
 
     if (body.rootPath) {
       const rootPath = validateRootPath(body.rootPath);
-      if (!rootPath) return c.json({ ok: false, error: "invalid_root_path" }, 400);
+      if (!rootPath) return c.json({ ok: false, error: EDUCATION_ERROR_CODE.INVALID_ROOT_PATH }, 400);
       manifest = manifestFromRoot(rootPath);
       files = collectCourseFiles(rootPath);
     } else {
@@ -197,7 +217,7 @@ export default function registerCourseWorkspaceRoutes(app: any, ctx: any) {
 
     if (body.rootPath) {
       const rootPath = validateRootPath(body.rootPath);
-      if (!rootPath) return c.json({ ok: false, error: "invalid_root_path" }, 400);
+      if (!rootPath) return c.json({ ok: false, error: EDUCATION_ERROR_CODE.INVALID_ROOT_PATH }, 400);
       manifest = manifestFromRoot(rootPath);
       files = collectCourseFiles(rootPath);
     } else {
@@ -214,51 +234,55 @@ export default function registerCourseWorkspaceRoutes(app: any, ctx: any) {
     const index = indexCourseWorkspace({ manifest, files });
     const store = maybeCreateCourseStore(ctx);
     if (store && body.overwrite !== true && store.readCourse(manifest.courseId)) {
-      return c.json({ ok: false, error: "course_exists", courseId: manifest.courseId }, 409);
+      return c.json({ ok: false, error: EDUCATION_ERROR_CODE.COURSE_EXISTS, courseId: manifest.courseId }, 409);
     }
     if (!store) {
-      return c.json({
+      const response = {
         ok: true,
         plugin: ctx.pluginId,
         stored: false,
         course: volatileCourse(manifest, index),
         index,
-      });
+      } satisfies EducationCourseDetailResponse<PersistedCourse, CourseWorkspaceIndex> & { stored: boolean };
+      return c.json(response);
     }
 
     try {
       const saved = store.saveCourse({ manifest, files, index });
-      return c.json({
+      const response = {
         ok: true,
         plugin: ctx.pluginId,
         stored: true,
         course: saved.course,
         index: saved.index,
-      });
+      } satisfies EducationCourseDetailResponse<typeof saved.course, typeof saved.index> & { stored: boolean };
+      return c.json(response);
     } catch {
-      return c.json({ ok: false, error: "course_store_unavailable" }, 503);
+      return c.json({ ok: false, error: EDUCATION_ERROR_CODE.COURSE_STORE_UNAVAILABLE }, 503);
     }
   });
 
   app.get("/course-workspace/courses", (c: any) => {
     const store = maybeCreateCourseStore(ctx);
     if (!store) {
-      return c.json({
+      const response = {
         ok: true,
         plugin: ctx.pluginId,
         stored: false,
         courses: [],
         meta: { count: 0 },
-      });
+      } satisfies EducationCourseListResponse<CourseSummary>;
+      return c.json(response);
     }
     const courses = store.listCourses();
-    return c.json({
+    const response = {
       ok: true,
       plugin: ctx.pluginId,
       stored: true,
       courses,
       meta: { count: courses.length },
-    });
+    } satisfies EducationCourseListResponse<CourseSummary>;
+    return c.json(response);
   });
 
   app.get("/course-workspace/courses/:courseId", (c: any) => {
@@ -271,19 +295,20 @@ export default function registerCourseWorkspaceRoutes(app: any, ctx: any) {
 
     const store = maybeCreateCourseStore(ctx);
     if (!store) {
-      return c.json({ ok: false, plugin: ctx.pluginId, stored: false, error: "course_not_found" }, 404);
+      return c.json({ ok: false, plugin: ctx.pluginId, stored: false, error: EDUCATION_ERROR_CODE.COURSE_NOT_FOUND }, 404);
     }
 
     const found = store.readCourse(courseId);
     if (!found) {
-      return c.json({ ok: false, plugin: ctx.pluginId, error: "course_not_found" }, 404);
+      return c.json({ ok: false, plugin: ctx.pluginId, error: EDUCATION_ERROR_CODE.COURSE_NOT_FOUND }, 404);
     }
-    return c.json({
+    const response = {
       ok: true,
       plugin: ctx.pluginId,
       course: found.course,
       index: found.index,
-    });
+    } satisfies EducationCourseDetailResponse<typeof found.course, typeof found.index>;
+    return c.json(response);
   });
 
   app.post("/course-workspace/courses/:courseId/build", async (c: any) => {
@@ -305,7 +330,7 @@ export default function registerCourseWorkspaceRoutes(app: any, ctx: any) {
     const store = maybeCreateCourseStore(ctx);
     if (!store) {
       const workspace = workspaceFromBody(body, courseId);
-      if (!workspace) return c.json({ ok: false, error: "invalid_root_path" }, 400);
+      if (!workspace) return c.json({ ok: false, error: EDUCATION_ERROR_CODE.INVALID_ROOT_PATH }, 400);
       const manifest = { ...workspace.manifest, courseId };
       const index = workspace.manifest.courseId === courseId ? workspace.index : indexCourseWorkspace({ manifest, files: workspace.files });
       const build = buildCourseDraft({
@@ -315,12 +340,19 @@ export default function registerCourseWorkspaceRoutes(app: any, ctx: any) {
         createdAt: nowIso(),
         chapterIds: parseChapterIds(body.chapterIds),
       });
-      return c.json({ ok: true, plugin: ctx.pluginId, stored: false, courseId, build });
+      const response = {
+        ok: true,
+        plugin: ctx.pluginId,
+        stored: false,
+        courseId,
+        build,
+      } satisfies EducationCourseBuildResponse<typeof build>;
+      return c.json(response);
     }
 
     const found = store.readCourse(courseId);
-    if (!found) return c.json({ ok: false, error: "course_not_found" }, 404);
-    if (found.course.status === "published") return c.json({ ok: false, error: "course_published" }, 409);
+    if (!found) return c.json({ ok: false, error: EDUCATION_ERROR_CODE.COURSE_NOT_FOUND }, 404);
+    if (found.course.status === "published") return c.json({ ok: false, error: EDUCATION_ERROR_CODE.COURSE_PUBLISHED }, 409);
     const build = buildCourseDraft({
       courseId,
       index: found.index,
@@ -330,7 +362,14 @@ export default function registerCourseWorkspaceRoutes(app: any, ctx: any) {
     });
     try {
       const saved = store.saveBuild(courseId, build);
-      return c.json({ ok: true, plugin: ctx.pluginId, stored: true, courseId, build: saved.build });
+      const response = {
+        ok: true,
+        plugin: ctx.pluginId,
+        stored: true,
+        courseId,
+        build: saved.build,
+      } satisfies EducationCourseBuildResponse<typeof saved.build>;
+      return c.json(response);
     } catch (error) {
       return storeError(c, error);
     }
@@ -344,8 +383,8 @@ export default function registerCourseWorkspaceRoutes(app: any, ctx: any) {
       return invalidCourseId(c);
     }
     const store = maybeCreateCourseStore(ctx);
-    if (!store) return c.json({ ok: false, plugin: ctx.pluginId, stored: false, error: "course_not_found" }, 404);
-    if (!store.readCourse(courseId)) return c.json({ ok: false, error: "course_not_found" }, 404);
+    if (!store) return c.json({ ok: false, plugin: ctx.pluginId, stored: false, error: EDUCATION_ERROR_CODE.COURSE_NOT_FOUND }, 404);
+    if (!store.readCourse(courseId)) return c.json({ ok: false, error: EDUCATION_ERROR_CODE.COURSE_NOT_FOUND }, 404);
     const builds = store.listBuilds(courseId);
     return c.json({ ok: true, plugin: ctx.pluginId, stored: true, courseId, builds, meta: { count: builds.length } });
   });
@@ -364,10 +403,17 @@ export default function registerCourseWorkspaceRoutes(app: any, ctx: any) {
       return invalidBuildId(c);
     }
     const store = maybeCreateCourseStore(ctx);
-    if (!store) return c.json({ ok: false, plugin: ctx.pluginId, stored: false, error: "build_not_found" }, 404);
+    if (!store) return c.json({ ok: false, plugin: ctx.pluginId, stored: false, error: EDUCATION_ERROR_CODE.BUILD_NOT_FOUND }, 404);
     const build = store.readBuild(courseId, buildId);
-    if (!build) return c.json({ ok: false, error: "build_not_found" }, 404);
-    return c.json({ ok: true, plugin: ctx.pluginId, stored: true, courseId, build });
+    if (!build) return c.json({ ok: false, error: EDUCATION_ERROR_CODE.BUILD_NOT_FOUND }, 404);
+    const response = {
+      ok: true,
+      plugin: ctx.pluginId,
+      stored: true,
+      courseId,
+      build,
+    } satisfies EducationCourseBuildResponse<typeof build>;
+    return c.json(response);
   });
 
   app.post("/course-workspace/courses/:courseId/builds/:buildId/items/:itemId/review", async (c: any) => {
@@ -386,13 +432,20 @@ export default function registerCourseWorkspaceRoutes(app: any, ctx: any) {
     const body = await readBody(c);
     const decision = compact(body.decision);
     if (decision !== "approve" && decision !== "revise") {
-      return c.json({ ok: false, error: "invalid_decision" }, 400);
+      return c.json({ ok: false, error: EDUCATION_ERROR_CODE.INVALID_DECISION }, 400);
     }
     const store = maybeCreateCourseStore(ctx);
-    if (!store) return c.json({ ok: false, plugin: ctx.pluginId, stored: false, error: "build_not_found" }, 404);
+    if (!store) return c.json({ ok: false, plugin: ctx.pluginId, stored: false, error: EDUCATION_ERROR_CODE.BUILD_NOT_FOUND }, 404);
     try {
       const build = store.applyItemReview(courseId, buildId, compact(c.req.param("itemId")), decision, compact(body.comment));
-      return c.json({ ok: true, plugin: ctx.pluginId, build, reviewSummary: reviewSummary(build) });
+      const response = {
+        ok: true,
+        plugin: ctx.pluginId,
+        courseId,
+        build,
+        reviewSummary: reviewSummary(build),
+      } satisfies EducationCourseBuildResponse<typeof build> & { reviewSummary: ReturnType<typeof reviewSummary> };
+      return c.json(response);
     } catch (error) {
       return storeError(c, error);
     }
@@ -415,7 +468,7 @@ export default function registerCourseWorkspaceRoutes(app: any, ctx: any) {
       }
     }
     const store = maybeCreateCourseStore(ctx);
-    if (!store) return c.json({ ok: false, plugin: ctx.pluginId, stored: false, error: "course_not_found" }, 404);
+    if (!store) return c.json({ ok: false, plugin: ctx.pluginId, stored: false, error: EDUCATION_ERROR_CODE.COURSE_NOT_FOUND }, 404);
     try {
       const published = store.publishCourse(courseId, buildId);
       return c.json({ ok: true, plugin: ctx.pluginId, course: published.course });

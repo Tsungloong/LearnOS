@@ -13,8 +13,10 @@ import type {
   LearnOSNoteFolderId,
   LearnOSNoteId,
 } from '../../../../shared/learnos-notes';
+import type { EducationCourseListResponse } from '../../../../shared/education-contract';
+import type { SidecarObservationViewModel } from '../hooks/education-response-parser';
 
-export type EducationFetchState = 'idle' | 'loading' | 'ready' | 'error';
+export type EducationFetchState = 'idle' | 'loading' | 'ready' | 'partial' | 'error';
 
 export interface LearningProfileView {
   studentId: string;
@@ -22,15 +24,8 @@ export interface LearningProfileView {
   [key: string]: unknown;
 }
 
-export interface SidecarObservation {
-  id?: string;
-  role?: string;
-  text?: string;
-  trigger?: string;
-  reviewStatus?: string;
-  createdAt?: string;
-  [key: string]: unknown;
-}
+export type SidecarObservation = SidecarObservationViewModel;
+export type CourseWorkspaceView = EducationCourseListResponse<Record<string, unknown>>;
 
 export interface EducationSlice {
   // 数据
@@ -39,7 +34,7 @@ export interface EducationSlice {
   assessments: unknown[];
   sidecarObservations: SidecarObservation[];
   resourcePacks: unknown[];
-  courseWorkspace: unknown | null;
+  courseWorkspace: CourseWorkspaceView | null;
   activeSpace: string;
 
   // NotebookLM 式来源库
@@ -61,7 +56,7 @@ export interface EducationSlice {
   setAssessments: (assessments: unknown[]) => void;
   setSidecarObservations: (observations: SidecarObservation[]) => void;
   setResourcePacks: (packs: unknown[]) => void;
-  setCourseWorkspace: (workspace: unknown | null) => void;
+  setCourseWorkspace: (workspace: CourseWorkspaceView | null) => void;
   setActiveSpace: (space: string) => void;
   setEduSources: (sources: LearnOSSourceMetadata[]) => void;
   upsertEduSource: (source: LearnOSSourceMetadata) => void;

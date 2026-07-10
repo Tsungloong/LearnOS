@@ -1,3 +1,7 @@
+import {
+  EDUCATION_ERROR_CODE,
+  type EducationSidecarResponse,
+} from "../../../shared/education-contract.ts";
 import { assertSafeStudentId } from "../lib/education-ids.ts";
 import {
   appendEducationSidecarEvent,
@@ -70,8 +74,8 @@ function requireStudentId(c: any) {
   const studentId = c.req.query("studentId") || "self";
   try {
     return { studentId: assertSafeStudentId(studentId) };
-  } catch (error: any) {
-    return { error: c.json({ error: error?.message || "invalid studentId" }, 400) };
+  } catch {
+    return { error: c.json({ error: EDUCATION_ERROR_CODE.INVALID_STUDENT_ID }, 400) };
   }
 }
 
@@ -204,14 +208,15 @@ export default function registerEducationSidecarRoutes(app: any, ctx: any) {
     const parsed = requireStudentId(c);
     if (parsed.error) return parsed.error;
     const state = readEducationSidecarState(ctx, parsed.studentId);
-    return c.json({
+    const response = {
       studentId: parsed.studentId,
       state,
       meta: {
         pluginId: ctx.pluginId,
         schemaVersion: 1,
       },
-    });
+    } satisfies EducationSidecarResponse;
+    return c.json(response);
   });
 
   app.post("/sidecar/state", async (c: any) => {
@@ -236,7 +241,13 @@ export default function registerEducationSidecarRoutes(app: any, ctx: any) {
       resourceGateMode: state.resourceGateMode,
       level: state.resourceGateMode === "test_mode" ? "suggest" : "observe",
     }));
-    return c.json({ ok: true, studentId, state: eventState });
+    const response = {
+      ok: true,
+      studentId,
+      state: eventState,
+      meta: { pluginId: ctx.pluginId, schemaVersion: 1 },
+    } satisfies EducationSidecarResponse & { ok: true };
+    return c.json(response);
   });
 
   app.post("/sidecar/suggestion", async (c: any) => {
@@ -249,7 +260,7 @@ export default function registerEducationSidecarRoutes(app: any, ctx: any) {
       return c.json({
         ok: false,
         error: {
-          code: "EDUCATION_SUGGESTION_REQUIRES_REAL_SIGNAL",
+          code: EDUCATION_ERROR_CODE.SUGGESTION_REQUIRES_REAL_SIGNAL,
           message: invalidSuggestion,
         },
       }, 400);
@@ -284,19 +295,33 @@ export default function registerEducationSidecarRoutes(app: any, ctx: any) {
     const nextTurn = accepted
       ? await registerNextTurnStrategy(ctx, body, next.activeStrategy, requestSessionPath(c, body))
       : { registered: false, reason: "suggestion_dismissed" };
-    return c.json({ ok: true, studentId, state: next, strategy: next.activeStrategy, nextTurn });
+    const response = {
+      ok: true,
+      studentId,
+      state: next,
+      strategy: next.activeStrategy,
+      nextTurn,
+      meta: { pluginId: ctx.pluginId, schemaVersion: 1 },
+    } satisfies EducationSidecarResponse & {
+      ok: true;
+      strategy: typeof next.activeStrategy;
+      nextTurn: typeof nextTurn;
+    };
+    return c.json(response);
   });
 
   app.get("/sidecar/strategy", (c: any) => {
     const parsed = requireStudentId(c);
     if (parsed.error) return parsed.error;
     const state = readEducationSidecarState(ctx, parsed.studentId);
-    return c.json({
+    const response = {
       ok: true,
       studentId: parsed.studentId,
       strategy: state.activeStrategy,
       state,
-    });
+      meta: { pluginId: ctx.pluginId, schemaVersion: 1 },
+    } satisfies EducationSidecarResponse & { ok: true; strategy: typeof state.activeStrategy };
+    return c.json(response);
   });
 
   app.post("/sidecar/strategy", async (c: any) => {
@@ -306,7 +331,14 @@ export default function registerEducationSidecarRoutes(app: any, ctx: any) {
     const state = readEducationSidecarState(ctx, studentId);
     const strategy = state.activeStrategy;
     if (!strategy) {
-      return c.json({ ok: true, studentId, strategy: null, state });
+      const response = {
+        ok: true,
+        studentId,
+        strategy: null,
+        state,
+        meta: { pluginId: ctx.pluginId, schemaVersion: 1 },
+      } satisfies EducationSidecarResponse & { ok: true; strategy: null };
+      return c.json(response);
     }
     const status: EducationSidecarStrategy["status"] = action === "dismiss"
       ? "dismissed"
@@ -328,6 +360,13 @@ export default function registerEducationSidecarRoutes(app: any, ctx: any) {
       resourceGateMode: nextState.resourceGateMode,
       level: status === "consumed" ? "apply_once" : "observe",
     }));
-    return c.json({ ok: true, studentId, strategy: nextStrategy, state: eventState });
+    const response = {
+      ok: true,
+      studentId,
+      strategy: nextStrategy,
+      state: eventState,
+      meta: { pluginId: ctx.pluginId, schemaVersion: 1 },
+    } satisfies EducationSidecarResponse & { ok: true; strategy: typeof nextStrategy };
+    return c.json(response);
   });
 }

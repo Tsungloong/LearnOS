@@ -1,4 +1,5 @@
 import { execute as analyzeStudentProfile } from "../tools/analyze-student-profile.ts";
+import { EDUCATION_ERROR_CODE } from "../../../shared/education-contract.ts";
 import { appendEducationSidecarEvent, buildThresholdEvent } from "../lib/sidecar-store.ts";
 import { assertSafeStudentId } from "../lib/education-ids.ts";
 import { evaluateEducationSemantics } from "../lib/semantic-evaluator.ts";
@@ -86,7 +87,7 @@ export default function registerEducationSessionSyncRoutes(app: any, ctx: any) {
       return c.json({
         ok: false,
         error: {
-          code: "EDUCATION_SESSION_SYNC_REQUIRES_SESSION_PATH",
+          code: EDUCATION_ERROR_CODE.SESSION_SYNC_REQUIRES_SESSION_PATH,
           message: "\u5f53\u524d\u6559\u80b2\u5de5\u4f5c\u53f0\u6ca1\u6709\u7ed1\u5b9a\u5bf9\u8bdd\uff0c\u65e0\u6cd5\u8bfb\u53d6\u5bf9\u8bdd\u5386\u53f2\u3002",
         },
       }, 400);
@@ -95,7 +96,7 @@ export default function registerEducationSessionSyncRoutes(app: any, ctx: any) {
       return c.json({
         ok: false,
         error: {
-          code: "EDUCATION_SESSION_SYNC_BUS_UNAVAILABLE",
+          code: EDUCATION_ERROR_CODE.SESSION_SYNC_BUS_UNAVAILABLE,
           message: "\u5f53\u524d\u8fd0\u884c\u6001\u6ca1\u6709\u5f00\u653e session:history \u80fd\u529b\u3002",
         },
       }, 503);
@@ -112,7 +113,7 @@ export default function registerEducationSessionSyncRoutes(app: any, ctx: any) {
       return c.json({
         ok: false,
         error: {
-          code: "EDUCATION_SESSION_HISTORY_READ_FAILED",
+          code: EDUCATION_ERROR_CODE.SESSION_HISTORY_READ_FAILED,
           message: error?.message || "\u8bfb\u53d6\u5f53\u524d\u4f1a\u8bdd\u5386\u53f2\u5931\u8d25\u3002",
         },
       }, 502);

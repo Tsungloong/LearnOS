@@ -151,7 +151,12 @@ describe("LearnOS compatibility release contract", () => {
     });
     expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "workbench-dom")).toMatchObject({
       kind: "explicit",
-      paths: ["tests/education-core-page-dom.test.ts"],
+      paths: [
+        "desktop/src/react/__tests__/use-education-data.test.tsx",
+        "tests/education-contract.integration.test.ts",
+        "tests/education-core-page-dom.test.ts",
+        "tests/learnos-course-builder-dom.test.ts",
+      ],
     });
     expect(matrixConfig.EDUCATION_MATRIX_LAYERS.find((layer: { name: string }) => layer.name === "agent-loop")).toMatchObject({
       kind: "explicit",
@@ -163,7 +168,10 @@ describe("LearnOS compatibility release contract", () => {
     expect(allTests).toContain("tests/memory-routes.test.ts");
     expect(allTests).toContain("tests/workflow-tool.test.ts");
     expect(allTests).toContain("desktop/src/react/settings/tabs/__tests__/PluginsTab.test.tsx");
+    expect(allTests).toContain("desktop/src/react/__tests__/use-education-data.test.tsx");
+    expect(allTests).toContain("tests/education-contract.integration.test.ts");
     expect(allTests).toContain("tests/education-core-page-dom.test.ts");
+    expect(allTests).toContain("tests/learnos-course-builder-dom.test.ts");
     expect(allTests).toContain("tests/education-agent-loop.test.ts");
 
     const pluginCoverage = allTests.filter((file: string) => file.startsWith("tests/plugin-"));

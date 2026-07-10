@@ -1,22 +1,9 @@
 import React from 'react';
 import { useStore } from '../../stores';
 
-/** 观察事件的容错取值：sidecar API 字段形态与在制品不同的兼容层 */
-function readObs(obs: Record<string, unknown>) {
-  return {
-    agent: String(obs.role ?? obs.agent ?? '导师'),
-    detail: String(obs.text ?? obs.detail ?? obs.message ?? ''),
-    trigger: obs.trigger ? String(obs.trigger) : null,
-    reviewStatus: obs.reviewStatus ? String(obs.reviewStatus) : null,
-    time: obs.createdAt ? new Date(String(obs.createdAt)).toLocaleTimeString() : null,
-  };
-}
-
 export function LearnOSSidecarPanel() {
   const sidecarObservations = useStore((s) => s.sidecarObservations);
   const educationFetchState = useStore((s) => s.educationFetchState);
-
-  const observations = sidecarObservations.map((o) => readObs(o as Record<string, unknown>));
 
   return (
     <div className="learnos-sidecar-panel">
@@ -29,28 +16,30 @@ export function LearnOSSidecarPanel() {
       <div className="panel-section observations-section">
         <h4>👥 导师团队实时观察</h4>
         <div className="observation-list">
-          {observations.length === 0 && (
+          {sidecarObservations.length === 0 && (
             <p className="obs-empty-hint">
               {educationFetchState === 'loading'
                 ? '正在同步教学观察…'
                 : '暂无观察记录。开始研学对话后，导师团队的观察将实时出现在这里。'}
             </p>
           )}
-          {observations.map((obs, index) => (
-            <div key={index} className="observation-item">
-              <span className="obs-agent-badge">{obs.agent}</span>
-              <p className="obs-detail-text">{obs.detail}</p>
-              {(obs.trigger || obs.reviewStatus) && (
-                <div className="obs-audit-row">
-                  {obs.trigger && <span className="obs-trigger" title="触发依据">依据: {obs.trigger}</span>}
-                  {obs.reviewStatus && (
-                    <span className={`obs-review-status status-${obs.reviewStatus}`} title="审查状态">
-                      {obs.reviewStatus === 'approved' ? '✓ 已审查' : obs.reviewStatus}
-                    </span>
-                  )}
-                  {obs.time && <span className="obs-time">{obs.time}</span>}
-                </div>
-              )}
+          {sidecarObservations.map((obs) => (
+            <div key={obs.id} className="observation-item">
+              <span className="obs-agent-badge">{obs.typeLabel}</span>
+              <p className="obs-detail-text">{obs.summary}</p>
+              <div className="obs-audit-row">
+                <span className="obs-trigger" title="触发来源">来源: {obs.triggerLabel}</span>
+                <span
+                  className={`obs-review-status status-${obs.threshold.passed ? 'approved' : 'observe'}`}
+                  title="建议阈值"
+                >
+                  阈值: {obs.thresholdLabel}
+                  {obs.threshold.testMode ? '（测试模式）' : ''}
+                </span>
+                <span className="obs-time">
+                  {new Date(obs.createdAt).toLocaleTimeString()}
+                </span>
+              </div>
             </div>
           ))}
         </div>

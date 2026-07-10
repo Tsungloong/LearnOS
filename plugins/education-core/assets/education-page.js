@@ -1,12 +1,26 @@
 ﻿(function () {
   const INTERNAL_STUDENT_ID = "self";
-  const ACTION_LABELS = {
-    bootstrap: "一键更新",
-    profile: "更新画像",
-    path: "生成路径",
-    assessment: "记录评估",
-    "resource-pack": "生成资源建议",
-  };
+  const educationContract = window.LearnOSEducationContract;
+  if (
+    !educationContract
+    || typeof educationContract.parseResponse !== "function"
+    || typeof educationContract.parseCollection !== "function"
+    || typeof educationContract.parseValue !== "function"
+    || typeof educationContract.readErrorCode !== "function"
+    || typeof educationContract.errorText !== "function"
+    || typeof educationContract.statusText !== "function"
+    || typeof educationContract.label !== "function"
+  ) {
+    throw new Error("LearnOS 教育契约适配器未加载，页面无法安全初始化。");
+  }
+
+  function educationLabel(group, value, fallback) {
+    return educationContract.label(group, value, fallback);
+  }
+
+  function actionLabel(value) {
+    return educationLabel("action", value, "执行");
+  }
 
   function byId(id) {
     return document.getElementById(id);
@@ -44,31 +58,38 @@
     };
   }
 
-  async function fetchJson(url) {
+  async function responseError(response) {
+    let body = null;
+    try {
+      body = await response.json();
+    } catch {}
+    const error = new Error(educationContract.errorText(body));
+    error.code = educationContract.readErrorCode(body);
+    error.body = body;
+    error.status = response.status;
+    return error;
+  }
+
+  async function fetchJson(url, responseName) {
     const response = await fetch(url, {
       credentials: "include",
       headers: surfaceHeaders(),
     });
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    return response.json();
+    if (!response.ok) throw await responseError(response);
+    const body = await response.json();
+    return responseName ? educationContract.parseResponse(responseName, body) : body;
   }
 
-  async function postJson(url, payload) {
+  async function postJson(url, payload, responseName) {
     const response = await fetch(url, {
       method: "POST",
       credentials: "include",
       headers: surfaceHeaders({ "content-type": "application/json" }),
       body: JSON.stringify(payload),
     });
-    if (!response.ok) {
-      let detail = "";
-      try {
-        const body = await response.json();
-        detail = body && body.error ? ": " + body.error : "";
-      } catch {}
-      throw new Error("HTTP " + response.status + detail);
-    }
-    return response.json();
+    if (!response.ok) throw await responseError(response);
+    const body = await response.json();
+    return responseName ? educationContract.parseResponse(responseName, body) : body;
   }
 
   function compact(value, fallback) {
@@ -110,22 +131,7 @@
   }
 
   function statusText(value) {
-    const map = {
-      ready: "可使用",
-      loaded: "已加载",
-      completed: "已完成",
-      planned: "已规划",
-      failed: "失败",
-      error: "出错",
-      aborted: "已中止",
-      pending: "等待中",
-      pending_artifacts: "等待建议",
-      profile_analyzed: "画像已更新",
-      path_planned: "路径已生成",
-      learning_assessed: "评估已记录",
-      resource_pack_orchestrated: "资源建议已生成",
-    };
-    return map[value] || value || "等待中";
+    return educationContract.statusText(value);
   }
 
   function escapeHtml(value) {
@@ -319,15 +325,15 @@
       const threshold = event.threshold || {};
       const badges = [
         isHistory ? '<span class="education-badge">历史噪声</span>' : "",
-        event.triggerSource ? '<span class="education-badge">' + escapeHtml(event.triggerSource) + "</span>" : "",
-        threshold.level ? '<span class="education-badge">' + escapeHtml(threshold.level) + "</span>" : "",
+        event.triggerSource ? '<span class="education-badge">' + escapeHtml(educationLabel("triggerSource", event.triggerSource, "其他来源")) + "</span>" : "",
+        threshold.level ? '<span class="education-badge">' + escapeHtml(educationLabel("traceLevel", threshold.level, "未知层级")) + "</span>" : "",
         threshold.testMode ? '<span class="education-status education-status--pending">测试模式</span>' : "",
       ].join("");
       const reasons = Array.isArray(event.reasons) ? event.reasons : [];
       return [
         '<article class="education-event">',
         '<div class="education-event__head">',
-        '<span class="education-event__type">' + escapeHtml(event.type || "education_event") + "</span>",
+        '<span class="education-event__type">' + escapeHtml(educationLabel("traceEventType", event.type, "教育事件")) + "</span>",
         badges,
         "</div>",
         '<p class="education-event__summary">' + escapeHtml(event.summary || "教育侧车记录了一次状态变化。") + "</p>",
@@ -343,81 +349,22 @@
     ].join("");
   }
 
-  const TEACHING_SPEC_LABELS = {
-    turn_observation: "教学观察",
-    profile_candidate: "画像候选",
-    resource_offer: "资源建议",
-    resource_generation: "资源生成",
-    adversarial_review: "对抗审查",
-    assessment_update: "学习评估",
-    path_adjustment: "路径调整",
-    misconception_probe: "错因探测",
-  };
-
-  const HANDOFF_NODE_LABELS = {
-    profile: "学习画像",
-    profile_candidate: "画像候选",
-    path: "学习路径",
-    assessment: "学习评估",
-    resource_offer: "资源建议",
-    resource_generation: "资源生成",
-    adversarial_review: "对抗审查",
-    misconception_probe: "错因探测",
-  };
-
   function handoffNodeLabel(value) {
     const text = compact(value, "");
-    return HANDOFF_NODE_LABELS[text] || TEACHING_SPEC_LABELS[text] || text || "环节";
+    return educationLabel("handoffNode", text, "环节");
   }
-
-  const TRACE_LEVEL_LABELS = {
-    observe: "旁路观察",
-    suggest: "资源建议",
-    review: "审查",
-  };
-
-  const TRACE_REASON_CODE_LABELS = {
-    explicit_request: "学生明确索要",
-    repeated_confusion: "反复困惑",
-    practice_failed: "练习失败",
-    path_requires_resource: "路径需要资源",
-    insufficient_signal: "信号不足",
-    cooldown_active: "建议冷却中",
-    resource_gate_off: "资源机关关闭",
-  };
-
-  const TRACE_EVENT_TYPE_LABELS = {
-    observation_created: "生成教学观察",
-    resource_gate_suggested: "给出资源建议",
-    review_completed: "完成审查",
-  };
-
-  const TRACE_PROFILE_STATUS_LABELS = {
-    candidate: "候选",
-    confirmed: "已确认",
-    stable: "稳定",
-  };
-
-  const TRACE_DRIFT_FIELD_LABELS = {
-    "offer.allowed": "是否给出资源建议",
-    "offer.reasonCode": "触发原因",
-    "profileWrite.status": "画像写入状态",
-    "stateEvent.type": "决策动作",
-    "stateEvent.level": "决策层级",
-    primarySpecId: "教学决策类型",
-  };
 
   function traceValueLabel(field, value) {
     if (value === true) return "是";
     if (value === false) return "否";
     const text = compact(value, "");
     if (!text) return "-";
-    if (field === "offer.reasonCode") return TRACE_REASON_CODE_LABELS[text] || text;
-    if (field === "profileWrite.status") return TRACE_PROFILE_STATUS_LABELS[text] || text;
-    if (field === "stateEvent.type") return TRACE_EVENT_TYPE_LABELS[text] || text;
-    if (field === "stateEvent.level") return TRACE_LEVEL_LABELS[text] || text;
-    if (field === "primarySpecId") return TEACHING_SPEC_LABELS[text] || text;
-    return text;
+    if (field === "offer.reasonCode") return educationLabel("traceReasonCode", text, "未知原因");
+    if (field === "profileWrite.status") return educationLabel("traceProfileStatus", text, "未知状态");
+    if (field === "stateEvent.type") return educationLabel("traceEventType", text, "未知动作");
+    if (field === "stateEvent.level") return educationLabel("traceLevel", text, "未知层级");
+    if (field === "primarySpecId") return educationLabel("teachingSpec", text, "未知教学决策");
+    return "未知值";
   }
 
   function traceReasonText(reason) {
@@ -450,11 +397,11 @@
     const rows = fields.map((field) => {
       if (field && typeof field === "object") {
         const key = compact(field.field || field.name, "");
-        const name = TRACE_DRIFT_FIELD_LABELS[key] || key || "决策字段";
+        const name = educationLabel("traceDriftField", key, "决策字段");
         return "<li>" + escapeHtml(name) + "：录制时「" + escapeHtml(traceValueLabel(key, field.recorded)) + "」→ 当前策略「" + escapeHtml(traceValueLabel(key, field.replayed)) + "」</li>";
       }
       const text = compact(field, "");
-      return "<li>" + escapeHtml(TRACE_DRIFT_FIELD_LABELS[text] || text) + "</li>";
+      return "<li>" + escapeHtml(educationLabel("traceDriftField", text, "决策字段")) + "</li>";
     });
     if (!rows.length && round) {
       rows.push("<li>录制决策：" + escapeHtml(JSON.stringify(round.recorded || {})) + "</li>");
@@ -479,7 +426,7 @@
       const decision = entry && entry.decisionSnapshot ? entry.decisionSnapshot : {};
       const stateEvent = decision.stateEvent || {};
       const level = compact(stateEvent.level, "observe");
-      const specLabel = TEACHING_SPEC_LABELS[entry && entry.primarySpecId] || "教学决策";
+      const specLabel = educationLabel("teachingSpec", entry && entry.primarySpecId, "教学决策");
       const drifted = entry && entry.traceId ? driftByTraceId[entry.traceId] : null;
       const reasons = Array.isArray(entry && entry.reasonChain) ? entry.reasonChain : [];
       const probePrompt = decision.probe ? compact(decision.probe.prompt, "") : "";
@@ -498,7 +445,7 @@
         '<article class="education-event learnos-trace-entry" data-trace-drifted="' + (drifted ? "true" : "false") + '">',
         '<div class="education-event__head">',
         '<span class="education-event__type">' + escapeHtml(specLabel) + "</span>",
-        '<span class="education-badge">' + escapeHtml(TRACE_LEVEL_LABELS[level] || level) + "</span>",
+        '<span class="education-badge">' + escapeHtml(educationLabel("traceLevel", level, "未知层级")) + "</span>",
         entry && entry.createdAt ? '<span class="education-badge">' + escapeHtml(traceTimeText(entry.createdAt)) + "</span>" : "",
         drifted ? '<span class="education-status education-status--failed">与当前策略不同</span>' : "",
         "</div>",
@@ -533,7 +480,7 @@
     const checked = Math.max(0, total - skipped);
     const gates = summary.gateDistribution && typeof summary.gateDistribution === "object" ? summary.gateDistribution : {};
     const gateChips = Object.entries(gates)
-      .map(([key, count]) => '<span class="education-chip">' + escapeHtml(TRACE_REASON_CODE_LABELS[key] || key) + " × " + escapeHtml(String(count)) + "</span>")
+      .map(([key, count]) => '<span class="education-chip">' + escapeHtml(educationLabel("traceReasonCode", key, "未知原因")) + " × " + escapeHtml(String(count)) + "</span>")
       .join("");
     let resultBadge;
     if (checked === 0) {
@@ -604,17 +551,23 @@
       const counts = projection.counts || {};
       const sidecarEvents = sidecar && Array.isArray(sidecar.events) ? sidecar.events : [];
       const activeStrategy = sidecar && sidecar.activeStrategy ? sidecar.activeStrategy : null;
-      const memoryStatus = hana.memory && hana.memory.available ? "长期记忆可读取" : hana.reason || "长期记忆暂不可用";
+      const memoryStatus = hana.memory && hana.memory.available
+        ? educationLabel("memoryStatus", "available", "长期记忆可读取")
+        : educationLabel("memoryStatus", hana.reason, "长期记忆暂不可用");
       const factList = facts.length
         ? '<ul class="education-copy-list">' + facts.slice(0, 5).map((fact) => {
           const text = fact && (fact.fact || fact.text || fact.summary || fact.content || fact.id);
           const tags = Array.isArray(fact && fact.tags) && fact.tags.length ? " [" + fact.tags.join(", ") + "]" : "";
           return "<li>" + escapeHtml(String(text || JSON.stringify(fact)) + tags) + "</li>";
         }).join("") + "</ul>"
-        : '<p class="education-panel__hint">' + escapeHtml(hana.reason || "长期记忆存储还没有返回学习相关的记忆条目。") + "</p>";
+        : '<p class="education-panel__hint">' + escapeHtml(
+          hana.reason
+            ? educationLabel("memoryStatus", hana.reason, "长期记忆暂不可用")
+            : "长期记忆存储还没有返回学习相关的记忆条目。",
+        ) + "</p>";
       return [
         '<div class="education-kv education-kv--wide">',
-        "<strong>接口</strong><span>/memory</span>",
+        "<strong>来源</strong><span>记忆服务</span>",
         "<strong>状态</strong><span>" + escapeHtml(memoryStatus) + "</span>",
         "</div>",
         '<div class="education-grid education-grid--three">',
@@ -649,32 +602,34 @@
         ? data.memories
         : [];
     const policy = data && (data.policy || data.memoryPolicy || data.status);
+    const policyText = policy
+      ? educationLabel("memoryStatus", policy, "记忆状态未知")
+      : "记忆已读取";
     const header = [
       '<div class="education-kv education-kv--wide">',
-      "<strong>接口</strong><span>/memory</span>",
-      "<strong>状态</strong><span>" + escapeHtml(policy || "已读取") + "</span>",
+      "<strong>来源</strong><span>记忆服务</span>",
+      "<strong>状态</strong><span>" + escapeHtml(policyText) + "</span>",
       "</div>",
     ].join("");
     if (items.length === 0) {
-      return header + renderEmpty("记忆接口已返回，但没有可展示条目。", "这里不生成示例记忆，只显示 /memory 的真实返回。");
+      return header + renderEmpty("记忆服务已返回，但没有可展示条目。", "这里不生成示例记忆，只显示记忆服务的真实返回。");
     }
     const renderItem = (item, isCurrent) => [
       '<article class="education-item">',
       '<div class="education-item__meta">',
       isCurrent ? '<span class="education-status education-status--ready">当前记忆</span>' : '<span class="education-badge">历史记忆</span>',
-      item && item.kind ? '<span class="education-badge">' + escapeHtml(item.kind) + "</span>" : "",
+      item && item.kind ? '<span class="education-badge">' + escapeHtml(educationLabel("memoryKind", item.kind, "其他记忆")) + "</span>" : "",
       item && item.updatedAt ? '<span class="education-badge">' + escapeHtml(item.updatedAt) + "</span>" : "",
       "</div>",
       '<div class="education-item__title">' + escapeHtml(item && (item.title || item.id || item.key || "记忆条目")) + "</div>",
-      '<p class="education-panel__hint">' + escapeHtml(item && (item.text || item.fact || item.summary || item.content || JSON.stringify(item))) + "</p>",
+      '<p class="education-panel__hint">' + escapeHtml(item && (item.text || item.fact || item.summary || item.content || "记忆内容暂不可读")) + "</p>",
       "</article>",
     ].join("");
     return header + renderItem(items[0], true) + renderHistory(items, "折叠历史记忆", (item) => renderItem(item, false));
   }
 
-  function renderMemoryError(error) {
-    const message = error && error.message ? error.message : String(error);
-    return renderEmpty("记忆接口读取失败。", "/memory 返回真实错误：" + message);
+  function renderMemoryError() {
+    return renderEmpty("记忆服务读取失败。", "记忆服务暂时不可用，请稍后重试。");
   }
 
   function reflectionStatusText(value) {
@@ -683,7 +638,7 @@
       emerging: "正在形成",
       stable: "较稳定",
     };
-    return map[value] || value || "观察中";
+    return map[value] || "观察中";
   }
 
   function renderReflection(data) {
@@ -728,9 +683,12 @@
       '<strong>边界</strong>',
       '<p>' + escapeHtml(boundary.text || "学习反思镜只作为建议系统。") + "</p>",
       '<div class="education-chip-list">',
-      '<span class="education-chip">' + escapeHtml(boundary.memoryText || boundary.memoryPolicy || "记忆策略待确认") + "</span>",
+      '<span class="education-chip">' + escapeHtml(
+        boundary.memoryText
+          || (boundary.memoryPolicy ? educationLabel("memoryStatus", boundary.memoryPolicy, "记忆策略未知") : "记忆策略待确认"),
+      ) + "</span>",
       '<span class="education-chip">' + escapeHtml(boundary.resourceText || boundary.resourceGateMode || "资源机关待确认") + "</span>",
-      '<span class="education-chip">下一轮影响：' + escapeHtml(boundary.nextTurnAffects || "none") + "</span>",
+      '<span class="education-chip">' + escapeHtml(educationLabel("nextTurnAffects", boundary.nextTurnAffects || "none", "下一轮影响待确认")) + "</span>",
       "</div>",
       "</div>",
       "</div>",
@@ -792,9 +750,9 @@
       [
         renderActiveStrategy(sidecar),
         '<div class="education-kv">',
-        "<strong>触发源</strong><span>" + escapeHtml(state.lastTriggerSource || "initial") + "</span>",
-        "<strong>资源机关</strong><span>" + escapeHtml(values["education-resource-gate-mode"]) + "</span>",
-        "<strong>记忆策略</strong><span>" + escapeHtml(values["education-memory-policy"]) + "</span>",
+        "<strong>触发源</strong><span>" + escapeHtml(educationLabel("triggerSource", state.lastTriggerSource || "initial", "其他来源")) + "</span>",
+        "<strong>资源机关</strong><span>" + escapeHtml(educationLabel("resourceGateMode", values["education-resource-gate-mode"], "资源机关待确认")) + "</span>",
+        "<strong>记忆策略</strong><span>" + escapeHtml(educationLabel("memoryStatus", values["education-memory-policy"], "记忆策略未知")) + "</span>",
         "<strong>建议角色</strong><span>" + escapeHtml(values["education-suggested-teacher"]) + "</span>",
         "</div>",
         reasons.length ? '<ul class="education-copy-list">' + reasons.map((reason) => "<li>" + escapeHtml(reason) + "</li>").join("") + "</ul>" : "",
@@ -845,7 +803,7 @@
       } else {
         button.dataset.loading = "false";
         const action = button.getAttribute("data-education-action");
-        button.textContent = ACTION_LABELS[action] || "执行";
+        button.textContent = actionLabel(action);
       }
     });
   }
@@ -1020,7 +978,7 @@
       button.dataset.bound = "true";
       button.addEventListener("click", async function () {
         const action = this.getAttribute("data-education-action") || "bootstrap";
-        const label = ACTION_LABELS[action] || "执行";
+        const label = actionLabel(action);
         const payload = payloadFromForm();
         const missing = validateActionPayload(action, payload);
         if (missing.length) {
@@ -1130,7 +1088,7 @@
             studentId: INTERNAL_STUDENT_ID,
             ...payloadFromForm(),
             triggerReasons: ["用户显式保存教育工作台控制项。"],
-          });
+          }, "sidecar");
           applySidecarState(state);
           setSection("education-events-section", renderEvents(state));
           await refreshData(base);
@@ -1160,14 +1118,14 @@
     refresh.dataset.bound = "true";
     refresh.addEventListener("click", async function () {
       refresh.disabled = true;
-      setSection("education-memory-section", '<div class="education-loading">正在读取 /memory...</div>');
+      setSection("education-memory-section", '<div class="education-loading">正在读取记忆服务...</div>');
       try {
         const memory = await fetchJson(apiUrl(base, "/memory", { studentId: INTERNAL_STUDENT_ID }));
         setSection("education-memory-section", renderMemory(memory));
         setActionStatus("记忆管理已刷新", "success");
       } catch (error) {
         setSection("education-memory-section", renderMemoryError(error));
-        setActionStatus("记忆读取失败：" + (error && error.message ? error.message : String(error)), "error");
+        setActionStatus("记忆读取失败，请稍后重试。", "error");
       } finally {
         refresh.disabled = false;
       }
@@ -1189,7 +1147,7 @@
             studentId: INTERNAL_STUDENT_ID,
             action,
             ...payloadFromForm(),
-          });
+          }, "sidecar");
           if (action === "accept") {
             if (card) card.dataset.state = "accepted";
             setActionStatus("已采纳：下一轮只加入一条短暂学习策略", "success");
@@ -1240,7 +1198,7 @@
           const state = await postJson(apiUrl(base, "/sidecar/strategy"), {
             studentId: INTERNAL_STUDENT_ID,
             action: "consume",
-          });
+          }, "sidecar");
           applySidecarState(state);
           setSection("education-events-section", renderEvents(state));
           await refreshData(base);
@@ -1265,12 +1223,12 @@
       }
     }
     const settled = await Promise.allSettled([
-      fetchJson(apiUrl(base, "/profile", { studentId: INTERNAL_STUDENT_ID })),
-      fetchJson(apiUrl(base, "/paths", { studentId: INTERNAL_STUDENT_ID })),
-      fetchJson(apiUrl(base, "/assessments", { studentId: INTERNAL_STUDENT_ID })),
-      fetchJson(apiUrl(base, "/resource-packs", { studentId: INTERNAL_STUDENT_ID })),
-      fetchJson(apiUrl(base, "/sidecar", { studentId: INTERNAL_STUDENT_ID })),
-      fetchJson(apiUrl(base, "/reflection", { studentId: INTERNAL_STUDENT_ID })),
+      fetchJson(apiUrl(base, "/profile", { studentId: INTERNAL_STUDENT_ID }), "profile"),
+      fetchJson(apiUrl(base, "/paths", { studentId: INTERNAL_STUDENT_ID }), "paths"),
+      fetchJson(apiUrl(base, "/assessments", { studentId: INTERNAL_STUDENT_ID }), "assessments"),
+      fetchJson(apiUrl(base, "/resource-packs", { studentId: INTERNAL_STUDENT_ID }), "resourcePacks"),
+      fetchJson(apiUrl(base, "/sidecar", { studentId: INTERNAL_STUDENT_ID }), "sidecar"),
+      fetchJson(apiUrl(base, "/reflection", { studentId: INTERNAL_STUDENT_ID }), "reflection"),
     ]);
     const memoryResult = await fetchJson(apiUrl(base, "/memory", { studentId: INTERNAL_STUDENT_ID }))
       .then((data) => ({ ok: true, data }))
@@ -1623,8 +1581,8 @@
 
   async function loadLearnOSCourseKnowledge() {
     const base = pluginBasePath();
-    const listing = await fetchJson(apiUrl(base, "/course-workspace/courses"));
-    const courses = Array.isArray(listing && listing.courses) ? listing.courses : [];
+    const listing = await fetchJson(apiUrl(base, "/course-workspace/courses"), "courseList");
+    const courses = educationContract.parseCollection("courseList", listing);
     if (!courses.length) {
       latestCourseSourceRefs = [];
       renderLearnOSCourseKnowledge({
@@ -1637,8 +1595,8 @@
       return;
     }
     const courseId = compact(courses[0].courseId, "");
-    const detail = await fetchJson(apiUrl(base, "/course-workspace/courses/" + encodeURIComponent(courseId)));
-    renderLearnOSCourseKnowledge({ index: detail && detail.index ? detail.index : {} });
+    const detail = await fetchJson(apiUrl(base, "/course-workspace/courses/" + encodeURIComponent(courseId)), "courseDetail");
+    renderLearnOSCourseKnowledge({ index: detail.index });
   }
 
   async function refreshLearnOSCourseKnowledge() {
@@ -1655,15 +1613,9 @@
     }
   }
 
-  const COURSE_STATUS_LABELS = {
-    draft: "草稿",
-    in_review: "审查中",
-    published: "已发布",
-  };
-
   function courseStatusChip(status) {
-    const key = compact(status, "draft");
-    const label = COURSE_STATUS_LABELS[key] || COURSE_STATUS_LABELS.draft;
+    const key = compact(status, "");
+    const label = educationLabel("courseStatus", key, "未知状态");
     if (key === "published") {
       return '<span class="education-status education-status--ready" data-course-status="true">' + escapeHtml(label) + "</span>";
     }
@@ -1735,51 +1687,26 @@
     ].join("");
   }
 
-  const COURSE_QUALITY_LABELS = {
-    pass: "通过",
-    partial: "部分达标",
-    revise: "需修改",
-  };
-
-  const COURSE_TEACHER_DECISION_LABELS = {
-    pending: "待审查",
-    approve: "已通过",
-    revise: "已退回",
-  };
-
-  const COURSE_ACTION_ERROR_LABELS = {
-    course_exists: "同名课程已存在，请换一个标题，或先删除原课程。",
-    course_store_unavailable: "课程存储暂时不可用，稍后重试。",
-    course_published: "课程已发布，不能再修改。",
-    build_not_ready: "还有未通过的草稿项，暂时不能发布。",
-    stale_build: "这份草稿已被更新的构建取代，请刷新后重试。",
-    invalid_course_state: "请先生成构建草稿，再进行发布。",
-    invalid_decision: "无效的审查决定。",
-    build_not_found: "找不到对应的构建草稿。",
-    item_not_found: "找不到对应的草稿项。",
-    course_not_found: "找不到对应的课程。",
-  };
-
   function courseActionErrorText(error) {
-    const message = error && error.message ? error.message : String(error);
-    const codes = Object.keys(COURSE_ACTION_ERROR_LABELS);
-    for (let i = 0; i < codes.length; i += 1) {
-      if (message.indexOf(codes[i]) !== -1) return COURSE_ACTION_ERROR_LABELS[codes[i]];
+    if (error && Object.prototype.hasOwnProperty.call(error, "body")) {
+      return educationContract.errorText(error.body);
     }
-    return message;
+    if (error && error.code) {
+      return educationContract.errorText({ error: { code: error.code } });
+    }
+    return educationContract.errorText(null);
   }
 
   function courseQualityChip(status) {
     const key = compact(status, "");
-    const label = COURSE_QUALITY_LABELS[key];
-    if (!label) return "";
+    const label = educationLabel("courseQuality", key, "未知状态");
     const tone = key === "pass" ? "ready" : key === "revise" ? "failed" : "pending";
     return '<span class="education-status education-status--' + tone + '" data-course-quality="true">' + escapeHtml(label) + "</span>";
   }
 
   function courseTeacherDecisionChip(decision) {
-    const key = compact(decision, "pending");
-    const label = COURSE_TEACHER_DECISION_LABELS[key] || COURSE_TEACHER_DECISION_LABELS.pending;
+    const key = compact(decision, "");
+    const label = educationLabel("courseTeacherDecision", key, "未知状态");
     if (key === "approve") {
       return '<span class="education-status education-status--ready" data-course-decision="true">' + escapeHtml(label) + "</span>";
     }
@@ -1789,12 +1716,7 @@
     return '<span class="education-badge" data-course-decision="true">' + escapeHtml(label) + "</span>";
   }
 
-  const COURSE_DRAFT_SECTION_LABELS = {
-    goal: "学习目标",
-    sourceExcerpts: "来源摘录",
-    teachingMoves: "教学动作",
-    checkQuestion: "检查题",
-  };
+  const COURSE_DRAFT_SECTION_KEYS = ["goal", "sourceExcerpts", "teachingMoves", "checkQuestion", "answerGuide"];
 
   function renderCourseDraftMaterial(material) {
     if (!material) return "";
@@ -1803,10 +1725,10 @@
     }
     if (typeof material !== "object") return "";
     const parts = [];
-    Object.keys(COURSE_DRAFT_SECTION_LABELS).forEach((key) => {
+    COURSE_DRAFT_SECTION_KEYS.forEach((key) => {
       const value = material[key];
       if (!value) return;
-      const label = COURSE_DRAFT_SECTION_LABELS[key];
+      const label = educationLabel("courseDraftSection", key, "课程内容");
       if (Array.isArray(value)) {
         const rows = value.map((entry) => "<li>" + escapeHtml(compact(entry, "")) + "</li>").filter((row) => row !== "<li></li>").join("");
         if (rows) parts.push("<details class=\"education-audit\"><summary>" + escapeHtml(label) + "</summary><div class=\"education-audit__body\"><ul class=\"education-copy-list\">" + rows + "</ul></div></details>");
@@ -1931,22 +1853,24 @@
     try {
       if (courseBuilderView.mode === "detail" && courseBuilderView.courseId) {
         const encodedCourseId = encodeURIComponent(courseBuilderView.courseId);
-        const detail = await fetchJson(apiUrl(base, "/course-workspace/courses/" + encodedCourseId));
+        const detail = await fetchJson(apiUrl(base, "/course-workspace/courses/" + encodedCourseId), "courseDetail");
         const currentBuildId = detail && detail.course ? compact(detail.course.currentBuildId, "") : "";
         let build = null;
         if (currentBuildId) {
-          build = await fetchJson(apiUrl(base, "/course-workspace/courses/" + encodedCourseId + "/builds/" + encodeURIComponent(currentBuildId)))
-            .then((data) => (data && data.build ? data.build : null))
-            .catch(() => null);
+          const buildResponse = await fetchJson(
+            apiUrl(base, "/course-workspace/courses/" + encodedCourseId + "/builds/" + encodeURIComponent(currentBuildId)),
+            "courseBuild",
+          );
+          build = educationContract.parseValue("courseBuild", buildResponse);
         }
         if (isStale()) return;
         courseBuilderView.buildId = build ? currentBuildId : "";
         setSection("learnos-course-builder-section", renderCourseBuilderDetail(detail, build));
         return;
       }
-      const data = await fetchJson(apiUrl(base, "/course-workspace/courses"));
+      const data = await fetchJson(apiUrl(base, "/course-workspace/courses"), "courseList");
       if (isStale()) return;
-      latestCourseList = Array.isArray(data && data.courses) ? data.courses : [];
+      latestCourseList = educationContract.parseCollection("courseList", data);
       setSection("learnos-course-builder-section", renderCourseBuilderList(data));
     } catch (error) {
       if (isStale()) return;
@@ -2019,7 +1943,7 @@
           courseBuilderView = { mode: "list", courseId: null };
           await loadCourseBuilder(base);
         } else if (action === "build" && courseBuilderView.courseId) {
-          await postJson(apiUrl(base, "/course-workspace/courses/" + encodeURIComponent(courseBuilderView.courseId) + "/build"), {});
+          await postJson(apiUrl(base, "/course-workspace/courses/" + encodeURIComponent(courseBuilderView.courseId) + "/build"), {}, "courseBuild");
           await loadCourseBuilder(base);
           setActionStatus("构建草稿已生成，请逐项审查", "success");
         } else if ((action === "review-approve" || action === "review-revise") && courseBuilderView.courseId && button.dataset.itemId) {
@@ -2028,6 +1952,7 @@
           await postJson(
             apiUrl(base, "/course-workspace/courses/" + encodeURIComponent(courseBuilderView.courseId) + "/builds/" + encodeURIComponent(buildId) + "/items/" + encodeURIComponent(button.dataset.itemId) + "/review"),
             { decision: action === "review-approve" ? "approve" : "revise" },
+            "courseBuild",
           );
           await loadCourseBuilder(base);
           setActionStatus(action === "review-approve" ? "草稿项已通过" : "草稿项已退回", "success");
