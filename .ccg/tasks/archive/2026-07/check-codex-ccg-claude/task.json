@@ -1,0 +1,12 @@
+{
+  "id": "check-codex-ccg-claude",
+  "title": "检查工作区 Codex 是否可通过 CCG 调用 Claude",
+  "status": "completed",
+  "complexity": "S",
+  "risk": "low",
+  "domain": "tooling",
+  "currentPhase": "completed",
+  "nextAction": "归档任务记录",
+  "createdAt": "2026-07-10T16:44:08Z",
+  "branch": "feat/p2-dynamic-teaching-workflow"
+}
