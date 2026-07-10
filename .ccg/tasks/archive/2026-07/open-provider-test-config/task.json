@@ -1,0 +1,12 @@
+{
+  "id": "open-provider-test-config",
+  "title": "打开测试环境的模型密钥与 API 地址配置页",
+  "status": "completed",
+  "complexity": "S",
+  "risk": "low",
+  "domain": "tooling",
+  "currentPhase": "completed",
+  "nextAction": "OpenAI 测试配置页已保留，等待使用者输入密钥并验证连接",
+  "createdAt": "2026-07-10T00:00:00+08:00",
+  "branch": "feat/p2-dynamic-teaching-workflow"
+}
