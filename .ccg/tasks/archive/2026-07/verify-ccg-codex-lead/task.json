@@ -1,0 +1,12 @@
+{
+  "id": "verify-ccg-codex-lead",
+  "title": "验证 CCG 配置的 Codex 主导能力",
+  "status": "completed",
+  "complexity": "S",
+  "risk": "low",
+  "domain": "tooling",
+  "currentPhase": "completed",
+  "nextAction": "已验证并归档",
+  "createdAt": "2026-07-10T00:00:00Z",
+  "branch": "main"
+}
