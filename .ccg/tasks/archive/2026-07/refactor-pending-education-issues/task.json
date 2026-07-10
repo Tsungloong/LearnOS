@@ -1,0 +1,12 @@
+{
+  "id": "refactor-pending-education-issues",
+  "title": "重构修复教育前端审查遗留问题并完成截图验收",
+  "status": "completed",
+  "complexity": "L+",
+  "risk": "medium",
+  "domain": "fullstack",
+  "currentPhase": "completed",
+  "nextAction": "归档任务记录",
+  "createdAt": "2026-07-10T00:00:00+08:00",
+  "branch": "feat/p2-dynamic-teaching-workflow"
+}

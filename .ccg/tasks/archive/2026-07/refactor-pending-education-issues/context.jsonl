@@ -1,0 +1,6 @@
+{"file":".ccg/tasks/frontend-adversarial-review/task.json","reason":"上一轮任务明确列出的剩余工作"}
+{"file":".ccg/tasks/frontend-adversarial-review/plan.md","reason":"F1.0 与 F3 的验收定义"}
+{"file":"plugins/education-core/routes/page.ts","reason":"真实页面壳层来源"}
+{"file":"plugins/education-core/assets/education-page.js","reason":"插件端契约和中文映射消费者"}
+{"file":"desktop/src/react/hooks/use-education-api.ts","reason":"桌面端教育响应解析器"}
+{"file":"tests/education-core-page-dom.test.ts","reason":"当前手写 DOM fixture 测试"}
