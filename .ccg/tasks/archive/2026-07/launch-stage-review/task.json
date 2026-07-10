@@ -1,0 +1,12 @@
+{
+  "id": "launch-stage-review",
+  "title": "拉起最小可验证 Demo 的 Stage 1 阶段性审核环境",
+  "status": "completed",
+  "complexity": "S",
+  "risk": "low",
+  "domain": "tooling",
+  "currentPhase": "completed",
+  "nextAction": "审核页已在 Codex 内保留，等待使用者阶段性审核",
+  "createdAt": "2026-07-10T00:00:00+08:00",
+  "branch": "feat/p2-dynamic-teaching-workflow"
+}
