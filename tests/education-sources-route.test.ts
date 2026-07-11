@@ -90,6 +90,23 @@ describe("education sources routes", () => {
         locator: "# Attention",
       },
     });
+    expect(search.results[0].ref.chunkId).toBe(search.results[0].chunk.chunkId);
+    expect(search.results[0].ref.anchor).toEqual(search.results[0].chunk.anchor);
+
+    const wrongChunkSearch = await app.request("http://plugin/sources/search", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        studentId: "self",
+        query: "query key value",
+        sourceIds: [created.source.sourceId],
+        chunkIds: ["chk_not_the_cited_chunk_0"],
+        limit: 1,
+        minScore: 0,
+      }),
+    });
+    expect(wrongChunkSearch.status).toBe(200);
+    expect((await json(wrongChunkSearch)).results).toEqual([]);
 
     const deleteRes = await app.request(`http://plugin/sources/${created.source.sourceId}`, { method: "DELETE" });
     expect(deleteRes.status).toBe(200);

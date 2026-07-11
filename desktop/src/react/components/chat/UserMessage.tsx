@@ -29,6 +29,7 @@ interface Props {
   hideIdentity?: boolean;
   userIdentity?: { name?: string | null; avatarUrl?: string | null };
   isLatestUserMessage?: boolean;
+  replayBlockedByGrounding?: boolean;
   messageRef?: (element: HTMLDivElement | null) => void;
 }
 
@@ -40,6 +41,7 @@ export const UserMessage = memo(function UserMessage({
   hideIdentity = false,
   userIdentity,
   isLatestUserMessage = false,
+  replayBlockedByGrounding = false,
   messageRef,
 }: Props) {
   const userAvatarUrl = useStore(s => s.userAvatarUrl);
@@ -140,30 +142,48 @@ export const UserMessage = memo(function UserMessage({
       disabled: busy || !editValue.trim(),
     },
   ], [busy, editValue, handleCancelEdit, handleConfirmEdit, t]);
-  const latestActions: MessageFooterAction[] = useMemo(() => canShowLatestActions ? [
-    {
-      id: 'copy',
-      title: t('common.copyText'),
-      icon: copied ? <CheckIcon /> : <CopyIcon />,
-      onClick: () => handleCopy(),
-      disabled: isStreaming || busy,
-      active: copied,
-    },
-    {
-      id: 'regenerate',
-      title: t('common.regenerate'),
-      icon: <RegenerateIcon />,
-      onClick: () => { void handleRegenerate(); },
-      disabled: isStreaming || busy,
-    },
-    {
-      id: 'edit',
-      title: t('common.edit'),
-      icon: <EditIcon />,
-      onClick: () => handleEdit(),
-      disabled: isStreaming || busy,
-    },
-  ] : [], [busy, canShowLatestActions, copied, handleCopy, handleEdit, handleRegenerate, isStreaming, t]);
+  const latestActions: MessageFooterAction[] = useMemo(() => {
+    if (!canShowLatestActions) return [];
+    const actions: MessageFooterAction[] = [
+      {
+        id: 'copy',
+        title: t('common.copyText'),
+        icon: copied ? <CheckIcon /> : <CopyIcon />,
+        onClick: () => handleCopy(),
+        disabled: isStreaming || busy,
+        active: copied,
+      },
+    ];
+    if (!replayBlockedByGrounding) {
+      actions.push(
+        {
+          id: 'regenerate',
+          title: t('common.regenerate'),
+          icon: <RegenerateIcon />,
+          onClick: () => { void handleRegenerate(); },
+          disabled: isStreaming || busy,
+        },
+        {
+          id: 'edit',
+          title: t('common.edit'),
+          icon: <EditIcon />,
+          onClick: () => handleEdit(),
+          disabled: isStreaming || busy,
+        },
+      );
+    }
+    return actions;
+  }, [
+    busy,
+    canShowLatestActions,
+    copied,
+    handleCopy,
+    handleEdit,
+    handleRegenerate,
+    isStreaming,
+    replayBlockedByGrounding,
+    t,
+  ]);
   const footerActions = editing ? editingActions : latestActions;
   const hasSkillBadges = !!message.skills?.length;
   const hasTextBubble = editing || !!message.textHtml || hasSkillBadges;

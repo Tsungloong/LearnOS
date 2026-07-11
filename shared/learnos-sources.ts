@@ -152,6 +152,7 @@ export interface SearchLearnOSSourcesRequest {
   studentId?: LearnOSStudentId;
   query: string;
   sourceIds?: LearnOSSourceId[];
+  chunkIds?: LearnOSSourceChunkId[];
   limit?: number;
   minScore?: number;
 }

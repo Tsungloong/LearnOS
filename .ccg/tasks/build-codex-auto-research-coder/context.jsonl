@@ -1,0 +1,5 @@
+{"type":"source","path":"C:/Users/Tsung-long lee/Desktop/autoresearch.md","role":"Deli_AutoResearch protocol"}
+{"type":"source","path":"C:/Users/Tsung-long lee/.claude/skills/deli-autocode/SKILL.md","role":"Claude Deli_AutoCode skill"}
+{"type":"source","path":"F:/Antigravity-Workspace/.autocode/learnos-lint-zero","role":"concrete AutoCode run artifact"}
+{"type":"target","path":"C:/Users/Tsung-long lee/.codex/skills/codex-auto-research-code","role":"Codex skill installation"}
+{"type":"constraint","detail":"External Antigravity/Claude analysis rejected by sandbox security because it would transmit local skill contents."}

@@ -1,0 +1,4 @@
+{"_example": "Fill with {\"file\": \"path\", \"reason\": \"why\"}. Seed rows are skipped."}
+{"file": "plugins/education-core/assets/education-page.js", "reason": "2102-line vanilla JS IIFE, primary review target"}
+{"file": "plugins/education-core/routes/page.ts", "reason": "server HTML shell"}
+{"file": "desktop/src/react/hooks/use-education-api.ts", "reason": "desktop-side education integration"}

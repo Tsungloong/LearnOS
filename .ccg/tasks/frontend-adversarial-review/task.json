@@ -1,0 +1,12 @@
+{
+  "id": "frontend-adversarial-review",
+  "title": "前端对抗审查：指出项目当前问题并产出最小验证迭代方案",
+  "status": "fixed",
+  "strategy": "review-audit",
+  "currentPhase": "delivered",
+  "nextAction": "C1/H1/H2/H3/H5/H6/M1-M5 已修复并提交（9904f1a9/0919b31e/c409b36c）；剩余 F1.0 真实shell测试骨架与 F3 shared 契约包未做，可作为下一迭代",
+  "gate": null,
+  "branch": "feat/p2-dynamic-teaching-workflow",
+  "scope": "frontend-adversarial-review",
+  "createdAt": "2026-07-07T23:59:44+08:00"
+}

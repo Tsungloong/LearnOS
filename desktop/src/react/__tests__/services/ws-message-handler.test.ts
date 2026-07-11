@@ -48,6 +48,24 @@ import { dispatchStreamKey } from '../../services/stream-key-dispatcher';
 import { handleAppEvent } from '../../services/app-event-actions';
 import { clearMessageLiveVersion, readMessageLiveVersion } from '../../stores/message-live-version';
 import { loadSessions } from '../../stores/session-actions';
+import type { LearnOSSourceRef } from '../../../../../shared/learnos-sources';
+import { LEARNOS_MESSAGE_CITATION_LIMITS } from '../../../../../shared/learnos-message-citations';
+
+const echoedSourceRef: LearnOSSourceRef = {
+  sourceId: 'source-ws',
+  chunkId: 'chunk-ws',
+  title: 'Echoed source',
+  kind: 'markdown',
+  excerpt: 'Evidence echoed with the user message.',
+  confidence: 0.91,
+  anchor: {
+    sourceId: 'source-ws',
+    chunkId: 'chunk-ws',
+    startOffset: 0,
+    endOffset: 36,
+    textHash: 'hash-ws',
+  },
+};
 
 afterEach(() => {
   resetSessionRefreshSchedulerForTest();
@@ -177,6 +195,82 @@ describe('ws-message-handler session-scoped desktop events', () => {
     expect(first.data.text).toBe('hello from bridge');
     expect(first.data.quotedText).toBe('quote');
     expect(first.data.attachments).toEqual([{ path: '/tmp/a.png', name: 'a.png', isDir: false }]);
+  });
+
+  it('copies explicitly echoed LearnOS refs without leaking them to a later user message', () => {
+    handleServerMessage({
+      type: 'session_user_message',
+      sessionPath: '/session/a.jsonl',
+      message: {
+        id: 'grounded-user',
+        text: 'grounded turn',
+        learnOSSourceRefs: [echoedSourceRef],
+      },
+    });
+    handleServerMessage({
+      type: 'session_user_message',
+      sessionPath: '/session/a.jsonl',
+      message: {
+        id: 'plain-user',
+        text: 'plain turn',
+      },
+    });
+
+    const items = useStore.getState().chatSessions['/session/a.jsonl']?.items || [];
+    expect(items).toHaveLength(2);
+    expect(items[0]?.type === 'message' ? items[0].data.learnOSSourceRefs : null).toEqual([echoedSourceRef]);
+    expect(items[1]?.type === 'message' ? items[1].data.learnOSSourceRefs : null).toBeUndefined();
+  });
+
+  it('sanitizes malformed explicitly echoed LearnOS refs to an empty array', () => {
+    handleServerMessage({
+      type: 'session_user_message',
+      sessionPath: '/session/a.jsonl',
+      message: {
+        id: 'malformed-grounding',
+        text: 'malformed refs',
+        learnOSSourceRefs: [null, { sourceId: 'missing-required-fields' }, 'not-a-ref'],
+      },
+    });
+
+    const items = useStore.getState().chatSessions['/session/a.jsonl']?.items || [];
+    expect(items).toHaveLength(1);
+    expect(items[0]?.type === 'message' ? items[0].data.learnOSSourceRefs : null).toEqual([]);
+  });
+
+  it('caps an oversized websocket citation envelope at the shared ref limit', () => {
+    const oversizedRefs = Array.from(
+      { length: LEARNOS_MESSAGE_CITATION_LIMITS.refs + 5 },
+      (_, index): LearnOSSourceRef => {
+        const sourceId = `source-ws-${index}`;
+        const chunkId = `chunk-ws-${index}`;
+        return {
+          ...echoedSourceRef,
+          sourceId,
+          chunkId,
+          anchor: {
+            ...echoedSourceRef.anchor,
+            sourceId,
+            chunkId,
+          },
+        };
+      },
+    );
+
+    handleServerMessage({
+      type: 'session_user_message',
+      sessionPath: '/session/a.jsonl',
+      message: {
+        id: 'oversized-grounding',
+        text: 'oversized refs',
+        learnOSSourceRefs: oversizedRefs,
+      },
+    });
+
+    const items = useStore.getState().chatSessions['/session/a.jsonl']?.items || [];
+    const refs = items[0]?.type === 'message' ? items[0].data.learnOSSourceRefs : null;
+    expect(refs).toHaveLength(LEARNOS_MESSAGE_CITATION_LIMITS.refs);
+    expect(refs?.at(-1)?.sourceId).toBe(`source-ws-${LEARNOS_MESSAGE_CITATION_LIMITS.refs - 1}`);
   });
 
   it('session_user_message 保存附件-only 消息时不生成 textHtml', () => {

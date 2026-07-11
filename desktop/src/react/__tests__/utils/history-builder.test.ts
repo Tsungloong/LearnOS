@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { buildItemsFromHistory } from '../../utils/history-builder';
+import type { LearnOSSourceRef } from '../../../../../shared/learnos-sources';
+
+const historySourceRef: LearnOSSourceRef = {
+  sourceId: 'source-history',
+  chunkId: 'chunk-history',
+  title: 'History source',
+  kind: 'markdown',
+  excerpt: 'Persisted evidence for this answer.',
+  confidence: 0.95,
+  anchor: {
+    sourceId: 'source-history',
+    chunkId: 'chunk-history',
+    startOffset: 4,
+    endOffset: 42,
+    textHash: 'hash-history',
+  },
+};
 
 describe('buildItemsFromHistory user image restoration', () => {
   it('把服务端 ISO timestamp 归一成前端毫秒时间', () => {
@@ -16,6 +33,45 @@ describe('buildItemsFromHistory user image restoration', () => {
     expect(first.type).toBe('message');
     if (first.type !== 'message') throw new Error('expected message');
     expect(first.data.timestamp).toBe(Date.parse('2026-05-07T05:42:00.000Z'));
+  });
+
+  it('restores message-owned LearnOS refs from an assistant history record', () => {
+    const items = buildItemsFromHistory({
+      messages: [{
+        id: 'assistant-history',
+        entryId: 'entry-assistant-history',
+        role: 'assistant',
+        content: 'Grounded historical answer',
+        learnOSSourceRefs: [historySourceRef],
+      }],
+    });
+
+    const first = items[0];
+    expect(first.type).toBe('message');
+    if (first.type !== 'message') throw new Error('expected message');
+    expect(first.data.sourceEntryId).toBe('entry-assistant-history');
+    expect(first.data.learnOSSourceRefs).toEqual([historySourceRef]);
+  });
+
+  it('drops malformed LearnOS refs during assistant history hydration', () => {
+    const items = buildItemsFromHistory({
+      messages: [{
+        id: 'assistant-malformed-history',
+        role: 'assistant',
+        content: 'Answer with mixed citation data',
+        learnOSSourceRefs: [
+          historySourceRef,
+          null,
+          { sourceId: 'missing-required-fields' },
+          'not-a-ref',
+        ],
+      }],
+    });
+
+    const first = items[0];
+    expect(first.type).toBe('message');
+    if (first.type !== 'message') throw new Error('expected message');
+    expect(first.data.learnOSSourceRefs).toEqual([historySourceRef]);
   });
 
   it('保留后端 session entry id 作为分支操作来源', () => {

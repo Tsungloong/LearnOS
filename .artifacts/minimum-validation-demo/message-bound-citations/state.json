@@ -1,0 +1,288 @@
+{
+  "capturedAt": "2026-07-10T19:50:09.154Z",
+  "targetUrl": "http://127.0.0.1:5173/index.html",
+  "scenario": {
+    "sessionA": "/capture/trustworthy-grounded-dialogue-a.jsonl",
+    "sessionB": "/capture/trustworthy-grounded-dialogue-b.jsonl",
+    "sources": [
+      {
+        "sourceId": "src_e53c1f22191c0a11dc3a429f",
+        "title": "气压与沸点｜课程讲义",
+        "chunkId": "chk_a73906bbbcba917a_0"
+      },
+      {
+        "sourceId": "src_3fe6dd780e24f639627ae04f",
+        "title": "高海拔烹饪｜实验记录",
+        "chunkId": "chk_53c423b91a9bf71d_0"
+      }
+    ]
+  },
+  "interactions": [
+    {
+      "id": "history-citation-click",
+      "clicked": true,
+      "label": "打开本条回答的依据 1：气压与沸点｜课程讲义，chars 0-58",
+      "count": 2
+    },
+    {
+      "id": "latest-citation-click-after-a-b-a",
+      "clicked": true,
+      "label": "打开本条回答的依据 1：高海拔烹饪｜实验记录，chars 0-58",
+      "count": 2
+    }
+  ],
+  "captures": [
+    {
+      "filename": "01-session-a-message-evidence.png",
+      "state": {
+        "label": "session-a-message-evidence",
+        "bodyText": "聊天 LearnOS 对话 助手活动 任务计划 置顶 今天 可信研学：气压与沸点 LearnOS 导师 · 刚刚 普通对话：复习计划 LearnOS 导师 · 刚刚 研学对话 工坊 教学团队 学习材料 2 份材料，已选择 2 份作为检索候选 我的文献库 拖入文件，或点击选择 支持 PDF、Markdown 和文本 添加 已导入材料 气压与沸点｜课程讲义 MD 1 个知识块 × 高海拔烹饪｜实验记录 MD 1 个知识块 × 学习掌握度 完成研学互动后生成掌握度画像 概念掌握: 0% 练习通过: 0% 类比例证: 0% 实操沙盒: 0% 复盘反思: 0% 辩论抗压: 0% LearnOS 把材料放进来后，我们可以逐条核对结论和依据。 03:44 User 为什么标准大气压下水约在 100°C 沸腾？ 03:45 LearnOS 因为液体沸腾的条件是饱和蒸气压等于外界气压；在标准大气压这个边界条件下，纯水达到该平衡时约为 100°C。 [1] 03:46 User 那为什么高海拔已经沸腾，炖煮反而更慢？ 03:47 LearnOS 高海拔气压低，水会更早沸腾，但此时沸水温度也更低；食物获得热量的速度受限，所以通常需要延长炖煮时间。 [1] 03:48 为什么标准大气压下水... 那为什么高海拔已经沸... 操作前询问 本地验收模型 ▾ 发送 回答依据 教学依据 只展示当前可以核验的材料与教学观察 已选材料 2 份 最新回答依据 1 条 教学观察 暂无观察记录。完成一轮学习互动后，这里会汇总已记录的教学信号。 OH-WorkSpace 项目技能 对话文件 工作台 学习 过滤 时间 笔记 本次对话 工作目录 OH-WorkSpace 授权目录 0 模型 capture-model 文件 0 已连接",
+        "messageRows": [
+          {
+            "id": "a-old-ungrounded",
+            "text": "LearnOS 把材料放进来后，我们可以逐条核对结论和依据。 03:44",
+            "citationCount": 0,
+            "regenerateVisible": false,
+            "editVisible": false
+          },
+          {
+            "id": "u-pressure",
+            "text": "User 为什么标准大气压下水约在 100°C 沸腾？ 03:45",
+            "citationCount": 0,
+            "regenerateVisible": false,
+            "editVisible": false
+          },
+          {
+            "id": "a-pressure",
+            "text": "LearnOS 因为液体沸腾的条件是饱和蒸气压等于外界气压；在标准大气压这个边界条件下，纯水达到该平衡时约为 100°C。 [1] 03:46",
+            "citationCount": 1,
+            "regenerateVisible": false,
+            "editVisible": false
+          },
+          {
+            "id": "u-altitude",
+            "text": "User 那为什么高海拔已经沸腾，炖煮反而更慢？ 03:47",
+            "citationCount": 0,
+            "regenerateVisible": false,
+            "editVisible": false
+          },
+          {
+            "id": "a-altitude",
+            "text": "LearnOS 高海拔气压低，水会更早沸腾，但此时沸水温度也更低；食物获得热量的速度受限，所以通常需要延长炖煮时间。 [1] 03:48",
+            "citationCount": 1,
+            "regenerateVisible": false,
+            "editVisible": false
+          }
+        ],
+        "currentSessionTitle": "LearnOS",
+        "visibleCitationCount": 2,
+        "evidenceSummary": "已选材料 2 份 最新回答依据 1 条",
+        "readerTitle": null,
+        "readerResolution": null,
+        "readerHitChunkId": null,
+        "errorOverlay": false
+      }
+    },
+    {
+      "filename": "02-history-chip-reader-a.png",
+      "state": {
+        "label": "history-chip-reader-a",
+        "bodyText": "聊天 LearnOS 对话 助手活动 任务计划 置顶 今天 可信研学：气压与沸点 LearnOS 导师 · 刚刚 普通对话：复习计划 LearnOS 导师 · 刚刚 研学对话 工坊 教学团队 学习材料 2 份材料，已选择 2 份作为检索候选 我的文献库 拖入文件，或点击选择 支持 PDF、Markdown 和文本 添加 已导入材料 气压与沸点｜课程讲义 MD 1 个知识块 × 高海拔烹饪｜实验记录 MD 1 个知识块 × 学习掌握度 完成研学互动后生成掌握度画像 概念掌握: 0% 练习通过: 0% 类比例证: 0% 实操沙盒: 0% 复盘反思: 0% 辩论抗压: 0% LearnOS 把材料放进来后，我们可以逐条核对结论和依据。 03:44 User 为什么标准大气压下水约在 100°C 沸腾？ 03:45 LearnOS 因为液体沸腾的条件是饱和蒸气压等于外界气压；在标准大气压这个边界条件下，纯水达到该平衡时约为 100°C。 [1] 03:46 User 那为什么高海拔已经沸腾，炖煮反而更慢？ 03:47 LearnOS 高海拔气压低，水会更早沸腾，但此时沸水温度也更低；食物获得热量的速度受限，所以通常需要延长炖煮时间。 [1] 03:48 为什么标准大气压下水... 那为什么高海拔已经沸... 操作前询问 本地验收模型 ▾ 发送 返回学习工作台 回答依据 气压与沸点｜课程讲义 Markdown 笔记 片段 1 液体沸腾发生在饱和蒸气压等于外界气压时。标准大气压下，纯水约在摄氏 100 度沸腾；外界气压降低时，沸点也随之降低。 OH-WorkSpace 项目技能 对话文件 工作台 学习 过滤 时间 笔记 本次对话 工作目录 OH-WorkSpace 授权目录 0 模型 capture-model 文件 0 已连接",
+        "messageRows": [
+          {
+            "id": "a-old-ungrounded",
+            "text": "LearnOS 把材料放进来后，我们可以逐条核对结论和依据。 03:44",
+            "citationCount": 0,
+            "regenerateVisible": false,
+            "editVisible": false
+          },
+          {
+            "id": "u-pressure",
+            "text": "User 为什么标准大气压下水约在 100°C 沸腾？ 03:45",
+            "citationCount": 0,
+            "regenerateVisible": false,
+            "editVisible": false
+          },
+          {
+            "id": "a-pressure",
+            "text": "LearnOS 因为液体沸腾的条件是饱和蒸气压等于外界气压；在标准大气压这个边界条件下，纯水达到该平衡时约为 100°C。 [1] 03:46",
+            "citationCount": 1,
+            "regenerateVisible": false,
+            "editVisible": false
+          },
+          {
+            "id": "u-altitude",
+            "text": "User 那为什么高海拔已经沸腾，炖煮反而更慢？ 03:47",
+            "citationCount": 0,
+            "regenerateVisible": false,
+            "editVisible": false
+          },
+          {
+            "id": "a-altitude",
+            "text": "LearnOS 高海拔气压低，水会更早沸腾，但此时沸水温度也更低；食物获得热量的速度受限，所以通常需要延长炖煮时间。 [1] 03:48",
+            "citationCount": 1,
+            "regenerateVisible": false,
+            "editVisible": false
+          }
+        ],
+        "currentSessionTitle": "LearnOS",
+        "visibleCitationCount": 2,
+        "evidenceSummary": "",
+        "readerTitle": "气压与沸点｜课程讲义",
+        "readerResolution": "exact",
+        "readerHitChunkId": "chk_a73906bbbcba917a_0",
+        "errorOverlay": false
+      }
+    },
+    {
+      "filename": "03-session-b-no-leak.png",
+      "state": {
+        "label": "session-b-no-leak",
+        "bodyText": "聊天 LearnOS 对话 助手活动 任务计划 置顶 今天 可信研学：气压与沸点 LearnOS 导师 · 刚刚 普通对话：复习计划 LearnOS 导师 · 刚刚 研学对话 工坊 教学团队 学习材料 2 份材料，已选择 2 份作为检索候选 我的文献库 拖入文件，或点击选择 支持 PDF、Markdown 和文本 添加 已导入材料 气压与沸点｜课程讲义 MD 1 个知识块 × 高海拔烹饪｜实验记录 MD 1 个知识块 × 学习掌握度 完成研学互动后生成掌握度画像 概念掌握: 0% 练习通过: 0% 类比例证: 0% 实操沙盒: 0% 复盘反思: 0% 辩论抗压: 0% User 帮我整理明天的复习计划。 03:49 LearnOS 可以先用 20 分钟回忆概念，再用 20 分钟做题，最后留 10 分钟复盘错因。 03:49 帮我整理明天的复习计... 操作前询问 本地验收模型 ▾ 发送 回答依据 教学依据 只展示当前可以核验的材料与教学观察 已选材料 2 份 最新回答依据 尚无 教学观察 暂无观察记录。完成一轮学习互动后，这里会汇总已记录的教学信号。 OH-WorkSpace 项目技能 对话文件 工作台 学习 过滤 时间 笔记 本次对话 工作目录 OH-WorkSpace 授权目录 0 模型 capture-model 文件 0 已连接",
+        "messageRows": [
+          {
+            "id": "u-session-b",
+            "text": "User 帮我整理明天的复习计划。 03:49",
+            "citationCount": 0,
+            "regenerateVisible": true,
+            "editVisible": true
+          },
+          {
+            "id": "a-session-b",
+            "text": "LearnOS 可以先用 20 分钟回忆概念，再用 20 分钟做题，最后留 10 分钟复盘错因。 03:49",
+            "citationCount": 0,
+            "regenerateVisible": false,
+            "editVisible": false
+          }
+        ],
+        "currentSessionTitle": "LearnOS",
+        "visibleCitationCount": 0,
+        "evidenceSummary": "已选材料 2 份 最新回答依据 尚无",
+        "readerTitle": null,
+        "readerResolution": null,
+        "readerHitChunkId": null,
+        "errorOverlay": false
+      }
+    },
+    {
+      "filename": "04-session-a-return-reader-b.png",
+      "state": {
+        "label": "session-a-return-reader-b",
+        "bodyText": "聊天 LearnOS 对话 助手活动 任务计划 置顶 今天 可信研学：气压与沸点 LearnOS 导师 · 刚刚 普通对话：复习计划 LearnOS 导师 · 刚刚 研学对话 工坊 教学团队 学习材料 2 份材料，已选择 2 份作为检索候选 我的文献库 拖入文件，或点击选择 支持 PDF、Markdown 和文本 添加 已导入材料 气压与沸点｜课程讲义 MD 1 个知识块 × 高海拔烹饪｜实验记录 MD 1 个知识块 × 学习掌握度 完成研学互动后生成掌握度画像 概念掌握: 0% 练习通过: 0% 类比例证: 0% 实操沙盒: 0% 复盘反思: 0% 辩论抗压: 0% LearnOS 把材料放进来后，我们可以逐条核对结论和依据。 03:44 User 为什么标准大气压下水约在 100°C 沸腾？ 03:45 LearnOS 因为液体沸腾的条件是饱和蒸气压等于外界气压；在标准大气压这个边界条件下，纯水达到该平衡时约为 100°C。 [1] 03:46 User 那为什么高海拔已经沸腾，炖煮反而更慢？ 03:47 LearnOS 高海拔气压低，水会更早沸腾，但此时沸水温度也更低；食物获得热量的速度受限，所以通常需要延长炖煮时间。 [1] 03:48 为什么标准大气压下水... 那为什么高海拔已经沸... 操作前询问 本地验收模型 ▾ 发送 返回学习工作台 回答依据 高海拔烹饪｜实验记录 Markdown 笔记 片段 1 高海拔地区气压较低，水会在低于摄氏 100 度时沸腾。虽然水更早沸腾，但沸水温度更低，因此炖煮食物通常需要更长时间。 OH-WorkSpace 项目技能 对话文件 工作台 学习 过滤 时间 笔记 本次对话 工作目录 OH-WorkSpace 授权目录 0 模型 capture-model 文件 0 已连接",
+        "messageRows": [
+          {
+            "id": "a-old-ungrounded",
+            "text": "LearnOS 把材料放进来后，我们可以逐条核对结论和依据。 03:44",
+            "citationCount": 0,
+            "regenerateVisible": false,
+            "editVisible": false
+          },
+          {
+            "id": "u-pressure",
+            "text": "User 为什么标准大气压下水约在 100°C 沸腾？ 03:45",
+            "citationCount": 0,
+            "regenerateVisible": false,
+            "editVisible": false
+          },
+          {
+            "id": "a-pressure",
+            "text": "LearnOS 因为液体沸腾的条件是饱和蒸气压等于外界气压；在标准大气压这个边界条件下，纯水达到该平衡时约为 100°C。 [1] 03:46",
+            "citationCount": 1,
+            "regenerateVisible": false,
+            "editVisible": false
+          },
+          {
+            "id": "u-altitude",
+            "text": "User 那为什么高海拔已经沸腾，炖煮反而更慢？ 03:47",
+            "citationCount": 0,
+            "regenerateVisible": false,
+            "editVisible": false
+          },
+          {
+            "id": "a-altitude",
+            "text": "LearnOS 高海拔气压低，水会更早沸腾，但此时沸水温度也更低；食物获得热量的速度受限，所以通常需要延长炖煮时间。 [1] 03:48",
+            "citationCount": 1,
+            "regenerateVisible": false,
+            "editVisible": false
+          }
+        ],
+        "currentSessionTitle": "LearnOS",
+        "visibleCitationCount": 2,
+        "evidenceSummary": "",
+        "readerTitle": "高海拔烹饪｜实验记录",
+        "readerResolution": "exact",
+        "readerHitChunkId": "chk_53c423b91a9bf71d_0",
+        "errorOverlay": false
+      }
+    }
+  ],
+  "consoleEvents": [
+    {
+      "level": 0,
+      "message": "[vite] connecting...",
+      "line": 733,
+      "sourceId": "http://127.0.0.1:5173/@vite/client"
+    },
+    {
+      "level": 0,
+      "message": "[vite] connected.",
+      "line": 827,
+      "sourceId": "http://127.0.0.1:5173/@vite/client"
+    },
+    {
+      "level": 1,
+      "message": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold",
+      "line": 20103,
+      "sourceId": "http://127.0.0.1:5173/@fs/F:/Antigravity-Workspace/LearnOS/node_modules/.vite/deps/react-dom_client.js?v=b3f55121"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] renderer-entry",
+      "line": 6,
+      "sourceId": "http://127.0.0.1:5173/main.tsx?t=1783713002543"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] i18n-bootstrap-ready {\"locale\":\"zh\"}",
+      "line": 8,
+      "sourceId": "http://127.0.0.1:5173/main.tsx?t=1783713002543"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] root-mount-start",
+      "line": 6,
+      "sourceId": "http://127.0.0.1:5173/main.tsx?t=1783713002543"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] root-mounted",
+      "line": 6,
+      "sourceId": "http://127.0.0.1:5173/main.tsx?t=1783713002543"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] init-start",
+      "line": 75,
+      "sourceId": "http://127.0.0.1:5173/react/App.tsx?t=1783713002543"
+    },
+    {
+      "level": 2,
+      "message": "[workspace-watch] watch failed: C:/Users/Tsung-long lee/Desktop/OH-WorkSpace",
+      "line": 72,
+      "sourceId": "http://127.0.0.1:5173/react/components/right-workspace/WorkspaceFileWatchBridge.tsx?t=1783709629181"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] app-ready",
+      "line": 33,
+      "sourceId": "http://127.0.0.1:5173/react/app-init.ts?t=1783711228037"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] init-finished",
+      "line": 77,
+      "sourceId": "http://127.0.0.1:5173/react/App.tsx?t=1783713002543"
+    }
+  ],
+  "runtimeEvents": []
+}

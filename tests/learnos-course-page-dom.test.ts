@@ -4,6 +4,24 @@ import path from "node:path";
 import { JSDOM } from "jsdom";
 import { Hono } from "hono";
 import registerEducationPage from "../plugins/education-core/routes/page.ts";
+import { EDUCATION_BROWSER_CONTRACT } from "../shared/education-contract.ts";
+
+const CONTRACT_BROWSER_SCRIPT = fs.readFileSync(
+  path.resolve("plugins", "education-core", "assets", "education-contract-browser.js"),
+  "utf-8",
+);
+
+function evalEducationPage(dom: JSDOM, script: string) {
+  if (!dom.window.document.getElementById("learnos-education-contract")) {
+    const element = dom.window.document.createElement("script");
+    element.id = "learnos-education-contract";
+    element.type = "application/json";
+    element.textContent = JSON.stringify(EDUCATION_BROWSER_CONTRACT);
+    dom.window.document.head.appendChild(element);
+  }
+  dom.window.eval(CONTRACT_BROWSER_SCRIPT);
+  dom.window.eval(script);
+}
 
 function okJson(body: any) {
   return Promise.resolve({ ok: true, status: 200, json: async () => body });
@@ -12,6 +30,7 @@ function okJson(body: any) {
 describe("LearnOS course knowledge page", () => {
   const courseListJson = {
     ok: true,
+    plugin: "education-core",
     stored: true,
     courses: [{ courseId: "ai-intro", title: "人工智能导论", status: "draft", fileCount: 2, updatedAt: "2026-07-08T00:00:00.000Z" }],
     meta: { count: 1 },
@@ -32,6 +51,7 @@ describe("LearnOS course knowledge page", () => {
       if (url.includes("/course-workspace/courses/ai-intro")) {
         return okJson({
           ok: true,
+          plugin: "education-core",
           course: courseListJson.courses[0],
           index: {
             course: { title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba" },
@@ -64,7 +84,7 @@ describe("LearnOS course knowledge page", () => {
     });
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
-    dom.window.eval(script);
+    evalEducationPage(dom, script);
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -103,6 +123,7 @@ describe("LearnOS course knowledge page", () => {
       if (url.includes("/course-workspace/courses/ai-intro")) {
         return okJson({
           ok: true,
+          plugin: "education-core",
           course: courseListJson.courses[0],
           index: {
             course: { title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba" },
@@ -139,7 +160,7 @@ describe("LearnOS course knowledge page", () => {
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
     (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
-    dom.window.eval(script);
+    evalEducationPage(dom, script);
     dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-course-knowledge"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -169,6 +190,7 @@ describe("LearnOS course knowledge page", () => {
       if (url.includes("/course-workspace/courses/ai-intro")) {
         return okJson({
           ok: true,
+          plugin: "education-core",
           course: courseListJson.courses[0],
           index: {
             course: { title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba" },
@@ -195,7 +217,7 @@ describe("LearnOS course knowledge page", () => {
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
     (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
-    dom.window.eval(script);
+    evalEducationPage(dom, script);
     dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-course-knowledge"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -246,6 +268,7 @@ describe("LearnOS course knowledge page", () => {
       if (url.includes("/course-workspace/courses/ai-intro")) {
         return okJson({
           ok: true,
+          plugin: "education-core",
           course: courseListJson.courses[0],
           index: {
             course: { title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba" },
@@ -304,7 +327,7 @@ describe("LearnOS course knowledge page", () => {
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
     (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
-    dom.window.eval(script);
+    evalEducationPage(dom, script);
     dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-course-knowledge"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -351,6 +374,7 @@ describe("LearnOS course knowledge page", () => {
       if (url.includes("/course-workspace/courses/ai-intro")) {
         return okJson({
           ok: true,
+          plugin: "education-core",
           course: courseListJson.courses[0],
           index: {
             course: {
@@ -444,7 +468,7 @@ describe("LearnOS course knowledge page", () => {
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
     (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
-    dom.window.eval(script);
+    evalEducationPage(dom, script);
     dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-course-knowledge"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -497,6 +521,7 @@ describe("LearnOS course knowledge page", () => {
       if (url.includes("/course-workspace/courses/ai-intro")) {
         return okJson({
           ok: true,
+          plugin: "education-core",
           course: courseListJson.courses[0],
           index: {
             course: { title: "\u4eba\u5de5\u667a\u80fd\u5bfc\u8bba" },
@@ -564,7 +589,7 @@ describe("LearnOS course knowledge page", () => {
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
     (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
-    dom.window.eval(script);
+    evalEducationPage(dom, script);
     dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-course-knowledge"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));

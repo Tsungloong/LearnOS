@@ -16,9 +16,11 @@ function WelcomeContainer() {
 export function ChatPage({
   inputSurface = 'desktop',
   regionPrefix = '',
+  requireConfiguredModel = false,
 }: {
   inputSurface?: NonNullable<InputAreaProps['surface']>;
   regionPrefix?: string;
+  requireConfiguredModel?: boolean;
 } = {}) {
   const welcomeVisible = useStore(s => s.welcomeVisible);
   const currentSessionPath = useStore(s => s.currentSessionPath);
@@ -38,7 +40,11 @@ export function ChatPage({
           resetKeys={[currentSessionPath]}
           autoRetry={inputSurface === 'mobile' ? { attempts: 2, delayMs: 120 } : undefined}
         >
-          <InputArea key={currentSessionPath || '__new'} surface={inputSurface} />
+          <InputArea
+            key={currentSessionPath || '__new'}
+            surface={inputSurface}
+            requireConfiguredModel={requireConfiguredModel}
+          />
         </RegionalErrorBoundary>
       </div>
     </>

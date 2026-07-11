@@ -19,6 +19,8 @@ import {
   type StreamBufferSnapshot,
 } from '../stores/stream-invalidator';
 import { bumpMessageLiveVersion } from '../stores/message-live-version';
+import type { LearnOSSourceRef } from '../../../../shared/learnos-sources';
+import { normalizeLearnOSSourceRefs } from '../../../../shared/learnos-message-citations';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- 流式消息 handle(msg) 接收动态 JSON */
 
@@ -47,6 +49,7 @@ interface Buffer {
   flushTimer: ReturnType<typeof setTimeout> | null;
   /** 当前 turn 绑定的 assistant message id */
   messageId: string | null;
+  learnOSSourceRefs: LearnOSSourceRef[];
   pendingInterludesByTaskId: Map<string, InterludeContentBlock[]>;
 }
 
@@ -65,6 +68,7 @@ function createBuffer(sessionPath: string): Buffer {
     lastFlushTime: 0,
     flushTimer: null,
     messageId: null,
+    learnOSSourceRefs: [],
     pendingInterludesByTaskId: new Map(),
   };
 }
@@ -103,7 +107,7 @@ class StreamBufferManager {
     );
   }
 
-  private resetTurnState(buf: Buffer): void {
+  private resetTurnState(buf: Buffer, clearSourceRefs: boolean): void {
     if (buf.flushTimer) {
       clearTimeout(buf.flushTimer);
       buf.flushTimer = null;
@@ -117,16 +121,17 @@ class StreamBufferManager {
     buf.cardAttrs = null;
     buf.cardDescAcc = '';
     buf.messageId = null;
+    if (clearSourceRefs) buf.learnOSSourceRefs = [];
   }
 
-  private finishBufferTurn(buf: Buffer): void {
+  private finishBufferTurn(buf: Buffer, clearSourceRefs: boolean): void {
     if (this.hasTurnState(buf)) {
       this.flush(buf);
     } else if (buf.flushTimer) {
       clearTimeout(buf.flushTimer);
       buf.flushTimer = null;
     }
-    this.resetTurnState(buf);
+    this.resetTurnState(buf, clearSourceRefs);
   }
 
   /** 确保 store 中已存在当前 turn 绑定的 assistant message */
@@ -135,6 +140,7 @@ class StreamBufferManager {
     const session = store.chatSessions[buf.sessionPath];
     if (!session) return; // session 未初始化（loadMessages 尚未完成）
 
+    const alreadyBound = !!buf.messageId;
     const targetId = buf.messageId || trailingDeferredTextRebindTargetId(session.items);
     const existing = targetId
       ? session.items.find((item) =>
@@ -143,13 +149,28 @@ class StreamBufferManager {
         item.data.role === 'assistant',
       )
       : null;
-    if (existing) {
+    if (existing?.type === 'message') {
+      if (!alreadyBound) {
+        buf.learnOSSourceRefs = copyLearnOSSourceRefs(existing.data.learnOSSourceRefs);
+      }
       buf.messageId = targetId;
       return;
     }
 
     const id = targetId || nextStreamMessageId();
-    const msg: ChatMessage = { id, role: 'assistant', blocks: [], timestamp: Date.now() };
+    if (!alreadyBound) {
+      const sourceRefs = sourceRefsForLatestUnpairedUser(session.items);
+      if (sourceRefs !== null) buf.learnOSSourceRefs = sourceRefs;
+    }
+    const msg: ChatMessage = {
+      id,
+      role: 'assistant',
+      blocks: [],
+      timestamp: Date.now(),
+      ...(buf.learnOSSourceRefs.length > 0
+        ? { learnOSSourceRefs: [...buf.learnOSSourceRefs] }
+        : {}),
+    };
     store.appendItem(buf.sessionPath, { type: 'message', data: msg });
     bumpMessageLiveVersion(buf.sessionPath);
     buf.messageId = id;
@@ -461,23 +482,23 @@ class StreamBufferManager {
         break;
 
       case 'turn_end':
-        this.finishBufferTurn(buf);
+        this.finishBufferTurn(buf, false);
         break;
 
     }
   }
 
-  /** 服务端确认新 turn 开始：释放任何遗留的本地 turn 绑定。 */
+  /** 外层 streaming run 开始：释放上一 run 的消息绑定与引用归属。 */
   beginTurn(sessionPath: string): void {
     const buf = this.getBuffer(sessionPath);
-    this.finishBufferTurn(buf);
+    this.finishBufferTurn(buf, true);
   }
 
-  /** 服务端确认当前 turn 结束或被中止：flush 可见内容，然后释放 turn-local 绑定。 */
+  /** 外层 streaming run 结束或被中止：flush 可见内容并清空引用归属。 */
   finishTurn(sessionPath: string): void {
     const buf = this.buffers.get(sessionPath);
     if (!buf) return;
-    this.finishBufferTurn(buf);
+    this.finishBufferTurn(buf, true);
   }
 
   /** 清理指定 session 的 buffer */
@@ -508,6 +529,7 @@ class StreamBufferManager {
     return {
       hasContent: true,
       messageId: buf.messageId,
+      learnOSSourceRefs: [...buf.learnOSSourceRefs],
       text: buf.textAcc,
       thinking: buf.thinkingAcc,
       mood: buf.inMood ? buf.moodAcc : cleanMoodText(buf.moodAcc),
@@ -561,6 +583,32 @@ function isResolvedTaskBlock(block: ContentBlock, taskId: string): boolean {
 
 function isInterludeBlock(block: ContentBlock): block is Extract<ContentBlock, { type: 'interlude' }> {
   return block.type === 'interlude';
+}
+
+function copyLearnOSSourceRefs(value: unknown): LearnOSSourceRef[] {
+  return normalizeLearnOSSourceRefs(value);
+}
+
+function sourceRefsForLatestUnpairedUser(items: ChatListItem[]): LearnOSSourceRef[] | null {
+  let latestAssistantIndex = -1;
+  let latestUserIndex = -1;
+  let latestUser: ChatMessage | null = null;
+
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index];
+    if (item.type !== 'message') continue;
+    if (item.data.role === 'assistant' && latestAssistantIndex < 0) {
+      latestAssistantIndex = index;
+    }
+    if (item.data.role === 'user' && latestUserIndex < 0) {
+      latestUserIndex = index;
+      latestUser = item.data;
+    }
+    if (latestAssistantIndex >= 0 && latestUserIndex >= 0) break;
+  }
+
+  if (!latestUser || latestUserIndex <= latestAssistantIndex) return null;
+  return copyLearnOSSourceRefs(latestUser.learnOSSourceRefs);
 }
 
 function trailingDeferredTextRebindTargetId(items: ChatListItem[]): string | null {

@@ -50,6 +50,25 @@ describe('AssistantMessage completion actions', () => {
     blocks: [{ type: 'text', html: '<p>月亮很好。</p>' }],
   };
 
+  const groundedAssistantMessage: ChatMessage = {
+    ...assistantMessage,
+    learnOSSourceRefs: [{
+      sourceId: 'source-moon',
+      chunkId: 'chunk-moon',
+      title: 'Moon notes',
+      kind: 'markdown',
+      excerpt: 'The Moon reflects sunlight.',
+      confidence: 0.98,
+      anchor: {
+        sourceId: 'source-moon',
+        chunkId: 'chunk-moon',
+        startOffset: 0,
+        endOffset: 28,
+        textHash: 'hash-moon',
+      },
+    }],
+  };
+
   afterEach(() => {
     cleanup();
   });
@@ -154,5 +173,21 @@ describe('AssistantMessage completion actions', () => {
     expect(screen.getByText('05:43')).toBeInTheDocument();
     expect(screen.getByTestId('assistant-completion-actions').className).not.toContain('messageFooterActionsTimePersistent');
     expect(screen.queryByTitle('重新生成')).not.toBeInTheDocument();
+  });
+
+  it('hides regenerate for a grounded latest assistant while keeping its completion time', () => {
+    render(
+      <AssistantMessage
+        message={groundedAssistantMessage}
+        showAvatar={false}
+        sessionPath={sessionPath}
+        isLatestAssistantMessage
+        retrySourceMessage={userMessage}
+      />,
+    );
+
+    expect(screen.getByText('05:43')).toBeInTheDocument();
+    expect(screen.getByTestId('assistant-completion-actions').className).toContain('messageFooterActionsTimePersistent');
+    expect(screen.queryByTitle(window.t('common.regenerate'))).not.toBeInTheDocument();
   });
 });

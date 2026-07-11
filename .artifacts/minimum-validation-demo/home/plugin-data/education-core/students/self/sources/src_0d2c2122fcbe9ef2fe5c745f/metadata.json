@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "sourceId": "src_0d2c2122fcbe9ef2fe5c745f",
+  "studentId": "self",
+  "title": "最小验证材料：水的沸点会随气压变化。在标准大气压下，纯水约在摄氏 100 度沸腾",
+  "kind": "text",
+  "status": "ready",
+  "tags": [],
+  "createdAt": "2026-07-10T10:26:34.750Z",
+  "updatedAt": "2026-07-10T10:26:34.755Z",
+  "file": {
+    "mime": "text/plain",
+    "size": 287
+  },
+  "parseStartedAt": "2026-07-10T10:26:34.752Z",
+  "indexedAt": "2026-07-10T10:26:34.755Z",
+  "stats": {
+    "charCount": 99,
+    "chunkCount": 1
+  }
+}

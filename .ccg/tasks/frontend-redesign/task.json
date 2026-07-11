@@ -1,0 +1,17 @@
+{
+  "id": "frontend-redesign",
+  "title": "LearnOS 前端重构主线：从视觉混乱到有体系的学习工作台",
+  "status": "in_progress",
+  "complexity": "XL",
+  "risk": "medium",
+  "domain": "frontend",
+  "mode": "codex-lead",
+  "currentPhase": "review-feedback-recorded",
+  "paused": false,
+  "resumedAt": "2026-07-11",
+  "nextAction": "等待使用者启动统一修复工作流；届时让 Claude 统一指导主界面与 education-core 插件页的视觉方案，再规划和实施",
+  "createdAt": "2026-07-10T22:30:00+08:00",
+  "branch": "feat/p2-dynamic-teaching-workflow",
+  "relatedTasks": ["minimum-validation-demo"],
+  "notes": "與 minimum-validation-demo 的關係：窄屏 reflow Critical 缺口移交本主線（屬佈局架構問題）；citation anchoring 的數據鏈修復留在 demo 主線，視覺呈現由本主線的 token 體系覆蓋。實施開始前需決定：先 commit demo 交付物或用獨立 worktree，避免兩條主線的 diff 糾纏不可審。"
+}

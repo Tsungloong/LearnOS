@@ -57,8 +57,6 @@ export function LearnOSStudioPanel() {
   const learningProfile = useStore((s) => s.learningProfile);
   const setLearningProfile = useStore((s) => s.setLearningProfile);
   const notes = useStore((s) => s.notes);
-  const setNotes = useStore((s) => s.setNotes);
-  const setNoteFolders = useStore((s) => s.setNoteFolders);
   const upsertNote = useStore((s) => s.upsertNote);
   const removeNote = useStore((s) => s.removeNote);
   const upsertArtifact = useStore((s) => s.upsertArtifact);
@@ -109,24 +107,6 @@ export function LearnOSStudioPanel() {
       synthRef.current = window.speechSynthesis;
     }
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void educationApi.listNotes('self')
-      .then((res) => {
-        if (cancelled) return;
-        setNotes(res.notes ?? []);
-        setNoteFolders(res.folders ?? []);
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          addToast(`笔记装载失败：${error instanceof Error ? error.message : String(error)}`, 'error');
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [setNotes, setNoteFolders, addToast]);
 
   const handleToggleCardSelection = (id: string) => {
     if (selectedCardIds.includes(id)) {

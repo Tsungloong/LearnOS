@@ -73,7 +73,7 @@ describe('LearnOS 真实数据显示', () => {
   it('课程列表响应能在空间选择器显示真实课程选项', async () => {
     render(<LearnOSSourcesPanel />);
 
-    expect(await screen.findByLabelText('learnos-space-select')).toBeInTheDocument();
+    expect(await screen.findByLabelText('选择学习空间')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: '我的文献库' })).toBeInTheDocument();
     expect(await screen.findByRole('option', { name: 'Demo Course' })).toHaveValue('course-demo');
   });

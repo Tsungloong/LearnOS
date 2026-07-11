@@ -1,0 +1,5 @@
+{"_example": "Fill with {\"file\": \"path\", \"reason\": \"why\"}. Seed rows are skipped."}
+{"file": ".ccg/tasks/minimum-validation-demo/design-brief.md", "reason": "Experience pillars and frontend standards carry over; redesign must not violate honesty-first copy rules"}
+{"file": "desktop/src/react/components/app/LearnOSWorkspace.tsx", "reason": "Workspace shell with fixed-width columns and root clipping — layout architecture core"}
+{"file": "desktop/src/styles.css", "reason": "Current styling; no token system, mixed design languages"}
+{"file": ".artifacts/frontend-redesign/audit/", "reason": "Screenshot audit set for creative-director critique"}

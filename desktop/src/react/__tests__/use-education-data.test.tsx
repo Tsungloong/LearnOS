@@ -59,6 +59,7 @@ beforeEach(() => {
     artifacts: [],
     educationFetchState: 'idle',
     educationError: null,
+    connected: true,
   } as never);
 });
 
@@ -68,6 +69,24 @@ afterEach(() => {
 });
 
 describe('useEducationData', () => {
+  it('waits for the server connection before loading education data', async () => {
+    const spies = mockSuccessfulEducationApi();
+    useStore.setState({ connected: false } as never);
+
+    renderHook(() => useEducationData('self'));
+
+    expect(spies.listSources).not.toHaveBeenCalled();
+
+    act(() => {
+      useStore.setState({ connected: true } as never);
+    });
+
+    await waitFor(() => {
+      expect(spies.listSources).toHaveBeenCalledTimes(1);
+      expect(useStore.getState().educationFetchState).toBe('ready');
+    });
+  });
+
   it('writes resource packs and reports a single endpoint failure as partial', async () => {
     const spies = mockSuccessfulEducationApi();
     spies.fetchPaths.mockRejectedValueOnce(new Error('paths unavailable'));

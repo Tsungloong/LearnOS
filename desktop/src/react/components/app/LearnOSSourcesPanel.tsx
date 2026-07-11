@@ -115,35 +115,39 @@ function SourceCard({
 }) {
   const busy = source.status === 'pending' || source.status === 'parsing';
   return (
-    <div
+    <article
       className={`learnos-crystal-card ${active ? 'active' : ''} ${source.status}`}
       data-kind={source.kind}
-      onClick={onOpen}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}
     >
-      <div className="crystal-card-glare" />
       <div className="crystal-card-head">
         <input
           type="checkbox"
           checked={selected}
           disabled={source.status !== 'ready'}
-          onClick={(e) => e.stopPropagation()}
           onChange={onToggle}
           title={selected ? '从对话上下文移除' : '加入对话上下文'}
+          aria-label={`${selected ? '移出' : '选为'}回答依据：${source.title}`}
         />
-        <span className="crystal-card-title" title={source.title}>{source.title}</span>
+        <button
+          type="button"
+          className="crystal-card-open"
+          onClick={onOpen}
+          aria-label={`打开材料：${source.title}`}
+        >
+          <span className="crystal-card-title" title={source.title}>{source.title}</span>
+        </button>
         <span className={`source-tag kind-${source.kind}`}>{KIND_LABEL[source.kind] ?? source.kind}</span>
       </div>
       {busy && (
         <div className="crystal-card-status parsing">
-          <span className="spinner">⌛</span> {STATUS_LABEL[source.status]}
+          <span className="learnos-status-dot pending" aria-hidden="true" />
+          {STATUS_LABEL[source.status]}
         </div>
       )}
       {source.status === 'error' && (
         <div className="crystal-card-status error" title={source.error?.message}>
-          ⚠ {source.error?.message ?? STATUS_LABEL.error}
+          <span className="learnos-status-dot error" aria-hidden="true" />
+          {source.error?.message ?? STATUS_LABEL.error}
         </div>
       )}
       {source.status === 'ready' && source.stats && (
@@ -153,13 +157,15 @@ function SourceCard({
         </div>
       )}
       <button
+        type="button"
         className="crystal-card-delete"
         title="删除来源"
-        onClick={(e) => { e.stopPropagation(); onDelete(); }}
+        aria-label={`删除材料：${source.title}`}
+        onClick={onDelete}
       >
         ×
       </button>
-    </div>
+    </article>
   );
 }
 
@@ -189,6 +195,9 @@ export function LearnOSSourcesPanel() {
   );
   const selectedCourseSpace = spaces.find((space) => space.id === activeSpace);
   const isLibrarySpace = activeSpace === 'library';
+  const selectedReadyCount = eduSources.filter(
+    (source) => source.status === 'ready' && selectedSourceIds.includes(source.sourceId),
+  ).length;
 
   useEffect(() => {
     let cancelled = false;
@@ -225,7 +234,7 @@ export function LearnOSSourcesPanel() {
         }
       } catch (error) {
         addToast(
-          `「${file.name}」灌入失败：${error instanceof Error ? error.message : String(error)}`,
+          `「${file.name}」导入失败：${error instanceof Error ? error.message : String(error)}`,
           'error',
         );
       } finally {
@@ -283,10 +292,12 @@ export function LearnOSSourcesPanel() {
     <div className="learnos-sources-panel">
       {/* ── 品牌与标题 ── */}
       <div className="panel-section header-section">
-        <h2><GoldenTreeIcon /> 源材料文献库</h2>
-        <p className="section-subtitle">{eduSources.length} 份材料 · Grounding 知识引擎</p>
+        <h2><GoldenTreeIcon /> 学习材料</h2>
+        <p className="section-subtitle">
+          {eduSources.length} 份材料，已选择 {selectedReadyCount} 份作为检索候选
+        </p>
         <select
-          aria-label="learnos-space-select"
+          aria-label="选择学习空间"
           className="learnos-space-select"
           value={activeSpace}
           onChange={(event) => setActiveSpace(event.target.value)}
@@ -298,7 +309,7 @@ export function LearnOSSourcesPanel() {
         </select>
       </div>
 
-      {/* ── 拖拽/点选灌入 ── */}
+      {/* ── 拖拽/点选导入 ── */}
       {isLibrarySpace && <div className="panel-section upload-section">
         <input
           type="file"
@@ -320,21 +331,26 @@ export function LearnOSSourcesPanel() {
           onClick={() => fileInputRef.current?.click()}
           role="button"
           tabIndex={0}
+          aria-label="导入学习材料"
           onKeyDown={(e) => { if (e.key === 'Enter') fileInputRef.current?.click(); }}
         >
           {ingesting ? (
             <span className="upload-status-indicator">
-              <span className="spinner">⌛</span> 正在灌入 {ingesting}…
+              <span className="learnos-status-dot pending" aria-hidden="true" />
+              正在导入 {ingesting}…
             </span>
           ) : (
-            <span>{isDragging ? '松开以添加材料' : '拖入 PDF / Markdown / 文本，或点击选择'}</span>
+            <span className="learnos-dropzone-copy">
+              <span>{isDragging ? '松开以添加材料' : '拖入文件，或点击选择'}</span>
+              {!isDragging && <small>支持 PDF、Markdown 和文本</small>}
+            </span>
           )}
         </div>
 
         <form onSubmit={handleAddInlineText} className="add-source-form">
           <input
             type="text"
-            placeholder="粘贴文本片段作为学习材料…"
+            placeholder="粘贴一段课程内容或笔记…"
             value={inlineText}
             onChange={(e) => setInlineText(e.target.value)}
           />
@@ -344,7 +360,7 @@ export function LearnOSSourcesPanel() {
 
       {/* ── 来源卡片列表 ── */}
       <div className="panel-section sources-list-section">
-        <h3>文献列表</h3>
+        <h3>已导入材料</h3>
         <div className="sources-checkbox-list">
           {!isLibrarySpace && (
             <p className="sources-empty-hint">课程材料，暂不支持勾选进对话</p>
@@ -375,7 +391,7 @@ export function LearnOSSourcesPanel() {
 
       {/* ── 画像掌握度雷达图 ── */}
       <div className="panel-section profile-section">
-        <h3>📊 研学掌握度画像</h3>
+        <h3>学习掌握度</h3>
         <div className="radar-chart-container">
           {!hasRadarData ? (
             <p className="learnos-radar-empty">完成研学互动后生成掌握度画像</p>

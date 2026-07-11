@@ -16,6 +16,7 @@ import { parseUserAttachments } from './message-parser';
 import { renderMarkdown } from './markdown';
 import { extOfName } from './file-kind';
 import { buildAssistantBlocksFromContent } from './assistant-block-builder';
+import { normalizeLearnOSSourceRefs } from '../../../../shared/learnos-message-citations';
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- API 历史消息 JSON 结构动态，难以静态收窄 */
 
@@ -57,6 +58,7 @@ export interface HistoryApiResponse {
     thinking?: string;
     toolCalls?: Array<{ id?: string; toolCallId?: string; name: string; args?: Record<string, unknown> }>;
     images?: Array<{ data: string; mimeType: string }>;
+    learnOSSourceRefs?: unknown;
     timestamp?: number | string | null;
   }>;
   sessionFiles?: SessionRegistryFile[];
@@ -501,7 +503,14 @@ export function buildItemsFromHistory(data: HistoryApiResponse): ChatListItem[] 
         });
       }
 
-      const msg: ChatMessage = { id, sourceEntryId: m.entryId, role: 'assistant', blocks };
+      const learnOSSourceRefs = normalizeLearnOSSourceRefs(m.learnOSSourceRefs);
+      const msg: ChatMessage = {
+        id,
+        sourceEntryId: m.entryId,
+        role: 'assistant',
+        blocks,
+        ...(learnOSSourceRefs.length > 0 ? { learnOSSourceRefs } : {}),
+      };
       if (timestamp !== undefined) msg.timestamp = timestamp;
       if (blocks.length > 0) {
         items.push({ type: 'message', data: msg });

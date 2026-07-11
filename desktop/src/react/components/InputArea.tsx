@@ -61,19 +61,12 @@ import {
 } from './input/slash-commands';
 import { attachFilesFromPaths } from '../MainContent';
 import { hanaFetch } from '../hooks/use-hana-fetch';
-import { educationApi } from '../hooks/use-education-api';
 import styles from './input/InputArea.module.css';
 import type { ChatListItem, SessionConfirmationBlock } from '../stores/chat-types';
 import type { AudioWaveform } from '../stores/chat-types';
-import type { LearnOSSourceRef } from '../../../../shared/learnos-sources';
+import { prepareLearnOSPromptForSend } from './input/learnos-prompt-guard';
 
 const EMPTY_FILE_REFS: readonly import('../types/file-ref').FileRef[] = Object.freeze([]);
-
-function extractLearnOSTurnRefs(value: unknown): LearnOSSourceRef[] {
-  const result = (value as { result?: { sourceContext?: { refs?: unknown } } } | null)?.result;
-  const refs = result?.sourceContext?.refs;
-  return Array.isArray(refs) ? refs as LearnOSSourceRef[] : [];
-}
 
 // #1624：刷新完成瞬间 drift 已清空但 busy 态还在的兜底渲染数据（只用于 busy 分支）
 const EMPTY_CAPABILITY_DRIFT: import('../types').SessionCapabilityDrift = Object.freeze({
@@ -294,13 +287,17 @@ export type { SlashItem };
 
 export interface InputAreaProps {
   surface?: 'desktop' | 'mobile';
+  requireConfiguredModel?: boolean;
 }
 
-export function InputArea({ surface = 'desktop' }: InputAreaProps = {}) {
-  return <InputAreaInner surface={surface} />;
+export function InputArea({
+  surface = 'desktop',
+  requireConfiguredModel = false,
+}: InputAreaProps = {}) {
+  return <InputAreaInner surface={surface} requireConfiguredModel={requireConfiguredModel} />;
 }
 
-function InputAreaInner({ surface }: Required<InputAreaProps>) {
+function InputAreaInner({ surface, requireConfiguredModel }: Required<InputAreaProps>) {
   const { t, locale } = useI18n();
 
   // Zustand state
@@ -327,6 +324,7 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
   const activeTabId = useStore(selectActiveTabId);
   const previewOpen = useStore(s => s.previewOpen);
   const models = useStore(s => s.models);
+  const modelCatalogState = useStore(s => s.modelCatalogState);
   const agentYuan = useStore(s => s.agentYuan);
   const welcomeVisible = useStore(s => s.welcomeVisible);
   const thinkingLevel = useStore(s => s.thinkingLevel);
@@ -339,10 +337,21 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
   // #1624：当前 session 的工具能力漂移提示（服务端 restore 时算好，前端只消费）
   const capabilityDrift = useStore(s => s.currentSessionPath ? (s.capabilityDriftBySession[s.currentSessionPath] ?? null) : null);
   const capabilityRefreshing = useStore(s => s.currentSessionPath ? s.capabilityRefreshingSessions.includes(s.currentSessionPath) : false);
-  const currentModelInfo = sessionModel || globalModelInfo;
+  const matchedSessionModel = useMemo(() => (
+    sessionModel
+      ? models.find((model) => model.id === sessionModel.id && model.provider === sessionModel.provider)
+      : undefined
+  ), [models, sessionModel]);
+  const currentModelInfo = useMemo(() => {
+    if (!sessionModel) return globalModelInfo;
+    return matchedSessionModel ? { ...matchedSessionModel, ...sessionModel } : undefined;
+  }, [globalModelInfo, matchedSessionModel, sessionModel]);
   // input 数组缺失视为未知；只有显式 text-only 的模型才在 UI 上标记“辅助视觉”。
   const supportsVision = !Array.isArray(currentModelInfo?.input) || currentModelInfo.input.includes("image");
-  const showAudioInput = getModelAudioInputMode(currentModelInfo) === 'native-audio';
+  const learnOSModelReady = modelCatalogState === 'ready' && Boolean(currentModelInfo);
+  // LearnOS 的语音输入暂未接入材料 grounding；隐藏并在发送函数内继续硬拦截，避免旁路。
+  const showAudioInput = !requireConfiguredModel
+    && getModelAudioInputMode(currentModelInfo) === 'native-audio';
   const showThinkingControl = useMemo(
     () => shouldShowThinkingControl(currentModelInfo, models),
     [currentModelInfo, models],
@@ -627,8 +636,6 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
 
   const sendAsUser = useCallback(async (text: string, displayText?: string): Promise<boolean> => {
     if (inputLocked) return false;
-    const ws = getWebSocket();
-    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
     const _s = useStore.getState();
     if (_s.streamingSessions.includes(_s.currentSessionPath || '')) return false;
     if (_s.pendingSessionSwitchPath) return false;
@@ -639,15 +646,36 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
       loadSessions();
     }
 
+    const sessionPath = useStore.getState().currentSessionPath;
+    if (!sessionPath) return false;
+    const ws = getWebSocket();
+    const transportAvailable = Boolean(
+      ws
+      && typeof ws.send === 'function'
+      && (typeof ws.readyState !== 'number' || ws.readyState === WebSocket.OPEN),
+    );
+    const preparation = await prepareLearnOSPromptForSend({
+      requireConfiguredModel,
+      message: text,
+      sessionPath,
+      transportAvailable,
+    });
+    if (!preparation.ok || !transportAvailable || !ws) return false;
+
+    const clientMessageId = createClientUserMessageId();
     ws.send(JSON.stringify({
       type: 'prompt',
+      clientMessageId,
       text,
-      sessionPath: useStore.getState().currentSessionPath,
+      sessionPath,
       uiContext: collectUiContext(useStore.getState()),
-      displayMessage: { text: displayText ?? text },
+      displayMessage: {
+        text: displayText ?? text,
+        learnOSSourceRefs: preparation.sourceRefs,
+      },
     }));
     return true;
-  }, [inputLocked, pendingNewSession]);
+  }, [inputLocked, pendingNewSession, requireConfiguredModel]);
 
   // ── 斜杠命令 ──
 
@@ -655,9 +683,10 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
     executeDiary(t, addToast, removeToast, () => { editor?.commands.clearContent(); }, setSlashMenuOpen)();
   }, [t, addToast, removeToast, editor]);
   const xingFn = useCallback(async () => {
+    const sent = await sendAsUser(XING_PROMPT);
+    if (!sent) return;
     editor?.commands.clearContent();
     setSlashMenuOpen(false);
-    await sendAsUser(XING_PROMPT);
   }, [sendAsUser, editor]);
   const compactFn = useCallback(async () => {
     await executeCompact(setSlashBusy, () => { editor?.commands.clearContent(); }, setSlashMenuOpen)();
@@ -830,6 +859,7 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
     base64Data: string;
     waveform?: AudioWaveform;
   }): Promise<boolean> => {
+    if (requireConfiguredModel) return false;
     if (inputLocked || !connected || isStreaming || sending || modelSwitching || useStore.getState().pendingSessionSwitchPath) {
       return false;
     }
@@ -890,6 +920,7 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
     inputLocked,
     isStreaming,
     modelSwitching,
+    requireConfiguredModel,
     sending,
     t,
   ]);
@@ -1199,6 +1230,7 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
   // capabilityRefreshing / compacting：压缩到 reload 完成之间 session 没有可用
   // runtime，此窗口内发 prompt 会冷建第二个 runtime 与 reload 竞争（#1624 I2）。
   const canSend = hasContent && connected && !isStreaming && !modelSwitching && !pendingSessionSwitchPath && !inputLocked
+    && (!requireConfiguredModel || learnOSModelReady)
     && !capabilityRefreshing && !compacting;
 
   const loadVisionAuxiliaryConfig = useCallback(async () => {
@@ -1369,6 +1401,7 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
   // ── Send / interject message ──
   const submitEditorMessage = useCallback(async (type: 'prompt' | 'interject') => {
     if (inputLocked) return;
+    if (requireConfiguredModel && !learnOSModelReady) return;
     if (!editor) return;
     const editorJson = editor.getJSON();
     const { text: rawText, skills, fileRefs } = serializeEditor(editorJson);
@@ -1568,7 +1601,6 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
         finalText = finalText ? `${finalText}\n\n[参考文档] ${currentDoc.path}` : `[参考文档] ${currentDoc.path}`;
         docForRender = currentDoc;
       }
-      if (docContextAttached) setDocContextAttached(false);
 
       // 引用片段
       const quotes = useStore.getState().quotedSelections;
@@ -1580,6 +1612,45 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
       const allFiles = [...(hasFiles ? inputFiles : [])];
       if (docForRender) allFiles.push({ path: docForRender.path, name: docForRender.name });
 
+      const ws = getWebSocket();
+      const transportAvailable = Boolean(
+        ws
+        && typeof ws.send === 'function'
+        && (typeof ws.readyState !== 'number' || ws.readyState === WebSocket.OPEN),
+      );
+      const preparation = type === 'prompt'
+        ? await prepareLearnOSPromptForSend({
+          requireConfiguredModel,
+          message: finalText,
+          sessionPath: sessionPathForSend,
+          transportAvailable,
+        })
+        : { ok: true, active: false, sourceRefs: [] };
+      if (!preparation.ok) return;
+
+      if (!preparation.active && !currentModelInfo) {
+        useStore.getState().setLastTurnRefs([]);
+        useStore.getState().addToast(
+          '尚未配置对话模型，问题未发送。请先在设置中添加模型。',
+          'warning',
+          7000,
+          { dedupeKey: 'learnos-model-unavailable' },
+        );
+        return;
+      }
+
+      if (!transportAvailable || !ws) {
+        useStore.getState().setLastTurnRefs([]);
+        useStore.getState().addToast(
+          '对话服务尚未连接，问题未发送。请稍后重试。',
+          'warning',
+          7000,
+          { dedupeKey: 'learnos-websocket-unavailable' },
+        );
+        return;
+      }
+
+      if (docContextAttached) setDocContextAttached(false);
       editor.commands.clearContent();
       if (currentSessionPath) clearDraft(currentSessionPath);
       clearAttachedFiles();
@@ -1588,6 +1659,7 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
       const clientMessageId = createClientUserMessageId();
       const displayMessage = {
         text,
+        learnOSSourceRefs: preparation.sourceRefs,
         skills: skills.length > 0 ? skills : undefined,
         quotedText: quotes.length > 0 ? quotes.map(q => q.text).join('\n\n') : undefined,
         attachments: allFiles.length > 0 ? allFiles.map(f => {
@@ -1616,10 +1688,10 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
         attachments: displayMessage.attachments,
         quotedText: displayMessage.quotedText,
         skills: displayMessage.skills,
+        learnOSSourceRefs: displayMessage.learnOSSourceRefs,
         sendStatus: 'pending',
       });
 
-      const ws = getWebSocket();
       const wsMsg: Record<string, unknown> = {
         type,
         clientMessageId,
@@ -1633,34 +1705,6 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
       if (videos.length > 0) wsMsg.videos = videos;
       if (audios.length > 0) wsMsg.audios = audios;
       if (skills.length > 0) wsMsg.skills = skills;
-      const learnOSState = useStore.getState();
-      const learnOSSourceIds = learnOSState.currentTab === 'chat'
-        ? [...learnOSState.selectedSourceIds]
-        : [];
-      if (type === 'prompt' && learnOSSourceIds.length > 0) {
-        try {
-          const turn = await educationApi.postLearnOSTurn({
-            studentId: 'self',
-            message: finalText,
-            sessionPath: sessionPathForSend,
-            sourceIds: learnOSSourceIds,
-          });
-          useStore.getState().setLastTurnRefs(extractLearnOSTurnRefs(turn));
-        } catch (error) {
-          console.warn('[learnos] failed to prepare source context', error);
-          useStore.getState().setLastTurnRefs([]);
-        }
-      } else if (type === 'prompt') {
-        useStore.getState().setLastTurnRefs([]);
-      }
-      if (!ws) {
-        useStore.getState().markOptimisticUserMessageFailed(
-          sessionPathForSend,
-          clientMessageId,
-          'websocket_unavailable',
-        );
-        return;
-      }
       try {
         ws.send(JSON.stringify(wsMsg));
       } catch (err) {
@@ -1671,7 +1715,7 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
     } finally {
       setSending(false);
     }
-  }, [editor, inputLocked, attachedFiles, docContextAttached, connected, isStreaming, sending, pendingNewSession, currentDoc, clearAttachedFiles, clearDraft, currentSessionPath, setDocContextAttached, slashCommands, slashSelected, handleSlashSelect, supportsVision, currentModelInfo, loadVisionAuxiliaryConfig, modelSwitching, t]);
+  }, [editor, inputLocked, attachedFiles, docContextAttached, connected, isStreaming, sending, pendingNewSession, currentDoc, clearAttachedFiles, clearDraft, currentSessionPath, setDocContextAttached, slashCommands, slashSelected, handleSlashSelect, supportsVision, currentModelInfo, loadVisionAuxiliaryConfig, modelSwitching, requireConfiguredModel, learnOSModelReady, t]);
 
   const handleSend = useCallback(async () => {
     await submitEditorMessage('prompt');
@@ -1732,7 +1776,7 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
     }
     if (e.key === 'Enter' && !e.shiftKey && !isComposing.current && !e.isComposing) {
       e.preventDefault();
-      if (isStreaming && hasContent) handleSteer(); else handleSend();
+      if (isStreaming && hasContent) handleSteer(); else if (canSend) handleSend();
       return true;
     }
     return false;
@@ -1749,6 +1793,7 @@ function InputAreaInner({ surface }: Required<InputAreaProps>) {
     handleSlashSelect,
     isStreaming,
     hasContent,
+    canSend,
     inputLocked,
     editor,
     slashMenuOpen,

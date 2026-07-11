@@ -82,7 +82,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   const globalYuan = useStore(s => s.agentYuan) || 'hanako';
   const isStreaming = useStore(s => selectIsStreamingSession(s, sessionPath));
   const selectedIds = useStore(s => selectSelectedIdsBySession(s, sessionPath));
-  const sourceRefs = useStore(s => s.lastTurnRefs);
+  const sourceRefs = Array.isArray(message.learnOSSourceRefs) ? message.learnOSSourceRefs : [];
   const isSelected = selectedIds.includes(message.id);
   const t = window.t ?? ((p: string) => p);
 
@@ -143,7 +143,11 @@ export const AssistantMessage = memo(function AssistantMessage({
     }
   }, [isStreaming, retrying, retrySourceMessage, sessionPath]);
 
-  const canShowRegenerateAction = !readOnly && isLatestAssistantMessage && !!retrySourceMessage && !isStreaming;
+  const canShowRegenerateAction = !readOnly
+    && isLatestAssistantMessage
+    && !!retrySourceMessage
+    && !isStreaming
+    && sourceRefs.length === 0;
   const shouldShowCompletionTime = showTurnCompletionTime ?? isLatestAssistantMessage;
   const shouldPersistCompletionTime = shouldShowCompletionTime && isLatestAssistantMessage && !isStreaming;
   const timeText = shouldShowCompletionTime ? formatMessageTime(message.timestamp) : null;
@@ -194,7 +198,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           </ContentBlockErrorBoundary>
         ))}
       </div>
-      {!isInterludeOnly && isLatestAssistantMessage && <CitationChips refs={sourceRefs} />}
+      {!isInterludeOnly && <CitationChips refs={sourceRefs} />}
       {!readOnly && !isInterludeOnly && (
         <MessageActions
           messageId={message.id}

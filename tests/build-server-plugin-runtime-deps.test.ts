@@ -89,6 +89,14 @@ describe("bundled plugin runtime dependencies", () => {
     expect(fs.existsSync(path.join(outDir, "plugins", "mcp", "index.js"))).toBe(false);
   });
 
+  it("keeps education-core host contracts in the bundled runtime dependency graph", async () => {
+    const deps = await collectBundledPluginRuntimeDependencies({
+      rootDir: path.resolve("."),
+    });
+
+    expect(deps).toContain(path.join("shared", "education-contract.ts"));
+  });
+
   it("collects npm packages imported by bundled plugin source for packaged server installs", async () => {
     fs.mkdirSync(path.join(rootDir, "plugins", "beautify", "lib"), { recursive: true });
     fs.writeFileSync(

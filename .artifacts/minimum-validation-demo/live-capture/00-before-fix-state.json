@@ -1,0 +1,328 @@
+{
+  "capturedAt": "2026-07-10T16:20:21.417Z",
+  "targetUrl": "http://127.0.0.1:5173/index.html",
+  "before": {
+    "title": "LearnOS",
+    "bodyText": "聊天 LearnOS 对话 助手活动 任务计划 还没有对话哦 ✿ 教学团队 学习材料 0 份材料，已选择 0 份作为本轮回答依据 我的文献库 拖入 PDF / Markdown / 文本，或点击选择 添加 已导入材料 还没有学习材料。添加第一份材料以解锁研学对话。 学习掌握度 完成研学互动后生成掌握度画像 概念掌握: 0% 练习通过: 0% 类比例证: 0% 实操沙盒: 0% 复盘反思: 0% 辩论抗压: 0% ← 🛠️ 研学工坊 Noteboard 笔记与卡片综合看板 · 0 份材料参与 Grounding 苏格拉底式 结构化 应试精练 循循善诱 ➕ 新建笔记卡片 👥 “看老师吵架” Socratic 辩论频道 双角色气泡多重叠印效果 (mix-blend-mode: multiply) 需先勾选已解析的学习材料 开始辩论 🎙️ 声音研习会 (Audio Overview) LEARNOS 使用本地 Web Speech 播报当前选中来源标题和笔记标题清单。 本地语音播报 本地 Web Speech ▶️ 播放声音研习会 1 先添加一份可信材料 在左侧粘贴课程内容或导入文件。材料解析完成并勾选后，回答才会使用其中的依据。 → 教学依据 OH-WorkSpace 项目技能 对话文件 工作台 学习 过滤 时间 笔记 已连接 笔记装载失败：hanaFetch /api/plugins/education-core/notes?studentId=self: server connection not ready",
+    "hasWorkspace": true,
+    "workspaceRect": {
+      "x": 1,
+      "y": 44,
+      "width": 1417,
+      "height": 774,
+      "top": 44,
+      "right": 1418,
+      "bottom": 818,
+      "left": 1
+    },
+    "visibleButtons": [
+      {
+        "label": "聊天",
+        "dataTab": "chat",
+        "className": "_tbTab_ae51e _tbTabActive_89152"
+      },
+      {
+        "label": "LearnOS",
+        "dataTab": "plugin:education-core",
+        "className": "_tbTab_ae51e"
+      },
+      {
+        "label": "助手活动",
+        "dataTab": null,
+        "className": "sidebar-activity-bar"
+      },
+      {
+        "label": "任务计划",
+        "dataTab": null,
+        "className": "sidebar-activity-bar"
+      },
+      {
+        "label": "教学团队",
+        "dataTab": null,
+        "className": ""
+      },
+      {
+        "label": "添加",
+        "dataTab": null,
+        "className": ""
+      },
+      {
+        "label": "←",
+        "dataTab": null,
+        "className": "collapse-handle-btn left-handle"
+      },
+      {
+        "label": "苏格拉底式",
+        "dataTab": null,
+        "className": "style-chip active"
+      },
+      {
+        "label": "结构化",
+        "dataTab": null,
+        "className": "style-chip "
+      },
+      {
+        "label": "应试精练",
+        "dataTab": null,
+        "className": "style-chip "
+      },
+      {
+        "label": "循循善诱",
+        "dataTab": null,
+        "className": "style-chip "
+      },
+      {
+        "label": "➕ 新建笔记卡片",
+        "dataTab": null,
+        "className": "add-note-btn"
+      },
+      {
+        "label": "开始辩论",
+        "dataTab": null,
+        "className": ""
+      },
+      {
+        "label": "本地语音播报",
+        "dataTab": null,
+        "className": "engine-btn"
+      },
+      {
+        "label": "本地 Web Speech",
+        "dataTab": null,
+        "className": "engine-btn active"
+      },
+      {
+        "label": "▶️ 播放声音研习会",
+        "dataTab": null,
+        "className": "podcast-play-btn "
+      },
+      {
+        "label": "→",
+        "dataTab": null,
+        "className": "collapse-handle-btn right-handle"
+      },
+      {
+        "label": "教学依据",
+        "dataTab": null,
+        "className": "sidecar-toggle-floating-btn active"
+      },
+      {
+        "label": "项目技能",
+        "dataTab": null,
+        "className": "_cwdBtn_f53b7 _headerCwdBtn_33d0f"
+      },
+      {
+        "label": "对话文件",
+        "dataTab": null,
+        "className": "_tab_4460b"
+      },
+      {
+        "label": "工作台",
+        "dataTab": null,
+        "className": "_tab_4460b _tabActive_839af"
+      },
+      {
+        "label": "学习",
+        "dataTab": null,
+        "className": "_tab_4460b"
+      },
+      {
+        "label": "预览面板",
+        "dataTab": null,
+        "className": "_sortBtn_f7f8d _iconBtn_323c9"
+      },
+      {
+        "label": "过滤",
+        "dataTab": null,
+        "className": "_sortBtn_f7f8d"
+      },
+      {
+        "label": "时间",
+        "dataTab": null,
+        "className": "_sortBtn_f7f8d"
+      },
+      {
+        "label": "展开笔记",
+        "dataTab": null,
+        "className": "_jianToggle_73ee2"
+      }
+    ],
+    "mainChildren": [
+      {
+        "tag": "DIV",
+        "className": "drop-overlay",
+        "id": null
+      },
+      {
+        "tag": "DIV",
+        "className": "learnos-workspace",
+        "id": null
+      }
+    ],
+    "frames": [],
+    "errorOverlay": false
+  },
+  "click": {
+    "clicked": true,
+    "label": "LearnOS"
+  },
+  "after": {
+    "title": "LearnOS",
+    "bodyText": "聊天 LearnOS OH-WorkSpace 项目技能 对话文件 工作台 学习 过滤 时间 笔记 已连接",
+    "hasWorkspace": false,
+    "workspaceRect": null,
+    "visibleButtons": [
+      {
+        "label": "聊天",
+        "dataTab": "chat",
+        "className": "_tbTab_ae51e"
+      },
+      {
+        "label": "LearnOS",
+        "dataTab": "plugin:education-core",
+        "className": "_tbTab_ae51e _tbTabActive_89152"
+      },
+      {
+        "label": "项目技能",
+        "dataTab": null,
+        "className": "_cwdBtn_f53b7 _headerCwdBtn_33d0f"
+      },
+      {
+        "label": "对话文件",
+        "dataTab": null,
+        "className": "_tab_4460b"
+      },
+      {
+        "label": "工作台",
+        "dataTab": null,
+        "className": "_tab_4460b _tabActive_839af"
+      },
+      {
+        "label": "学习",
+        "dataTab": null,
+        "className": "_tab_4460b"
+      },
+      {
+        "label": "预览面板",
+        "dataTab": null,
+        "className": "_sortBtn_f7f8d _iconBtn_323c9"
+      },
+      {
+        "label": "过滤",
+        "dataTab": null,
+        "className": "_sortBtn_f7f8d"
+      },
+      {
+        "label": "时间",
+        "dataTab": null,
+        "className": "_sortBtn_f7f8d"
+      },
+      {
+        "label": "展开笔记",
+        "dataTab": null,
+        "className": "_jianToggle_73ee2"
+      }
+    ],
+    "mainChildren": [
+      {
+        "tag": "DIV",
+        "className": "drop-overlay",
+        "id": null
+      },
+      {
+        "tag": "DIV",
+        "className": "plugin-page-shell",
+        "id": null
+      }
+    ],
+    "frames": [
+      {
+        "src": "http://127.0.0.1:5173/api/plugins/education-core/page?pluginSurfaceSession=eyJzY2hlbWFWZXJzaW9uIjoxLCJzZXNzaW9uSWQiOiJwc3NfNDA2ZWVmNDctMzQzYy00ZmUyLTg0OGMtOWI4ZDdhNWRkZjQxIiwicGx1Z2luSWQiOiJlZHVjYXRpb24tY29yZSIsImFjdGlvbiI6InBsdWdpbnMuc3VyZmFjZSIsInByaW5jaXBhbElkIjoicHJpbmNpcGFsX2xvY2FsX3VzZXJfdXNlcl8yOGVmODkyN183YjMzXzQwNzRfYjE3Nl80NGU5ZTFkNjliZDZfc3R1ZGlvXzhiOTk2YTJkXzAzMmZfNDk0NF9iMGFmXzQ3NmY4YTIyOTM4NV9zZXJ2ZXJfY2IwMmRhYzNfODUxOV80NmM4X2IzZjZfY2I3ODAzOWQ0ZDhmIiwiaXNzdWVkQXQiOiIyMDI2LTA3LTEwVDE2OjIwOjE4LjYxNVoiLCJleHBpcmVzQXQiOiIyMDI2LTA3LTExVDA0OjIwOjE4LjYxNVoifQ.IKh-F2v4MJThmhvCuaP0mI-u0gSJb85FuO26dV7oWK0&agentId=learnos&hana-theme=swiss-grid&hana-css=http%3A%2F%2F127.0.0.1%3A5173%2Fapi%2Fplugins%2Ftheme.css%3Ftheme%3Dswiss-grid",
+        "title": null,
+        "className": "_iframe_2872b"
+      }
+    ],
+    "errorOverlay": false
+  },
+  "consoleEvents": [
+    {
+      "level": 0,
+      "message": "[vite] connecting...",
+      "line": 733,
+      "sourceId": "http://127.0.0.1:5173/@vite/client"
+    },
+    {
+      "level": 0,
+      "message": "[vite] connected.",
+      "line": 827,
+      "sourceId": "http://127.0.0.1:5173/@vite/client"
+    },
+    {
+      "level": 1,
+      "message": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold",
+      "line": 20103,
+      "sourceId": "http://127.0.0.1:5173/@fs/F:/Antigravity-Workspace/LearnOS/node_modules/.vite/deps/react-dom_client.js?v=b3f55121"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] renderer-entry",
+      "line": 6,
+      "sourceId": "http://127.0.0.1:5173/main.tsx"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] i18n-bootstrap-ready {\"locale\":\"zh\"}",
+      "line": 8,
+      "sourceId": "http://127.0.0.1:5173/main.tsx"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] root-mount-start",
+      "line": 6,
+      "sourceId": "http://127.0.0.1:5173/main.tsx"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] root-mounted",
+      "line": 6,
+      "sourceId": "http://127.0.0.1:5173/main.tsx"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] init-start",
+      "line": 75,
+      "sourceId": "http://127.0.0.1:5173/react/App.tsx"
+    },
+    {
+      "level": 2,
+      "message": "[workspace-watch] watch failed: C:/Users/Tsung-long lee/Desktop/OH-WorkSpace",
+      "line": 72,
+      "sourceId": "http://127.0.0.1:5173/react/components/right-workspace/WorkspaceFileWatchBridge.tsx"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] app-ready",
+      "line": 33,
+      "sourceId": "http://127.0.0.1:5173/react/app-init.ts"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] init-finished",
+      "line": 77,
+      "sourceId": "http://127.0.0.1:5173/react/App.tsx"
+    },
+    {
+      "level": 2,
+      "message": "An iframe which has both allow-scripts and allow-same-origin for its sandbox attribute can escape its sandboxing.",
+      "line": 9714,
+      "sourceId": "http://127.0.0.1:5173/@fs/F:/Antigravity-Workspace/LearnOS/node_modules/.vite/deps/react-dom_client.js?v=b3f55121"
+    },
+    {
+      "level": 2,
+      "message": "An iframe which has both allow-scripts and allow-same-origin for its sandbox attribute can escape its sandboxing.",
+      "line": 0,
+      "sourceId": "http://127.0.0.1:5173/api/plugins/education-core/page?pluginSurfaceSession=eyJzY2hlbWFWZXJzaW9uIjoxLCJzZXNzaW9uSWQiOiJwc3NfNDA2ZWVmNDctMzQzYy00ZmUyLTg0OGMtOWI4ZDdhNWRkZjQxIiwicGx1Z2luSWQiOiJlZHVjYXRpb24tY29yZSIsImFjdGlvbiI6InBsdWdpbnMuc3VyZmFjZSIsInByaW5jaXBhbElkIjoicHJpbmNpcGFsX2xvY2FsX3VzZXJfdXNlcl8yOGVmODkyN183YjMzXzQwNzRfYjE3Nl80NGU5ZTFkNjliZDZfc3R1ZGlvXzhiOTk2YTJkXzAzMmZfNDk0NF9iMGFmXzQ3NmY4YTIyOTM4NV9zZXJ2ZXJfY2IwMmRhYzNfODUxOV80NmM4X2IzZjZfY2I3ODAzOWQ0ZDhmIiwiaXNzdWVkQXQiOiIyMDI2LTA3LTEwVDE2OjIwOjE4LjYxNVoiLCJleHBpcmVzQXQiOiIyMDI2LTA3LTExVDA0OjIwOjE4LjYxNVoifQ.IKh-F2v4MJThmhvCuaP0mI-u0gSJb85FuO26dV7oWK0&agentId=learnos&hana-theme=swiss-grid&hana-css=http%3A%2F%2F127.0.0.1%3A5173%2Fapi%2Fplugins%2Ftheme.css%3Ftheme%3Dswiss-grid"
+    }
+  ],
+  "runtimeEvents": []
+}

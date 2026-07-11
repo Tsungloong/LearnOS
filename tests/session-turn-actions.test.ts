@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { SessionManager } from "../lib/pi-sdk/index.ts";
+import { LEARNOS_MESSAGE_CITATIONS_RECORD_TYPE } from "../core/learnos-message-citations.ts";
 import { replayLatestUserTurn } from "../core/session-turn-actions.ts";
 
 function makeNavigableSession(manager) {
@@ -13,6 +14,31 @@ function makeNavigableSession(manager) {
       return { cancelled: false };
     }),
   };
+}
+
+function appendCitationRecord(manager, assistantEntryId: string) {
+  const sourceId = "source-grounded";
+  const chunkId = "chunk-grounded";
+  return manager.appendCustomEntry(LEARNOS_MESSAGE_CITATIONS_RECORD_TYPE, {
+    schemaVersion: 1,
+    assistantEntryId,
+    refs: [{
+      sourceId,
+      chunkId,
+      title: "Grounded source",
+      kind: "markdown",
+      excerpt: "Evidence for the grounded answer.",
+      confidence: 0.95,
+      anchor: {
+        sourceId,
+        chunkId,
+        startOffset: 0,
+        endOffset: 12,
+        textHash: "hash-grounded",
+      },
+    }],
+    timestamp: "2026-07-11T08:00:00.000Z",
+  });
 }
 
 describe("replayLatestUserTurn", () => {
@@ -196,6 +222,106 @@ describe("replayLatestUserTurn", () => {
       sourceEntryId: staleUserId,
     }, { submit })).rejects.toThrow("latest user message");
 
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("blocks replay of a grounded latest assistant before mutating the branch or submitting", async () => {
+    const manager = SessionManager.inMemory("/workspace");
+    const latestUserId = manager.appendMessage({
+      role: "user",
+      content: [{ type: "text", text: "ground this" }],
+    } as any);
+    const latestAssistantId = manager.appendMessage({
+      role: "assistant",
+      content: [{ type: "text", text: "grounded answer" }],
+    } as any);
+    appendCitationRecord(manager, latestAssistantId);
+    const branchBeforeReplay = manager.getBranch().map(entry => entry.id);
+    const leafBeforeReplay = manager.getLeafId();
+    const branchSpy = vi.spyOn(manager, "branch");
+    const resetLeafSpy = vi.spyOn(manager, "resetLeaf");
+    const submit = vi.fn();
+    const engine = {
+      ensureSessionLoaded: vi.fn(async () => makeNavigableSession(manager)),
+      isSessionStreaming: vi.fn(() => false),
+      emitEvent: vi.fn(),
+    };
+
+    await expect(replayLatestUserTurn(engine, {
+      sessionPath: "/tmp/grounded.jsonl",
+      sourceEntryId: latestUserId,
+    }, { submit })).rejects.toThrow("grounded_turn_replay_requires_preparation");
+
+    expect(branchSpy).not.toHaveBeenCalled();
+    expect(resetLeafSpy).not.toHaveBeenCalled();
+    expect(manager.getLeafId()).toBe(leafBeforeReplay);
+    expect(manager.getBranch().map(entry => entry.id)).toEqual(branchBeforeReplay);
+    expect(engine.emitEvent).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("does not let a citation for an older assistant block the latest ordinary turn", async () => {
+    const manager = SessionManager.inMemory("/workspace");
+    manager.appendMessage({ role: "user", content: [{ type: "text", text: "first" }] } as any);
+    const olderAssistantId = manager.appendMessage({
+      role: "assistant",
+      content: [{ type: "text", text: "grounded first answer" }],
+    } as any);
+    appendCitationRecord(manager, olderAssistantId);
+    const latestUserId = manager.appendMessage({
+      role: "user",
+      content: [{ type: "text", text: "ordinary latest" }],
+    } as any);
+    manager.appendMessage({
+      role: "assistant",
+      content: [{ type: "text", text: "ordinary answer" }],
+    } as any);
+    const submit = vi.fn(async () => ({ text: "replacement", toolMedia: [] }));
+    const engine = {
+      ensureSessionLoaded: vi.fn(async () => makeNavigableSession(manager)),
+      isSessionStreaming: vi.fn(() => false),
+      emitEvent: vi.fn(),
+    };
+
+    await replayLatestUserTurn(engine, {
+      sessionPath: "/tmp/ordinary-latest.jsonl",
+      sourceEntryId: latestUserId,
+    }, { submit });
+
+    expect(submit).toHaveBeenCalledWith(engine, expect.objectContaining({
+      text: "ordinary latest",
+    }));
+  });
+
+  it("blocks when the latest assistant's exact citation entry is detached from the active branch", async () => {
+    const manager = SessionManager.inMemory("/workspace");
+    const latestUserId = manager.appendMessage({
+      role: "user",
+      content: [{ type: "text", text: "ground this" }],
+    } as any);
+    const latestAssistantId = manager.appendMessage({
+      role: "assistant",
+      content: [{ type: "text", text: "grounded answer" }],
+    } as any);
+    const citationEntryId = appendCitationRecord(manager, latestAssistantId);
+    manager.branch(latestAssistantId);
+    expect(manager.getBranch().map(entry => entry.id)).not.toContain(citationEntryId);
+    expect(manager.getEntries().map(entry => entry.id)).toContain(citationEntryId);
+    const branchBeforeReplay = manager.getBranch().map(entry => entry.id);
+    const submit = vi.fn();
+    const engine = {
+      ensureSessionLoaded: vi.fn(async () => makeNavigableSession(manager)),
+      isSessionStreaming: vi.fn(() => false),
+      emitEvent: vi.fn(),
+    };
+
+    await expect(replayLatestUserTurn(engine, {
+      sessionPath: "/tmp/detached-grounded.jsonl",
+      sourceEntryId: latestUserId,
+    }, { submit })).rejects.toThrow("grounded_turn_replay_requires_preparation");
+
+    expect(manager.getBranch().map(entry => entry.id)).toEqual(branchBeforeReplay);
+    expect(engine.emitEvent).not.toHaveBeenCalled();
     expect(submit).not.toHaveBeenCalled();
   });
 });

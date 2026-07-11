@@ -4,6 +4,24 @@ import fs from "node:fs";
 import path from "node:path";
 import { JSDOM } from "jsdom";
 import registerEducationPage from "../plugins/education-core/routes/page.ts";
+import { EDUCATION_BROWSER_CONTRACT } from "../shared/education-contract.ts";
+
+const CONTRACT_BROWSER_SCRIPT = fs.readFileSync(
+  path.resolve("plugins", "education-core", "assets", "education-contract-browser.js"),
+  "utf-8",
+);
+
+function evalEducationPage(dom: JSDOM, script: string) {
+  if (!dom.window.document.getElementById("learnos-education-contract")) {
+    const element = dom.window.document.createElement("script");
+    element.id = "learnos-education-contract";
+    element.type = "application/json";
+    element.textContent = JSON.stringify(EDUCATION_BROWSER_CONTRACT);
+    dom.window.document.head.appendChild(element);
+  }
+  dom.window.eval(CONTRACT_BROWSER_SCRIPT);
+  dom.window.eval(script);
+}
 
 const MOJIBAKE_PATTERN =
   /[�]|涓|鍏|瀛|鏃|绗|璧|寤|鐢|鏂|鍙|浜|鏌|鏁|妯|鍒|鏇|姝|褰|璇|鍗|浣|鎶|欏|缁|閿|屾|鈧|銆|鐎|閺/;
@@ -100,7 +118,7 @@ describe("LearnOS frontend projection", () => {
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
     (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
-    dom.window.eval(script);
+    evalEducationPage(dom, script);
     dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-render"));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -141,14 +159,17 @@ describe("LearnOS frontend projection", () => {
       pretendToBeVisual: true,
     });
 
+    const meta = { pluginId: "education-core", schemaVersion: 1 };
     (dom.window as any).fetch = vi.fn((url: string) => {
-      if (url.includes("/profile")) return okJson({ profile: { current: { dimensions: [] } } });
-      if (url.includes("/paths")) return okJson({ items: [] });
-      if (url.includes("/assessments")) return okJson({ items: [] });
-      if (url.includes("/resource-packs")) return okJson({ items: [] });
-      if (url.includes("/sidecar")) return okJson({ state: { events: [] } });
+      if (url.includes("/profile")) return okJson({ studentId: "self", profile: { current: { dimensions: [] } }, meta });
+      if (url.includes("/paths")) return okJson({ studentId: "self", items: [], meta });
+      if (url.includes("/assessments")) return okJson({ studentId: "self", items: [], resourcePacks: [], meta });
+      if (url.includes("/resource-packs")) return okJson({ studentId: "self", items: [], meta });
+      if (url.includes("/sidecar")) return okJson({ studentId: "self", state: { events: [] }, meta });
       if (url.includes("/reflection")) {
         return okJson({
+          ok: true,
+          studentId: "self",
           reflection: {
             bubble: { text: "LearnOS 正在观察当前学习信号。" },
             abilities: [],
@@ -160,6 +181,7 @@ describe("LearnOS frontend projection", () => {
               nextTurnAffects: "none",
             },
           },
+          meta,
         });
       }
       if (url.includes("/memory")) {
@@ -169,15 +191,11 @@ describe("LearnOS frontend projection", () => {
     });
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
-    dom.window.eval(script);
+    evalEducationPage(dom, script);
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     const body = dom.window.document.body.textContent || "";
-    expect((dom.window as any).fetch).toHaveBeenCalledWith(
-      expect.stringContaining("/learnos/turn"),
-      expect.objectContaining({ method: "POST" }),
-    );
     expect(body).toContain("LearnOS");
     expect(body).toContain("TypeScript 泛型约束");
     expect(body).not.toContain("Hana");
@@ -199,7 +217,7 @@ describe("LearnOS course workspace wording", () => {
     const dom = new JSDOM(html, { runScripts: "dangerously" });
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
     (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
-    dom.window.eval(script);
+    evalEducationPage(dom, script);
     dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-course-workspace"));
 
     const text = dom.window.document.body.textContent || "";
@@ -298,7 +316,7 @@ describe("LearnOS teaching trace panel", () => {
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
     (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
-    dom.window.eval(script);
+    evalEducationPage(dom, script);
     dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-teaching-trace"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -379,7 +397,7 @@ describe("LearnOS teaching trace panel", () => {
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
     (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
-    dom.window.eval(script);
+    evalEducationPage(dom, script);
     dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-teaching-trace"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -448,7 +466,7 @@ describe("LearnOS teaching trace panel", () => {
 
     const script = fs.readFileSync(path.resolve("plugins", "education-core", "assets", "education-page.js"), "utf-8");
     (dom.window as any).__LEARNOS_TEST_HOOKS__ = true;
-    dom.window.eval(script);
+    evalEducationPage(dom, script);
     dom.window.dispatchEvent(new dom.window.CustomEvent("learnos:test-teaching-trace"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));

@@ -53,6 +53,7 @@ export const ChatTranscript = memo(function ChatTranscript({
           latestUserMessage={turnState.latestUserMessage}
           latestUserIndex={turnState.latestUserIndex}
           latestAssistantIndex={turnState.latestAssistantIndex}
+          latestUserReplayBlockedByGrounding={turnState.latestUserReplayBlockedByGrounding}
           turnCompletionAssistantIndexes={turnState.turnCompletionAssistantIndexes}
           isStreamingSession={isStreaming}
           registerMessageElement={registerMessageElement}
@@ -74,6 +75,7 @@ function buildTurnState(items: ChatListItem[]): {
   latestUserIndex: number;
   latestAssistantIndex: number;
   latestUserMessage: ChatMessage | null;
+  latestUserReplayBlockedByGrounding: boolean;
   turnCompletionAssistantIndexes: ReadonlySet<number>;
 } {
   let latestUserIndex = -1;
@@ -101,11 +103,19 @@ function buildTurnState(items: ChatListItem[]): {
   }
 
   if (pendingAssistantIndex >= 0) turnCompletionAssistantIndexes.add(pendingAssistantIndex);
+  const latestAssistant = latestAssistantIndex > latestUserIndex
+    ? items[latestAssistantIndex]
+    : null;
+  const latestUserReplayBlockedByGrounding = latestAssistant?.type === 'message'
+    && latestAssistant.data.role === 'assistant'
+    && Array.isArray(latestAssistant.data.learnOSSourceRefs)
+    && latestAssistant.data.learnOSSourceRefs.length > 0;
 
   return {
     latestUserIndex,
     latestAssistantIndex,
     latestUserMessage,
+    latestUserReplayBlockedByGrounding,
     turnCompletionAssistantIndexes,
   };
 }
@@ -121,6 +131,7 @@ const TranscriptRenderItemView = memo(function TranscriptRenderItemView({
   latestUserMessage,
   latestUserIndex,
   latestAssistantIndex,
+  latestUserReplayBlockedByGrounding,
   turnCompletionAssistantIndexes,
   isStreamingSession,
   registerMessageElement,
@@ -135,6 +146,7 @@ const TranscriptRenderItemView = memo(function TranscriptRenderItemView({
   latestUserMessage?: ChatMessage | null;
   latestUserIndex: number;
   latestAssistantIndex: number;
+  latestUserReplayBlockedByGrounding: boolean;
   turnCompletionAssistantIndexes: ReadonlySet<number>;
   isStreamingSession: boolean;
   registerMessageElement?: (messageId: string, element: HTMLDivElement | null) => void;
@@ -174,6 +186,10 @@ const TranscriptRenderItemView = memo(function TranscriptRenderItemView({
       userIdentity={userIdentity}
       latestUserMessage={latestUserMessage}
       isLatestUserMessage={originalIndex === latestUserIndex}
+      replayBlockedByGrounding={
+        originalIndex === latestUserIndex
+        && latestUserReplayBlockedByGrounding
+      }
       isLatestAssistantMessage={
         originalIndex === latestAssistantIndex
         && latestAssistantIndex > latestUserIndex
@@ -206,6 +222,7 @@ const TranscriptItemView = memo(function TranscriptItemView({
   userIdentity,
   latestUserMessage,
   isLatestUserMessage,
+  replayBlockedByGrounding,
   isLatestAssistantMessage,
   showTurnCompletionTime,
   registerMessageElement,
@@ -219,6 +236,7 @@ const TranscriptItemView = memo(function TranscriptItemView({
   userIdentity?: { name?: string | null; avatarUrl?: string | null };
   latestUserMessage?: ChatMessage | null;
   isLatestUserMessage: boolean;
+  replayBlockedByGrounding: boolean;
   isLatestAssistantMessage: boolean;
   showTurnCompletionTime: boolean;
   registerMessageElement?: (messageId: string, element: HTMLDivElement | null) => void;
@@ -245,6 +263,7 @@ const TranscriptItemView = memo(function TranscriptItemView({
         hideIdentity={hideUserIdentity}
         userIdentity={userIdentity}
         isLatestUserMessage={isLatestUserMessage}
+        replayBlockedByGrounding={replayBlockedByGrounding}
         messageRef={messageRef}
       />
     );

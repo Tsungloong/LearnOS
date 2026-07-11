@@ -1,4 +1,8 @@
 import { submitDesktopSessionMessage } from "./desktop-session-submit.ts";
+import {
+  buildLearnOSMessageCitationsByAssistantEntryId,
+  findDetachedLearnOSMessageCitationEntries,
+} from "./learnos-message-citations.ts";
 import fsp from "fs/promises";
 import { detectMime } from "../lib/file-metadata.ts";
 
@@ -32,11 +36,13 @@ export async function replayLatestUserTurn(engine, opts: Record<string, any> = {
     throw new Error(`failed to load session ${sessionPath}`);
   }
 
-  const latest = findLatestUserEntry(session.sessionManager.getBranch());
+  const branch = session.sessionManager.getBranch();
+  const latest = findLatestUserEntry(branch);
   if (!latest) throw new Error("No latest user message to replay");
   if (sourceEntryId && latest.id !== sourceEntryId) {
     throw new Error("Requested message is not the latest user message");
   }
+  assertLatestTurnIsReplayable(session.sessionManager, branch, latest);
 
   const original = promptPayloadFromUserMessage(latest.message);
   const promptText = replacementText == null
@@ -92,6 +98,43 @@ function findLatestUserEntry(branch) {
     if (entry?.type === "message" && entry.message?.role === "user") return entry;
   }
   return null;
+}
+
+function assertLatestTurnIsReplayable(sessionManager, branch, latestUserEntry) {
+  const latestAssistant = findLatestAssistantEntryAfterUser(branch, latestUserEntry);
+  if (!latestAssistant) return;
+
+  const detachedCitationEntries = findDetachedLearnOSMessageCitationEntries(
+    sessionManager.getEntries(),
+    branch,
+  );
+  const citationsByAssistantId = buildLearnOSMessageCitationsByAssistantEntryId([
+    ...branch,
+    ...detachedCitationEntries,
+  ]);
+  if (citationsByAssistantId.has(latestAssistant.id)) {
+    throw new Error("grounded_turn_replay_requires_preparation");
+  }
+}
+
+function findLatestAssistantEntryAfterUser(branch, userEntry) {
+  if (!Array.isArray(branch)) return null;
+  const userIndex = branch.indexOf(userEntry);
+  if (userIndex < 0) return null;
+
+  let latestAssistant = null;
+  for (let i = userIndex + 1; i < branch.length; i += 1) {
+    const entry = branch[i];
+    if (
+      entry?.type === "message"
+      && entry.message?.role === "assistant"
+      && typeof entry.id === "string"
+      && entry.id
+    ) {
+      latestAssistant = entry;
+    }
+  }
+  return latestAssistant;
 }
 
 function promptPayloadFromUserMessage(message) {

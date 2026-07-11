@@ -8,9 +8,9 @@ import type {
 } from '../../../../../shared/learnos-sources';
 
 type ReaderState =
-  | { status: 'idle' | 'loading'; chunks: LearnOSSourceChunk[]; error: null }
-  | { status: 'ready'; chunks: LearnOSSourceChunk[]; error: null }
-  | { status: 'error'; chunks: LearnOSSourceChunk[]; error: string };
+  | { status: 'idle' | 'loading'; chunks: LearnOSSourceChunk[]; error: null; resolution: null }
+  | { status: 'ready'; chunks: LearnOSSourceChunk[]; error: null; resolution: 'browse' | 'exact' | 'nearby' }
+  | { status: 'error'; chunks: LearnOSSourceChunk[]; error: string; resolution: null };
 
 function resultChunks(results: LearnOSSourceSearchResult[]) {
   const seen = new Set<string>();
@@ -24,15 +24,24 @@ function resultChunks(results: LearnOSSourceSearchResult[]) {
     .sort((left, right) => left.ordinal - right.ordinal);
 }
 
+const SOURCE_KIND_LABEL: Record<string, string> = {
+  pdf: 'PDF 文档',
+  markdown: 'Markdown 笔记',
+  text: '文本材料',
+  html: '网页材料',
+  unknown: '学习材料',
+};
+
 export function LearnOSReaderPanel() {
   const activeSourceId = useStore((s) => s.activeSourceId);
+  const activeSourceRef = useStore((s) => s.activeSourceRef);
   const setActiveSource = useStore((s) => s.setActiveSource);
   const sources = useStore((s) => s.eduSources);
-  const refs = useStore((s) => s.lastTurnRefs);
   const [readerState, setReaderState] = useState<ReaderState>({
     status: 'idle',
     chunks: [],
     error: null,
+    resolution: null,
   });
   const hitRef = useRef<HTMLDivElement | null>(null);
 
@@ -40,94 +49,148 @@ export function LearnOSReaderPanel() {
     () => sources.find((item) => item.sourceId === activeSourceId) ?? null,
     [activeSourceId, sources],
   );
-  const activeRefs = useMemo(
-    () => refs.filter((ref) => ref.sourceId === activeSourceId),
-    [activeSourceId, refs],
+  const activeRef = useMemo(
+    () => activeSourceRef?.sourceId === activeSourceId ? activeSourceRef : null,
+    [activeSourceId, activeSourceRef],
   );
-  const hitChunkIds = useMemo(
-    () => new Set(activeRefs.map((ref) => ref.chunkId)),
-    [activeRefs],
-  );
-  const firstHitChunkId = useMemo(
-    () => readerState.chunks.find((chunk) => hitChunkIds.has(chunk.chunkId))?.chunkId ?? null,
-    [hitChunkIds, readerState.chunks],
-  );
+  const hitChunkId = readerState.status === 'ready' && readerState.resolution === 'exact'
+    ? activeRef?.chunkId ?? null
+    : null;
 
   useEffect(() => {
     if (!activeSourceId) return;
     let cancelled = false;
-    const query = activeRefs.map((ref) => ref.excerpt).join(' ') || source?.title || activeSourceId;
-    setReaderState({ status: 'loading', chunks: [], error: null });
-    educationApi.searchSources({
-      studentId: 'self',
-      query,
-      sourceIds: [activeSourceId as LearnOSSourceId],
-      limit: 12,
-      minScore: 0,
-    }).then((response) => {
-      if (cancelled) return;
-      setReaderState({
-        status: 'ready',
-        chunks: resultChunks(response.results),
-        error: null,
-      });
-    }).catch((error) => {
-      if (cancelled) return;
-      setReaderState({
-        status: 'error',
-        chunks: [],
-        error: error instanceof Error ? error.message : String(error),
-      });
-    });
+    const query = activeRef?.excerpt || activeRef?.title || source?.title || activeSourceId;
+    const sourceIds = [activeSourceId as LearnOSSourceId];
+    setReaderState({ status: 'loading', chunks: [], error: null, resolution: null });
+
+    void (async () => {
+      try {
+        if (activeRef) {
+          const exactResponse = await educationApi.searchSources({
+            studentId: 'self',
+            query,
+            sourceIds,
+            chunkIds: [activeRef.chunkId],
+            limit: 1,
+            minScore: 0,
+          });
+          if (cancelled) return;
+          const exactResults = exactResponse.results.filter(
+            (result) => result.chunk.chunkId === activeRef.chunkId,
+          );
+          if (exactResults.length > 0) {
+            setReaderState({
+              status: 'ready',
+              chunks: resultChunks(exactResults),
+              error: null,
+              resolution: 'exact',
+            });
+            return;
+          }
+
+          const nearbyResponse = await educationApi.searchSources({
+            studentId: 'self',
+            query,
+            sourceIds,
+            limit: 12,
+          });
+          if (!cancelled) {
+            setReaderState({
+              status: 'ready',
+              chunks: resultChunks(nearbyResponse.results),
+              error: null,
+              resolution: 'nearby',
+            });
+          }
+          return;
+        }
+
+        const response = await educationApi.searchSources({
+          studentId: 'self',
+          query,
+          sourceIds,
+          limit: 12,
+          minScore: 0,
+        });
+        if (!cancelled) {
+          setReaderState({
+            status: 'ready',
+            chunks: resultChunks(response.results),
+            error: null,
+            resolution: 'browse',
+          });
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setReaderState({
+            status: 'error',
+            chunks: [],
+            error: error instanceof Error ? error.message : String(error),
+            resolution: null,
+          });
+        }
+      }
+    })();
+
     return () => {
       cancelled = true;
     };
-  }, [activeRefs, activeSourceId, source?.title]);
+  }, [activeRef, activeSourceId, source?.title]);
 
   useEffect(() => {
-    if (readerState.status !== 'ready') return;
+    if (!hitChunkId) return;
     if (typeof hitRef.current?.scrollIntoView === 'function') {
       hitRef.current.scrollIntoView({ block: 'center' });
     }
-  }, [readerState.status, readerState.chunks]);
+  }, [hitChunkId]);
 
   if (!activeSourceId) return null;
 
   return (
-    <section className="learnos-reader-panel" aria-label="LearnOS source reader">
+    <section className="learnos-reader-panel" aria-label="学习材料阅读器">
       <header className="learnos-reader-header">
         <button type="button" className="learnos-reader-back" onClick={() => setActiveSource(null)}>
-          Back to Studio
+          返回学习工作台
         </button>
         <div>
-          <div className="learnos-reader-kicker">Source Reader</div>
-          <h2>{source?.title || activeRefs[0]?.title || activeSourceId}</h2>
-          <p>{source?.kind || activeRefs[0]?.kind || 'source'}</p>
+          <div className="learnos-reader-kicker">回答依据</div>
+          <h2>{source?.title || activeRef?.title || activeSourceId}</h2>
+          <p>{SOURCE_KIND_LABEL[source?.kind || activeRef?.kind || 'unknown'] || '学习材料'}</p>
         </div>
       </header>
 
       {readerState.status === 'loading' && (
-        <div className="learnos-reader-status">Loading source chunks...</div>
+        <div className="learnos-reader-status">正在读取材料片段…</div>
       )}
       {readerState.status === 'error' && (
         <div className="learnos-reader-status" role="alert">{readerState.error}</div>
       )}
+      {readerState.status === 'ready' && readerState.resolution === 'nearby' && readerState.chunks.length > 0 && (
+        <div className="learnos-reader-status" role="status">
+          原引用位置已变化，已定位到相近段落。
+        </div>
+      )}
       {readerState.status === 'ready' && readerState.chunks.length === 0 && (
-        <div className="learnos-reader-status">No chunks found for this source.</div>
+        <div className="learnos-reader-status">
+          {readerState.resolution === 'nearby'
+            ? '原引用位置已变化，暂时找不到相近段落。'
+            : '这份材料中暂时没有可显示的片段。'}
+        </div>
       )}
       {readerState.chunks.length > 0 && (
         <article className="learnos-reader-body">
           {readerState.chunks.map((chunk) => {
-            const hit = hitChunkIds.has(chunk.chunkId);
+            const hit = chunk.chunkId === hitChunkId;
             return (
               <div
                 key={chunk.chunkId}
-                ref={chunk.chunkId === firstHitChunkId ? hitRef : undefined}
+                ref={hit ? hitRef : undefined}
                 className={`learnos-reader-chunk${hit ? ' hit' : ''}`}
                 data-chunk-id={chunk.chunkId}
               >
                 <div className="learnos-reader-locator">
-                  {chunk.anchor.pageNumber ? `p.${chunk.anchor.pageNumber}` : chunk.anchor.heading || `Chunk ${chunk.ordinal + 1}`}
+                  {chunk.anchor.pageNumber ? `第 ${chunk.anchor.pageNumber} 页` : chunk.anchor.heading || `片段 ${chunk.ordinal + 1}`}
                 </div>
                 <p>{chunk.text}</p>
               </div>

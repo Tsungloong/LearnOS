@@ -230,12 +230,16 @@ export function searchLearnOSSources(ctx: any, request: SearchSourcesRequest): {
   const sourceIds = Array.isArray(request.sourceIds)
     ? new Set(request.sourceIds.map((sourceId) => assertSafeSourceId(String(sourceId))))
     : null;
+  const chunkIds = Array.isArray(request.chunkIds)
+    ? new Set(request.chunkIds.slice(0, 12).map((chunkId) => compact(chunkId)).filter(Boolean))
+    : null;
 
   const candidates: LearnOSSourceSearchResult[] = [];
   for (const source of listSources(ctx, studentId)) {
     if (source.status !== "ready") continue;
     if (sourceIds && !sourceIds.has(source.sourceId)) continue;
     for (const chunk of readSourceChunks(ctx, studentId, source.sourceId)) {
+      if (chunkIds && !chunkIds.has(chunk.chunkId)) continue;
       const score = scoreChunk(query, chunk);
       if (score < minScore) continue;
       candidates.push({
@@ -433,6 +437,7 @@ export default function registerEducationSourcesRoutes(app: any, ctx: any) {
         studentId: body.studentId,
         query: body.query,
         sourceIds: Array.isArray(body.sourceIds) ? body.sourceIds : undefined,
+        chunkIds: Array.isArray(body.chunkIds) ? body.chunkIds : undefined,
         limit: body.limit,
         minScore: body.minScore,
         maxContextChars: body.maxContextChars,

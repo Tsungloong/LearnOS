@@ -1,0 +1,12 @@
+{
+  "id": "review-handoff-content",
+  "title": "開啟並審核工作區交接內容",
+  "status": "in_progress",
+  "complexity": "S",
+  "risk": "low",
+  "domain": "documentation",
+  "currentPhase": "analysis",
+  "nextAction": "讀取最新交接文件並整理審核結果",
+  "createdAt": "2026-07-11T00:00:00+08:00",
+  "branch": "main"
+}

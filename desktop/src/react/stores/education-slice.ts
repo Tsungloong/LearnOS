@@ -16,6 +16,69 @@ import type {
 import type { EducationCourseListResponse } from '../../../../shared/education-contract';
 import type { SidecarObservationViewModel } from '../hooks/education-response-parser';
 
+const SELECTED_SOURCE_IDS_STORAGE_KEY = 'learnos-selected-source-ids-v1';
+
+function uniqueSourceIds(sourceIds: LearnOSSourceId[]): LearnOSSourceId[] {
+  return [...new Set(sourceIds)];
+}
+
+function readPersistedSelectedSourceIds(): LearnOSSourceId[] | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.localStorage.getItem(SELECTED_SOURCE_IDS_STORAGE_KEY);
+    if (raw === null) return null;
+
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    return uniqueSourceIds(parsed.filter((value): value is LearnOSSourceId => (
+      typeof value === 'string' && value.length > 0
+    )));
+  } catch {
+    return null;
+  }
+}
+
+function persistSelectedSourceIds(sourceIds: LearnOSSourceId[]): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(
+      SELECTED_SOURCE_IDS_STORAGE_KEY,
+      JSON.stringify(uniqueSourceIds(sourceIds)),
+    );
+  } catch {
+    // Storage can be unavailable in SSR, tests, or privacy-restricted browser contexts.
+  }
+}
+
+function readySourceSelection(
+  sources: LearnOSSourceMetadata[],
+  sourceIds: LearnOSSourceId[],
+): LearnOSSourceId[] {
+  const readySourceIds = new Set(
+    sources.filter((source) => source.status === 'ready').map((source) => source.sourceId),
+  );
+  return uniqueSourceIds(sourceIds).filter((sourceId) => readySourceIds.has(sourceId));
+}
+
+function defaultReadySourceSelection(sources: LearnOSSourceMetadata[]): LearnOSSourceId[] {
+  const readySources = sources.filter((source) => source.status === 'ready');
+  if (readySources.length === 0) return [];
+
+  const newest = readySources.reduce((current, source) => {
+    const currentUpdatedAt = Date.parse(current.updatedAt);
+    const sourceUpdatedAt = Date.parse(source.updatedAt);
+    const currentTimestamp = Number.isNaN(currentUpdatedAt) ? Number.NEGATIVE_INFINITY : currentUpdatedAt;
+    const sourceTimestamp = Number.isNaN(sourceUpdatedAt) ? Number.NEGATIVE_INFINITY : sourceUpdatedAt;
+
+    if (sourceTimestamp !== currentTimestamp) {
+      return sourceTimestamp > currentTimestamp ? source : current;
+    }
+    return source.sourceId < current.sourceId ? source : current;
+  });
+
+  return [newest.sourceId];
+}
+
 export type EducationFetchState = 'idle' | 'loading' | 'ready' | 'partial' | 'error';
 
 export interface LearningProfileView {
@@ -41,6 +104,7 @@ export interface EducationSlice {
   eduSources: LearnOSSourceMetadata[];
   selectedSourceIds: LearnOSSourceId[];
   activeSourceId: LearnOSSourceId | null;
+  activeSourceRef: LearnOSSourceRef | null;
   lastTurnRefs: LearnOSSourceRef[];
   notes: LearnOSNote[];
   noteFolders: LearnOSNoteFolder[];
@@ -63,6 +127,7 @@ export interface EducationSlice {
   removeEduSource: (sourceId: LearnOSSourceId) => void;
   toggleSelectedSource: (sourceId: LearnOSSourceId) => void;
   setActiveSource: (sourceId: LearnOSSourceId | null) => void;
+  setActiveCitation: (ref: LearnOSSourceRef) => void;
   setLastTurnRefs: (refs: LearnOSSourceRef[]) => void;
   setNotes: (notes: LearnOSNote[]) => void;
   upsertNote: (note: LearnOSNote) => void;
@@ -89,6 +154,7 @@ export const createEducationSlice = (
   eduSources: [],
   selectedSourceIds: [],
   activeSourceId: null,
+  activeSourceRef: null,
   lastTurnRefs: [],
   notes: [],
   noteFolders: [],
@@ -106,40 +172,69 @@ export const createEducationSlice = (
   setActiveSpace: (space) => set({ activeSpace: space }),
 
   setEduSources: (sources) =>
-    set((s) => ({
-      eduSources: sources,
-      // 清理已消失来源的选中态
-      selectedSourceIds: s.selectedSourceIds.filter((id) =>
-        sources.some((src) => src.sourceId === id),
-      ),
-    })),
+    set((s) => {
+      const currentSelection = readySourceSelection(sources, s.selectedSourceIds);
+      const persistedSelection = currentSelection.length === 0
+        ? readPersistedSelectedSourceIds()
+        : null;
+      const selectedSourceIds = currentSelection.length > 0
+        ? currentSelection
+        : persistedSelection === null
+          ? defaultReadySourceSelection(sources)
+          : readySourceSelection(sources, persistedSelection);
+
+      // Keep "no record yet" distinct from an explicit persisted empty selection.
+      // This lets a later ready-only reload still choose its single default.
+      if (selectedSourceIds.length > 0 || currentSelection.length > 0 || persistedSelection !== null) {
+        persistSelectedSourceIds(selectedSourceIds);
+      }
+      return { eduSources: sources, selectedSourceIds };
+    }),
   upsertEduSource: (source) =>
     set((s) => {
-      const exists = s.eduSources.some((src) => src.sourceId === source.sourceId);
+      const previousSource = s.eduSources.find((item) => item.sourceId === source.sourceId);
+      const eduSources = previousSource
+        ? s.eduSources.map((item) => (item.sourceId === source.sourceId ? source : item))
+        : [...s.eduSources, source];
+      let selectedSourceIds = readySourceSelection(eduSources, s.selectedSourceIds);
+      const becameReady = source.status === 'ready' && previousSource?.status !== 'ready';
+      if (becameReady && !selectedSourceIds.includes(source.sourceId)) {
+        selectedSourceIds = [...selectedSourceIds, source.sourceId];
+      }
+
+      persistSelectedSourceIds(selectedSourceIds);
       return {
-        eduSources: exists
-          ? s.eduSources.map((src) => (src.sourceId === source.sourceId ? source : src))
-          : [...s.eduSources, source],
-        // 新来源默认选中（加入对话上下文）
-        selectedSourceIds: exists
-          ? s.selectedSourceIds
-          : [...s.selectedSourceIds, source.sourceId],
+        eduSources,
+        selectedSourceIds,
       };
     }),
   removeEduSource: (sourceId) =>
-    set((s) => ({
-      eduSources: s.eduSources.filter((src) => src.sourceId !== sourceId),
-      selectedSourceIds: s.selectedSourceIds.filter((id) => id !== sourceId),
-      activeSourceId: s.activeSourceId === sourceId ? null : s.activeSourceId,
-      lastTurnRefs: s.lastTurnRefs.filter((ref) => ref.sourceId !== sourceId),
-    })),
+    set((s) => {
+      const selectedSourceIds = s.selectedSourceIds.filter((id) => id !== sourceId);
+      persistSelectedSourceIds(selectedSourceIds);
+      return {
+        eduSources: s.eduSources.filter((src) => src.sourceId !== sourceId),
+        selectedSourceIds,
+        activeSourceId: s.activeSourceId === sourceId ? null : s.activeSourceId,
+        activeSourceRef: s.activeSourceRef?.sourceId === sourceId ? null : s.activeSourceRef,
+        lastTurnRefs: s.lastTurnRefs.filter((ref) => ref.sourceId !== sourceId),
+      };
+    }),
   toggleSelectedSource: (sourceId) =>
-    set((s) => ({
-      selectedSourceIds: s.selectedSourceIds.includes(sourceId)
-        ? s.selectedSourceIds.filter((id) => id !== sourceId)
-        : [...s.selectedSourceIds, sourceId],
-    })),
-  setActiveSource: (sourceId) => set({ activeSourceId: sourceId }),
+    set((s) => {
+      const isReady = s.eduSources.some((source) => (
+        source.sourceId === sourceId && source.status === 'ready'
+      ));
+      const toggledSourceIds = isReady && !s.selectedSourceIds.includes(sourceId)
+        ? [...s.selectedSourceIds, sourceId]
+        : s.selectedSourceIds.filter((id) => id !== sourceId);
+      const selectedSourceIds = readySourceSelection(s.eduSources, toggledSourceIds);
+
+      persistSelectedSourceIds(selectedSourceIds);
+      return { selectedSourceIds };
+    }),
+  setActiveSource: (sourceId) => set({ activeSourceId: sourceId, activeSourceRef: null }),
+  setActiveCitation: (ref) => set({ activeSourceId: ref.sourceId, activeSourceRef: ref }),
   setLastTurnRefs: (refs) => set({ lastTurnRefs: refs }),
   setNotes: (notes) => set({ notes }),
   upsertNote: (note) =>

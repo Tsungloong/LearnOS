@@ -16,11 +16,40 @@ import {
 } from '../../stores/stream-invalidator';
 import { useStore } from '../../stores';
 import type { ChatListItem, ChatMessage } from '../../stores/chat-types';
+import type { LearnOSSourceRef } from '../../../../../shared/learnos-sources';
 
 const PATH = '/test/session.jsonl';
+const PATH_B = '/test/session-b.jsonl';
 
-function userItem(id: string, text: string): ChatListItem {
-  return { type: 'message', data: { id, role: 'user', text } };
+function sourceRef(sourceId: string): LearnOSSourceRef {
+  const chunkId = `chunk-${sourceId}`;
+  return {
+    sourceId,
+    chunkId,
+    title: `Source ${sourceId}`,
+    kind: 'markdown',
+    excerpt: `Excerpt ${sourceId}`,
+    confidence: 0.9,
+    anchor: {
+      sourceId,
+      chunkId,
+      startOffset: 0,
+      endOffset: 12,
+      textHash: `hash-${sourceId}`,
+    },
+  };
+}
+
+function userItem(id: string, text: string, learnOSSourceRefs?: LearnOSSourceRef[]): ChatListItem {
+  return {
+    type: 'message',
+    data: {
+      id,
+      role: 'user',
+      text,
+      ...(learnOSSourceRefs ? { learnOSSourceRefs } : {}),
+    },
+  };
 }
 
 function getItems(): ChatListItem[] {
@@ -93,6 +122,15 @@ describe('streamBufferManager.snapshot', () => {
     invalidateStreamBuffer(PATH);
     expect(snapshotStreamBuffer(PATH)).toBeNull();
   });
+
+  it('snapshot carries the refs bound to the in-flight assistant message', () => {
+    const refs = [sourceRef('snapshot')];
+    useStore.getState().initSession(PATH, [userItem('u-snapshot', 'grounded', refs)], false);
+
+    streamBufferManager.handle({ type: 'text_delta', sessionPath: PATH, delta: 'answer' });
+
+    expect(snapshotStreamBuffer(PATH)?.learnOSSourceRefs).toEqual(refs);
+  });
 });
 
 describe('streamBufferManager.thinking 流式刷新', () => {
@@ -147,6 +185,144 @@ describe('streamBufferManager.ensureMessage 自愈', () => {
       source: '**你好**',
     });
     expect(textBlock && 'html' in textBlock ? textBlock.html : '').toContain('<strong>');
+  });
+
+  it('binds distinct refs to consecutive turns and does not leak into a no-ref turn', () => {
+    const firstRefs = [sourceRef('first')];
+    const secondRefs = [sourceRef('second')];
+    useStore.getState().initSession(PATH, [userItem('u1', 'first', firstRefs)], false);
+
+    streamBufferManager.handle({ type: 'text_delta', sessionPath: PATH, delta: 'first answer' });
+    streamBufferManager.handle({ type: 'turn_end', sessionPath: PATH });
+    useStore.getState().appendItem(PATH, userItem('u2', 'second', secondRefs));
+    streamBufferManager.handle({ type: 'text_delta', sessionPath: PATH, delta: 'second answer' });
+    streamBufferManager.handle({ type: 'turn_end', sessionPath: PATH });
+    useStore.getState().appendItem(PATH, userItem('u3', 'plain'));
+    streamBufferManager.handle({ type: 'text_delta', sessionPath: PATH, delta: 'plain answer' });
+
+    const assistants = getItems().filter((item) => item.type === 'message' && item.data.role === 'assistant');
+    expect(assistants).toHaveLength(3);
+    expect(assistants[0]?.type === 'message' ? assistants[0].data.learnOSSourceRefs : null).toEqual(firstRefs);
+    expect(assistants[1]?.type === 'message' ? assistants[1].data.learnOSSourceRefs : null).toEqual(secondRefs);
+    expect(assistants[2]?.type === 'message' ? assistants[2].data.learnOSSourceRefs : null).toBeUndefined();
+  });
+
+  it('retains active refs across Pi turn_end for a tool continuation', () => {
+    const refs = [sourceRef('tool-continuation')];
+    useStore.getState().initSession(PATH, [userItem('u-tool', 'use a tool', refs)], false);
+
+    streamBufferManager.handle({
+      type: 'tool_start',
+      sessionPath: PATH,
+      id: 'tool-call-1',
+      name: 'search',
+      args: { query: 'grounded' },
+    });
+    streamBufferManager.handle({
+      type: 'tool_end',
+      sessionPath: PATH,
+      id: 'tool-call-1',
+      name: 'search',
+      success: true,
+    });
+    streamBufferManager.handle({ type: 'turn_end', sessionPath: PATH });
+    streamBufferManager.handle({ type: 'text_delta', sessionPath: PATH, delta: 'continued answer' });
+
+    const assistants = getItems().filter((item) => item.type === 'message' && item.data.role === 'assistant');
+    expect(assistants).toHaveLength(2);
+    expect(assistants[0]?.type === 'message' ? assistants[0].data.learnOSSourceRefs : null).toEqual(refs);
+    expect(assistants[1]?.type === 'message' ? assistants[1].data.learnOSSourceRefs : null).toEqual(refs);
+  });
+
+  it('clears active refs when an explicit interject user message starts the continuation', () => {
+    const refs = [sourceRef('before-interject')];
+    useStore.getState().initSession(PATH, [userItem('u-grounded', 'grounded', refs)], false);
+
+    streamBufferManager.handle({ type: 'text_delta', sessionPath: PATH, delta: 'grounded answer' });
+    streamBufferManager.handle({ type: 'turn_end', sessionPath: PATH });
+    useStore.getState().appendItem(PATH, userItem('u-interject', 'change direction', []));
+    streamBufferManager.handle({ type: 'text_delta', sessionPath: PATH, delta: 'ungrounded continuation' });
+
+    const assistants = getItems().filter((item) => item.type === 'message' && item.data.role === 'assistant');
+    expect(assistants).toHaveLength(2);
+    expect(assistants[0]?.type === 'message' ? assistants[0].data.learnOSSourceRefs : null).toEqual(refs);
+    expect(assistants[1]?.type === 'message' ? assistants[1].data.learnOSSourceRefs : null).toBeUndefined();
+  });
+
+  it('clears retained refs at a new outer-run boundary', () => {
+    const refs = [sourceRef('previous-run')];
+    useStore.getState().initSession(PATH, [userItem('u-run', 'grounded run', refs)], false);
+
+    streamBufferManager.handle({ type: 'text_delta', sessionPath: PATH, delta: 'first run answer' });
+    streamBufferManager.handle({ type: 'turn_end', sessionPath: PATH });
+    streamBufferManager.beginTurn(PATH);
+    streamBufferManager.handle({ type: 'text_delta', sessionPath: PATH, delta: 'new run output' });
+
+    const assistants = getItems().filter((item) => item.type === 'message' && item.data.role === 'assistant');
+    expect(assistants).toHaveLength(2);
+    expect(assistants[0]?.type === 'message' ? assistants[0].data.learnOSSourceRefs : null).toEqual(refs);
+    expect(assistants[1]?.type === 'message' ? assistants[1].data.learnOSSourceRefs : null).toBeUndefined();
+  });
+
+  it('keeps refs isolated by session', () => {
+    const refsA = [sourceRef('session-a')];
+    const refsB = [sourceRef('session-b')];
+    useStore.getState().clearSession(PATH_B);
+    useStore.getState().initSession(PATH, [userItem('u-a', 'A', refsA)], false);
+    useStore.getState().initSession(PATH_B, [userItem('u-b', 'B', refsB)], false);
+
+    streamBufferManager.handle({ type: 'text_delta', sessionPath: PATH, delta: 'answer A' });
+    streamBufferManager.handle({ type: 'text_delta', sessionPath: PATH_B, delta: 'answer B' });
+
+    const assistantA = useStore.getState().chatSessions[PATH]?.items.find(
+      (item) => item.type === 'message' && item.data.role === 'assistant',
+    );
+    const assistantB = useStore.getState().chatSessions[PATH_B]?.items.find(
+      (item) => item.type === 'message' && item.data.role === 'assistant',
+    );
+    expect(assistantA?.type === 'message' ? assistantA.data.learnOSSourceRefs : null).toEqual(refsA);
+    expect(assistantB?.type === 'message' ? assistantB.data.learnOSSourceRefs : null).toEqual(refsB);
+  });
+
+  it('retains an existing deferred-message target refs instead of adopting user refs', () => {
+    const existingRefs = [sourceRef('existing-assistant')];
+    const userRefs = [sourceRef('older-user')];
+    useStore.getState().initSession(PATH, [
+      userItem('u-deferred', 'start workflow', userRefs),
+      {
+        type: 'message',
+        data: {
+          id: 'a-deferred',
+          role: 'assistant',
+          learnOSSourceRefs: existingRefs,
+          blocks: [{
+            type: 'workflow',
+            taskId: 'workflow-deferred',
+            taskTitle: 'Deferred workflow',
+            streamStatus: 'running',
+          }],
+        },
+      },
+      {
+        type: 'interlude',
+        id: 'deferred:workflow-deferred:success',
+        data: {
+          type: 'interlude',
+          id: 'deferred:workflow-deferred:success',
+          variant: 'deferred_result',
+          taskId: 'workflow-deferred',
+          status: 'success',
+          text: 'Deferred result arrived',
+        },
+      },
+    ], false);
+
+    streamBufferManager.handle({ type: 'text_delta', sessionPath: PATH, delta: 'late text' });
+
+    const assistants = getItems().filter((item) => item.type === 'message' && item.data.role === 'assistant');
+    expect(assistants).toHaveLength(1);
+    expect(assistants[0]?.type === 'message' ? assistants[0].data.id : null).toBe('a-deferred');
+    expect(assistants[0]?.type === 'message' ? assistants[0].data.learnOSSourceRefs : null).toEqual(existingRefs);
   });
 
   it('initSession 覆盖同 path 后，后续 tool 事件仍绑定回原 assistant 消息', () => {

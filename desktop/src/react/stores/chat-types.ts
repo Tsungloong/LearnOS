@@ -7,6 +7,7 @@
  */
 
 import type { FileVersion } from '../types';
+import type { LearnOSSourceRef } from '../../../../shared/learnos-sources';
 
 // ── 工具调用 ──
 
@@ -275,6 +276,7 @@ export interface ChatMessage {
   attachments?: UserAttachment[];
   deskContext?: DeskContext | null;
   skills?: string[];
+  learnOSSourceRefs?: LearnOSSourceRef[];
   sendStatus?: 'pending' | 'failed';
   sendError?: string;
   // Assistant

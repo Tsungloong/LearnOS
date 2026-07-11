@@ -21,14 +21,15 @@ This folder distinguishes four things:
 
 ## Recommended Reading Order
 
-1. `architecture/source-map.md`
-2. `architecture/dependency-map.md`
-3. `roadmap/p0-p4.md`
-4. `p4-independence/p4-core-plan.md`
-5. `p4-independence/p4-root-promotion-report.md`
-6. `p4-independence/plugin-compatibility.md`
-7. `legacy/hana-myteacher-cutover.md`
-8. `checklists/non-destructive-cutout.md`
+1. `HISTORY_AND_MODULE_GOVERNANCE.md`
+2. `architecture/source-map.md`
+3. `architecture/dependency-map.md`
+4. `roadmap/p0-p4.md`
+5. `p4-independence/p4-core-plan.md`
+6. `p4-independence/p4-root-promotion-report.md`
+7. `p4-independence/plugin-compatibility.md`
+8. `legacy/hana-myteacher-cutover.md`
+9. `checklists/non-destructive-cutout.md`
 
 ## Key Decision
 

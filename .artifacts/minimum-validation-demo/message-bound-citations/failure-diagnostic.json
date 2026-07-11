@@ -1,0 +1,229 @@
+{
+  "error": "Timed out waiting for two message-bound citation chips",
+  "scenario": {
+    "sessionA": "/capture/trustworthy-grounded-dialogue-a.jsonl",
+    "sessionB": "/capture/trustworthy-grounded-dialogue-b.jsonl",
+    "sources": [
+      {
+        "sourceId": "src_e53c1f22191c0a11dc3a429f",
+        "title": "气压与沸点｜课程讲义",
+        "chunkId": "chk_a73906bbbcba917a_0"
+      },
+      {
+        "sourceId": "src_3fe6dd780e24f639627ae04f",
+        "title": "高海拔烹饪｜实验记录",
+        "chunkId": "chk_53c423b91a9bf71d_0"
+      }
+    ]
+  },
+  "diagnostic": {
+    "bodyText": "聊天 LearnOS 对话 助手活动 任务计划 还没有对话哦 ✿ 研学对话 工坊 教学团队 学习材料 3 份材料，已选择 1 份作为本轮回答依据 我的文献库 拖入文件，或点击选择 支持 PDF、Markdown 和文本 添加 已导入材料 高海拔烹饪｜实验记录 MD 1 个知识块 × 气压与沸点｜课程讲义 MD 1 个知识块 × 最小验证材料：水的沸点会随气压变化。在标准大气压下，纯水约在摄氏 100 度沸腾 TXT 1 个知识块 × 学习掌握度 完成研学互动后生成掌握度画像 概念掌握: 0% 练习通过: 0% 类比例证: 0% 实操沙盒: 0% 复盘反思: 0% 辩论抗压: 0% L LearnOS 把卡住的地方说出来。 我会在对话旁安静整理画像、路径和资源建议；主线只保留你正在学的问题。 解释概念 制定路径 生成练习 例如：我在 TypeScript 类型收窄上卡住了，想先听一个不绕的解释。 工作台：C:\\Users\\Tsung-long lee\\Desktop\\OH-WorkSpace 记忆 LearnOS 砚 衡 岚 启 舟 灯 隅 操作前询问 未配置模型 ▾ 发送 2 材料已就绪，还差一个回答模型 当前环境尚未配置回答模型，暂时无法发送提问。你输入的内容会保留。 配置回答模型 回答依据 教学依据 只展示当前可以核验的材料与教学观察 已选材料 1 份 最近依据 尚无 教学观察 暂无观察记录。完成一轮学习互动后，这里会汇总已记录的教学信号。 OH-WorkSpace 项目技能 对话文件 工作台 学习 过滤 时间 笔记 已连接",
+    "chipCount": 0,
+    "currentSessionPath": "/capture/trustworthy-grounded-dialogue-a.jsonl",
+    "welcomeVisible": false,
+    "currentTab": "chat",
+    "selectedSourceIds": [
+      "src_e53c1f22191c0a11dc3a429f",
+      "src_3fe6dd780e24f639627ae04f"
+    ],
+    "sessionPaths": [
+      "/capture/trustworthy-grounded-dialogue-a.jsonl",
+      "/capture/trustworthy-grounded-dialogue-b.jsonl"
+    ],
+    "currentItems": [
+      {
+        "type": "message",
+        "data": {
+          "id": "a-old-ungrounded",
+          "sourceEntryId": "entry-a-old-ungrounded",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "text",
+              "html": "<p>把材料放进来后，我们可以逐条核对结论和依据。</p>"
+            }
+          ],
+          "timestamp": 1783711547160
+        }
+      },
+      {
+        "type": "message",
+        "data": {
+          "id": "u-pressure",
+          "sourceEntryId": "entry-u-pressure",
+          "role": "user",
+          "text": "为什么标准大气压下水约在 100°C 沸腾？",
+          "textHtml": "<p>为什么标准大气压下水约在 100°C 沸腾？</p>",
+          "timestamp": 1783711607160
+        }
+      },
+      {
+        "type": "message",
+        "data": {
+          "id": "a-pressure",
+          "sourceEntryId": "entry-a-pressure",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "text",
+              "html": "<p>因为液体沸腾的条件是饱和蒸气压等于外界气压；在标准大气压这个边界条件下，纯水达到该平衡时约为 100°C。</p>"
+            }
+          ],
+          "learnOSSourceRefs": [
+            {
+              "sourceId": "src_e53c1f22191c0a11dc3a429f",
+              "chunkId": "chk_a73906bbbcba917a_0",
+              "title": "气压与沸点｜课程讲义",
+              "kind": "markdown",
+              "excerpt": "液体沸腾发生在饱和蒸气压等于外界气压时。标准大气压下，纯水约在摄氏 100 度沸腾；外界气压降低时，沸点也随之降低。",
+              "confidence": 0.3333333333333333,
+              "locator": "chars 0-58",
+              "anchor": {
+                "sourceId": "src_e53c1f22191c0a11dc3a429f",
+                "chunkId": "chk_a73906bbbcba917a_0",
+                "startOffset": 0,
+                "endOffset": 58,
+                "textHash": "f1fd57ea0f5d1c27"
+              }
+            }
+          ],
+          "timestamp": 1783711667160
+        }
+      },
+      {
+        "type": "message",
+        "data": {
+          "id": "u-altitude",
+          "sourceEntryId": "entry-u-altitude",
+          "role": "user",
+          "text": "那为什么高海拔已经沸腾，炖煮反而更慢？",
+          "textHtml": "<p>那为什么高海拔已经沸腾，炖煮反而更慢？</p>",
+          "timestamp": 1783711727160
+        }
+      },
+      {
+        "type": "message",
+        "data": {
+          "id": "a-altitude",
+          "sourceEntryId": "entry-a-altitude",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "text",
+              "html": "<p>高海拔气压低，水会更早沸腾，但此时沸水温度也更低；食物获得热量的速度受限，所以通常需要延长炖煮时间。</p>"
+            }
+          ],
+          "learnOSSourceRefs": [
+            {
+              "sourceId": "src_3fe6dd780e24f639627ae04f",
+              "chunkId": "chk_53c423b91a9bf71d_0",
+              "title": "高海拔烹饪｜实验记录",
+              "kind": "markdown",
+              "excerpt": "高海拔地区气压较低，水会在低于摄氏 100 度时沸腾。虽然水更早沸腾，但沸水温度更低，因此炖煮食物通常需要更长时间。",
+              "confidence": 0.3333333333333333,
+              "locator": "chars 0-58",
+              "anchor": {
+                "sourceId": "src_3fe6dd780e24f639627ae04f",
+                "chunkId": "chk_53c423b91a9bf71d_0",
+                "startOffset": 0,
+                "endOffset": 58,
+                "textHash": "f6e191f4a202397c"
+              }
+            }
+          ],
+          "timestamp": 1783711787160
+        }
+      }
+    ],
+    "models": [
+      {
+        "id": "capture-model",
+        "name": "本地验收模型",
+        "provider": "capture",
+        "isCurrent": true,
+        "input": [
+          "text"
+        ]
+      }
+    ],
+    "sessionModel": {
+      "id": "capture-model",
+      "name": "本地验收模型",
+      "provider": "capture",
+      "isCurrent": true,
+      "input": [
+        "text"
+      ]
+    },
+    "errorOverlay": false
+  },
+  "consoleEvents": [
+    {
+      "level": 0,
+      "message": "[vite] connecting...",
+      "line": 733,
+      "sourceId": "http://127.0.0.1:5173/@vite/client"
+    },
+    {
+      "level": 0,
+      "message": "[vite] connected.",
+      "line": 827,
+      "sourceId": "http://127.0.0.1:5173/@vite/client"
+    },
+    {
+      "level": 1,
+      "message": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold",
+      "line": 20103,
+      "sourceId": "http://127.0.0.1:5173/@fs/F:/Antigravity-Workspace/LearnOS/node_modules/.vite/deps/react-dom_client.js?v=b3f55121"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] renderer-entry",
+      "line": 6,
+      "sourceId": "http://127.0.0.1:5173/main.tsx?t=1783711228037"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] i18n-bootstrap-ready {\"locale\":\"zh\"}",
+      "line": 8,
+      "sourceId": "http://127.0.0.1:5173/main.tsx?t=1783711228037"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] root-mount-start",
+      "line": 6,
+      "sourceId": "http://127.0.0.1:5173/main.tsx?t=1783711228037"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] root-mounted",
+      "line": 6,
+      "sourceId": "http://127.0.0.1:5173/main.tsx?t=1783711228037"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] init-start",
+      "line": 75,
+      "sourceId": "http://127.0.0.1:5173/react/App.tsx?t=1783711228037"
+    },
+    {
+      "level": 2,
+      "message": "[workspace-watch] watch failed: C:/Users/Tsung-long lee/Desktop/OH-WorkSpace",
+      "line": 72,
+      "sourceId": "http://127.0.0.1:5173/react/components/right-workspace/WorkspaceFileWatchBridge.tsx?t=1783709629181"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] app-ready",
+      "line": 33,
+      "sourceId": "http://127.0.0.1:5173/react/app-init.ts?t=1783711228037"
+    },
+    {
+      "level": 1,
+      "message": "[learnos] init-finished",
+      "line": 77,
+      "sourceId": "http://127.0.0.1:5173/react/App.tsx?t=1783711228037"
+    }
+  ],
+  "runtimeEvents": []
+}

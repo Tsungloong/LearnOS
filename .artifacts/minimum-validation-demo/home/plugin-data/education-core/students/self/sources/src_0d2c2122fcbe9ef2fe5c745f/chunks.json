@@ -1,0 +1,20 @@
+[
+  {
+    "schemaVersion": 1,
+    "chunkId": "chk_ed87159412b44940_0",
+    "sourceId": "src_0d2c2122fcbe9ef2fe5c745f",
+    "studentId": "self",
+    "ordinal": 0,
+    "text": "最小验证材料：水的沸点会随气压变化。在标准大气压下，纯水约在摄氏 100 度沸腾；海拔升高时气压降低，沸点通常下降。因此高海拔烹饪常需要更长时间。回答时必须区分标准条件与高海拔条件，并引用这段材料。",
+    "excerpt": "最小验证材料：水的沸点会随气压变化。在标准大气压下，纯水约在摄氏 100 度沸腾；海拔升高时气压降低，沸点通常下降。因此高海拔烹饪常需要更长时间。回答时必须区分标准条件与高海拔条件，并引用这段材料。",
+    "tokensEstimate": 25,
+    "anchor": {
+      "sourceId": "src_0d2c2122fcbe9ef2fe5c745f",
+      "chunkId": "chk_ed87159412b44940_0",
+      "startOffset": 0,
+      "endOffset": 99,
+      "textHash": "b40e33ec2fb539b2"
+    },
+    "createdAt": "2026-07-10T10:26:34.753Z"
+  }
+]

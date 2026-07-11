@@ -1,0 +1,23 @@
+{
+  "id": "minimum-validation-demo",
+  "title": "建立 LearnOS 最小可验证教学 Demo，并形成截图分阶段迭代闭环",
+  "status": "completed",
+  "complexity": "L+",
+  "risk": "medium",
+  "domain": "fullstack",
+  "mode": "codex-lead",
+  "currentPhase": "completed",
+  "nextAction": "按用户要求停工；等待明确启动下一里程碑。优先候选为原子 grounding preparation 与可重生成 v1，之后再进入可审计练习闭环。",
+  "createdAt": "2026-07-10T17:25:00+08:00",
+  "branch": "feat/p2-dynamic-teaching-workflow",
+  "paused": false,
+  "pauseReason": null,
+  "resumedAt": "2026-07-11T02:46:34+08:00",
+  "updatedAt": "2026-07-11T03:52:00+08:00",
+  "completedAt": "2026-07-11T03:52:00+08:00",
+  "completedMilestone": "trustworthy-grounded-dialogue-v1",
+  "milestoneVerdict": "codex_pass_fable5_pass",
+  "archiveStatus": "deferred",
+  "archiveReason": "共享工作树包含大量用户与并行迭代中的未提交变更；本阶段未获安全的独立提交边界，因此不移动任务目录、不暂存、不提交。现场已完整保存，后续在明确提交边界后归档。",
+  "modeChangeNote": "Codex/Sol 负责执行计划、实现与功能验收；Claude/Fable 5 负责战略方向、创意、前端设计与规范把关。纯后端、数据、持久化与测试阶段由 Codex 独立验收；只有涉及前端视觉/交互/截图的显著阶段才由 Codex 按风险召唤 Fable 5，并基于同一组真实截图交叉放行。用户离线时无需等待人工确认。禁用 Antigravity。新增或实质更新模块目标不超过 700 行。"
+}

@@ -32,6 +32,7 @@ import { TODO_TOOL_NAMES, type TodoToolName } from '../utils/todo-constants';
 import { applyTodoLifecycle, migrateLegacyTodos } from '../utils/todo-compat';
 import { renderMarkdown } from '../utils/markdown';
 import { bumpMessageLiveVersion } from '../stores/message-live-version';
+import { normalizeLearnOSSourceRefs } from '../../../../shared/learnos-message-citations';
 
 declare function t(key: string, vars?: Record<string, string>): any;
 
@@ -274,6 +275,12 @@ function normalizeMessageTimestamp(value: unknown): number {
     if (!Number.isNaN(parsed)) return parsed;
   }
   return Date.now();
+}
+
+function echoedLearnOSSourceRefs(message: any) {
+  if (!message || typeof message !== 'object') return undefined;
+  if (!Object.prototype.hasOwnProperty.call(message, 'learnOSSourceRefs')) return undefined;
+  return normalizeLearnOSSourceRefs(message.learnOSSourceRefs);
 }
 
 function replayUserMessageAlreadyHydrated(sessionPath: string, message: any): boolean {
@@ -572,7 +579,19 @@ export function handleServerMessage(msg: any): void {
       if (!useStore.getState().chatSessions[sp]) {
         useStore.getState().initSession(sp, [], false);
       }
+      const learnOSSourceRefs = echoedLearnOSSourceRefs(msg.message);
       if (msg.__fromReplay === true && replayUserMessageAlreadyHydrated(sp, msg.message)) {
+        if (learnOSSourceRefs !== undefined) {
+          const items = useStore.getState().chatSessions[sp]?.items || [];
+          const last = items[items.length - 1];
+          if (last?.type === 'message' && last.data.role === 'user') {
+            const updated = useStore.getState().updateMessageById(sp, last.data.id, (message) => ({
+              ...message,
+              learnOSSourceRefs,
+            }));
+            if (updated) bumpMessageLiveVersion(sp);
+          }
+        }
         break;
       }
       const text = typeof msg.message.text === 'string' ? msg.message.text : '';
@@ -597,6 +616,7 @@ export function handleServerMessage(msg: any): void {
         quotedText: msg.message.quotedText,
         skills: msg.message.skills,
         deskContext: msg.message.deskContext ?? undefined,
+        ...(learnOSSourceRefs !== undefined ? { learnOSSourceRefs } : {}),
       };
       if (clientMessageId && useStore.getState().confirmOptimisticUserMessage(sp, clientMessageId, data)) {
         bumpMessageLiveVersion(sp);

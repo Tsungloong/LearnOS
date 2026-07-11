@@ -1,0 +1,20 @@
+ROLE_FILE: analyzer.md
+<TASK>
+Review the LearnOS frontend redesign request. The user supplied 13 browser comments criticizing the current three-column layout: chat is squeezed; source import and source list are too small; mastery with six zero metrics is useless without data; Noteboard and debate were formerly full pages but are compressed into a narrow column; the large welcome headline, example copy, agent roster, and Teaching Team button waste space; left/right toolbar toggles flicker or fail; mixed internal copy such as Grounding, Socratic, Audio Overview, and mix-blend-mode leaks into UI.
+
+Read these project files before answering:
+- .ccg/tasks/frontend-redesign/user-review-20260711.md
+- .ccg/tasks/frontend-redesign/design-direction.md
+- desktop/src/react/components/app/LearnOSWorkspace.tsx
+- desktop/src/react/components/app/LearnOSSourcesPanel.tsx
+- desktop/src/react/components/app/LearnOSStudioPanel.tsx
+- desktop/src/react/components/Welcome.tsx (or the actual welcome component discovered locally)
+- relevant CSS imported by those components
+- plugins/education-core/assets/education-page.js
+- plugins/education-core/assets/education-page.css (or the actual stylesheet discovered locally)
+
+Do not edit files. Produce a compact implementation analysis with: root causes, exact component/file changes, layout proposal for 1081x898 and wider/narrower states, state/interaction risks, and must-have tests. Respect the user's request for a tool-like, restrained Chinese product UI and the existing dirty worktree.
+
+Also redesign the standalone education-core iframe page shown under the top-level LearnOS tab. Its current problems are large empty bordered boxes, red warning-like accents dominating neutral content, duplicated summary/status blocks, weak action hierarchy, and a cramped old host side panel. The user explicitly requires Claude to guide all visual decisions for both surfaces.
+</TASK>
+OUTPUT: Markdown analysis, prioritized Critical/Warning/Info and an implementation checklist.

@@ -14,7 +14,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
-const learnosHome = defaultDevLearnOSHome();
+const learnosHome = process.env.LEARNOS_HOME || defaultDevLearnOSHome();
 const serverInfoPath = path.join(learnosHome, "server-info.json");
 
 let serverProcess = null;

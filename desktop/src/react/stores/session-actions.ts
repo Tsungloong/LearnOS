@@ -278,7 +278,15 @@ function buildInflightAssistantMessage(snap: StreamBufferSnapshot): ChatMessage 
     const displayText = snap.text.replace(/<tool_code>[\s\S]*?<\/tool_code>\s*/g, '');
     blocks.push({ type: 'text', html: renderMarkdown(displayText), source: displayText });
   }
-  return { id: snap.messageId || `inflight-${Date.now()}`, role: 'assistant', blocks, timestamp: Date.now() };
+  return {
+    id: snap.messageId || `inflight-${Date.now()}`,
+    role: 'assistant',
+    blocks,
+    timestamp: Date.now(),
+    ...(snap.learnOSSourceRefs?.length
+      ? { learnOSSourceRefs: [...snap.learnOSSourceRefs] }
+      : {}),
+  };
 }
 
 /** 上滑加载更早的消息（分页） */

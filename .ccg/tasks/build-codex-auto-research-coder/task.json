@@ -1,0 +1,12 @@
+{
+  "id": "build-codex-auto-research-coder",
+  "title": "整合本機 Auto Research 與 Claude Auto Coder，建立並安裝 Codex 技能",
+  "status": "in_progress",
+  "complexity": "M",
+  "risk": "medium",
+  "domain": "tooling",
+  "currentPhase": "implementation",
+  "nextAction": "建立 Codex 技能、參考文件與安全的狀態初始化腳本",
+  "createdAt": "2026-07-10T10:13:12Z",
+  "branch": "feat/p2-dynamic-teaching-workflow"
+}

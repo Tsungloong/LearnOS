@@ -24,8 +24,10 @@ export function showError(message: string): void {
 // ── 模型加载 ──
 
 export async function loadModels(): Promise<void> {
+  useStore.getState().setModelCatalogState('loading');
   try {
     const res = await hanaFetch('/api/models');
+    if (!res.ok) throw new Error(`model catalog request failed (${res.status})`);
     const data = await res.json();
     const { pendingNewSession } = useStore.getState();
     const activeModel = data.activeModel;
@@ -44,7 +46,14 @@ export async function loadModels(): Promise<void> {
     useStore.setState({
       models,
       currentModel: currentModelObj ? { id: currentModelObj.id, provider: currentModelObj.provider } : null,
+      modelCatalogState: 'ready',
+      modelCatalogError: null,
     });
-  } catch { /* silent */ }
+  } catch (error) {
+    useStore.getState().setModelCatalogState(
+      'error',
+      error instanceof Error ? error.message : String(error),
+    );
+  }
 }
 

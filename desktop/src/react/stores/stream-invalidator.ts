@@ -12,6 +12,7 @@
 export interface StreamBufferSnapshot {
   hasContent: boolean;
   messageId: string | null;
+  learnOSSourceRefs?: import('../../../../shared/learnos-sources').LearnOSSourceRef[];
   text: string;
   thinking: string;
   mood: string;

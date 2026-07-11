@@ -1,0 +1,19 @@
+ROLE_FILE: C:/Users/Tsung-long lee/.claude/.ccg/prompts/claude/analyzer.md
+<TASK>
+你在 LearnOS 仓库做只读架构分析，禁止修改文件。
+
+用户要求：排除当前运行项目反复报错；彻底处理大量顽固 Hana/Hanako/HanaAgent/HANA_* 残留；重构代码，按职责拆分而不是机械按行切块，涉及的生产源文件不得超过 700 行。
+
+已知现场：
+- 分支 feat/p2-dynamic-teaching-workflow，有其他 CCG/用户未提交改动，尤其 InputArea.tsx、education-slice.ts、LearnOS*Panel 等，必须避免覆盖。
+- dev:web 正在 5173（后端 58477）运行；独立截图服务 5191（后端 65246）也曾运行。
+- /api/health 在 5173 返回 agentYuan=hanako，在 5191 返回 agentYuan=tutor；server/index.ts 健康接口仍 fallback 到 "hanako"。
+- ~/.learnos-dev/agents/learnos/config.yaml 持久化 agent.yuan=hanako，说明既有数据没有迁移。
+- 当前日志反复出现 `_refreshDescription(learnos) failed: 未配置 utility 模型`，触发点与 websocket/listAgents 相连；历史还出现两次 stdout EPIPE 和一次 skill watcher EPERM。
+- 静态盘点约 611 个文件、4499 个大小写不敏感 hana 匹配（含协议、CSS、测试、内部命名）；tests/learnos-brand-residue.test.ts 目前用 allowlist 放行大量协议/标识符，因此测试虽绿但没有阻止残留。
+- typecheck 与全量 vitest 当前均通过。
+- 重要超长文件：server/index.ts 1186 行、core/agent-manager.ts 1131、core/engine.ts 2337、InputArea.tsx 2013（有并发未提交改动）、desktop/main.cjs 4889 等。不要擅自宣称整仓一次性全拆，需提出与本任务直接相关、可验证的职责边界。
+
+请重点分析架构/迁移：找出 runtime home、env/protocol、class/file identifiers、saved config、default yuan 和 log/error suppression 的依赖链；区分必须保留的外部兼容输入与应彻底清除的内部/输出残留；设计幂等、可回滚的数据迁移且不误改用户自定义 persona；提出将 server/index.ts、agent-manager 相关职责拆到每文件 <=700 行的依赖方向；给出分阶段测试门禁和风险。
+</TASK>
+OUTPUT: 中文报告，包含：根因（Critical/Warning/Info）、精确文件/符号、建议范围、兼容迁移边界、按职责拆分图、测试清单、并发工作树冲突风险。不要写代码。

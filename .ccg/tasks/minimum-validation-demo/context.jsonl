@@ -1,0 +1,24 @@
+{"path":"PRODUCT.md","reason":"產品定位、品牌與介面邊界"}
+{"path":"docs/learnos-program/roadmap/p0-p4.md","reason":"既有 P0-P4 能力與長期方向"}
+{"path":"desktop/src/react/components/InputArea.tsx","reason":"grounded chat 預檢與 WebSocket 發送邊界"}
+{"path":"desktop/src/react/stores/education-slice.ts","reason":"來源選擇與引用狀態"}
+{"path":"desktop/src/react/components/app/LearnOSWorkspace.tsx","reason":"黃金路徑入口與鎖定門"}
+{"path":"desktop/src/react/components/app/LearnOSSourcesPanel.tsx","reason":"真實材料匯入與選擇"}
+{"path":"plugins/education-core/routes/learnos.ts","reason":"來源檢索與一次性上下文注入"}
+{"path":"desktop/src/react/__tests__/learnos-grounding.test.tsx","reason":"前端 grounded chat 契約"}
+{"path":"tests/education-sources-e2e.test.ts","reason":"來源落盤、檢索與 turn API 整合"}
+{"path":"shared/learnos-sources.ts","reason":"citation chunk 級搜尋契約"}
+{"path":"plugins/education-core/routes/sources.ts","reason":"sourceId + chunkId exact-hit 過濾"}
+{"path":"desktop/src/react/components/chat/CitationChips.tsx","reason":"完整引用點擊選擇"}
+{"path":"desktop/src/react/components/app/LearnOSReaderPanel.tsx","reason":"exact-first 與 honest-nearby reader"}
+{"path":"desktop/src/react/components/input/learnos-prompt-guard.ts","reason":"模型目录、材料 grounding 与 /xing 共用的 fail-closed 门卫"}
+{"path":".ccg/tasks/minimum-validation-demo/fable5-implementation-review.md","reason":"Fable 5 前端实现把关与明确延期风险"}
+{"path":".ccg/tasks/minimum-validation-demo/screenshot-review-request-mainline-dual-gates-20260711.md","reason":"Codex Desktop 真实截图闸门交接"}
+{"path":"shared/learnos-message-citations.ts","reason":"前后端共用的 citation 有界净化契约"}
+{"path":"core/learnos-message-citations.ts","reason":"精确 user 段、assistant entry ID 持久化与历史投影"}
+{"path":"core/session-turn-actions.ts","reason":"grounded replay 在分支变更前的 fail-closed 门"}
+{"path":"server/routes/sessions/message-routes.ts","reason":"分页前构建 assistant ID 到 refs 的历史投影"}
+{"path":"desktop/src/react/hooks/use-stream-buffer.ts","reason":"工具续段、插话与外层 run 的 message-bound refs 生命周期"}
+{"path":".artifacts/minimum-validation-demo/message-bound-citations/state.json","reason":"真实 Electron A/B/Reader 截图的机器状态证据"}
+{"path":".ccg/tasks/minimum-validation-demo/fable5-message-bound-citation-screenshot-review.md","reason":"Fable 5 前端截图终审与 Warning 处理"}
+{"path":".ccg/tasks/minimum-validation-demo/trustworthy-grounded-dialogue-v1-report.md","reason":"里程碑结论、验收证据、风险与停工边界"}

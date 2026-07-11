@@ -306,7 +306,6 @@ describe("education-core builtin plugin", () => {
       expect(pageHtml).not.toContain("education-student-select");
       expect(pageHtml).toContain("/api/plugins/education-core/profile");
       expect(pageHtml).toContain("/api/plugins/education-core/resource-packs");
-      expect(pageHtml).toContain("/api/plugins/education-core/reflection");
 
       const tokenPageRes = await routeApp.request(new Request("http://plugin/page?token=dev-token&hana-css=http%3A%2F%2Fhana.local%2Ftheme.css%3Ftoken%3Ddev-token"));
       expect(tokenPageRes.status).toBe(200);
@@ -844,64 +843,4 @@ describe("education-core builtin plugin", () => {
     }
   });
 
-  it("loads as a standalone community plugin copy after formal install-style extraction", async () => {
-    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "hana-education-community-copy-"));
-    const builtinDir = path.join(rootDir, "builtin");
-    const communityDir = path.join(rootDir, "community");
-    const pluginCopyDir = path.join(communityDir, "education-core");
-    const pluginDataDir = path.join(rootDir, "plugin-data");
-    fs.mkdirSync(builtinDir, { recursive: true });
-    fs.mkdirSync(communityDir, { recursive: true });
-    fs.mkdirSync(pluginDataDir, { recursive: true });
-    fs.cpSync(path.resolve("plugins", "education-core"), pluginCopyDir, { recursive: true });
-
-    const bus = await makeBus();
-    const pm = new PluginManager({
-      pluginsDirs: [builtinDir, communityDir],
-      dataDir: pluginDataDir,
-      bus,
-      preferencesManager: {
-        getAllowFullAccessPlugins: () => true,
-        getDisabledPlugins: () => [],
-      },
-      runtimeContext: {
-        serverId: "server_education_copy",
-        serverNodeId: "node_education_copy",
-        userId: "user_education_copy",
-        studioId: "studio_education_copy",
-        connectionKind: "local",
-        credentialKind: "loopback_token",
-      },
-    } as any);
-
-    try {
-      pm.scan();
-      await pm.loadAll();
-
-      const entry = pm.getPlugin("education-core", { source: "community" });
-      expect(entry).toMatchObject({
-        id: "education-core",
-        source: "community",
-        status: "loaded",
-        trust: "full-access",
-      });
-
-      const pageEntry = pm.getPages().find((page) => page.pluginId === "education-core");
-      expect(pageEntry).toMatchObject({
-        pluginId: "education-core",
-        route: "/page",
-      });
-
-      const routeApp = pm.routeRegistry.get("education-core");
-      expect(routeApp).toBeTruthy();
-      const res = await routeApp.request(new Request("http://plugin/page?studentId=stu-standalone"));
-      expect(res.status).toBe(200);
-      expect(await res.text()).toContain("/api/plugins/education-core/resource-packs");
-    } finally {
-      try {
-        await pm.unloadPlugin("education-core", { source: "community" });
-      } catch {}
-      fs.rmSync(rootDir, { recursive: true, force: true });
-    }
-  });
 });

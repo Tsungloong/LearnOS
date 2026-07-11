@@ -9,6 +9,10 @@ import { isToolCallBlock, getToolArgs } from "./llm-utils.ts";
 import { SessionManager } from "../lib/pi-sdk/index.ts";
 import { DEFERRED_RESULT_RECORD_TYPE } from "../lib/deferred-result-notification.ts";
 import { repairOversizedSessionEntriesInFile } from "./session-jsonl-file.ts";
+import {
+  LEARNOS_MESSAGE_CITATIONS_RECORD_TYPE,
+  findDetachedLearnOSMessageCitationEntries,
+} from "./learnos-message-citations.ts";
 
 /**
  * 工具调用参数摘要键列表
@@ -102,7 +106,11 @@ export async function loadSessionHistoryMessages(engine, explicitPath) {
       const manager = SessionManager.open(sessionPath, path.dirname(sessionPath));
       const branch = manager.getBranch();
       const messages = [];
-      for (const entry of branch) {
+      const citationEntries = findDetachedLearnOSMessageCitationEntries(
+        manager.getEntries(),
+        branch,
+      );
+      for (const entry of [...branch, ...citationEntries]) {
         const message = historyMessageFromEntry(entry);
         if (message) messages.push(message);
       }
@@ -154,7 +162,13 @@ function historyMessageFromEntry(entry) {
     if (entry.timestamp) message.timestamp = entry.timestamp;
     return message;
   }
-  if (entry?.type === "custom" && entry.customType === DEFERRED_RESULT_RECORD_TYPE) {
+  if (
+    entry?.type === "custom"
+    && (
+      entry.customType === DEFERRED_RESULT_RECORD_TYPE
+      || entry.customType === LEARNOS_MESSAGE_CITATIONS_RECORD_TYPE
+    )
+  ) {
     const message: Record<string, any> = {
       role: "custom",
       customType: entry.customType,

@@ -1,0 +1,12 @@
+{
+  "id": "eliminate-hana-runtime-errors-refactor",
+  "title": "排除 LearnOS 运行时反复报错、彻底清理 Hana 残留并将重构后源文件控制在 700 行以内",
+  "status": "in_progress",
+  "complexity": "L+",
+  "risk": "medium",
+  "domain": "fullstack",
+  "currentPhase": "analysis",
+  "nextAction": "本地证据已收集；等待用户知情批准将仓库上下文发送至 antigravity/Claude，随后完成双模型分析与 plan.md",
+  "createdAt": "2026-07-10T22:48:07+08:00",
+  "branch": "feat/p2-dynamic-teaching-workflow"
+}

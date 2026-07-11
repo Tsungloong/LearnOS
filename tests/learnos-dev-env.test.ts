@@ -30,6 +30,7 @@ describe("LearnOS dev environment", () => {
     const source = fs.readFileSync(path.join(process.cwd(), "scripts", "dev-web.js"), "utf-8");
 
     expect(source).toContain("defaultDevLearnOSHome");
+    expect(source).toContain("process.env.LEARNOS_HOME || defaultDevLearnOSHome()");
     expect(source).not.toContain("defaultDevHanaHome");
   });
 });

@@ -29,6 +29,10 @@ import { collectMediaItems } from "../lib/tools/media-details.ts";
 import { formatSettingsUpdateText } from "../lib/tools/settings-update-result.ts";
 import { materializeBridgeInboundFiles } from "../lib/session-files/bridge-inbound-files.ts";
 import { serializeSessionFile } from "../lib/session-files/session-file-response.ts";
+import {
+  captureLearnOSMessageCitationTurn,
+  commitLearnOSMessageCitationTurn,
+} from "./learnos-message-citations.ts";
 
 /**
  * 非桌面来源（bridge /rc 等）用户消息的来源元信息持久化条目类型。
@@ -183,6 +187,10 @@ export async function submitDesktopSessionMessage(engine: any, opts: {
       );
     }
 
+    const learnOSCitationTurn = captureLearnOSMessageCitationTurn(
+      session,
+      displayMessage?.learnOSSourceRefs,
+    );
     engine.emitEvent?.({ type: "session_status", isStreaming: true }, sessionPath);
     // 来源元信息先于 prompt 持久化，让 origin 条目紧邻它注释的 user message。
     recordMessageOriginEntry(session, sessionPath, displayMessage);
@@ -198,6 +206,7 @@ export async function submitDesktopSessionMessage(engine: any, opts: {
         deskContext: displayMessage?.deskContext ?? null,
         source: displayMessage?.source || "desktop",
         bridgeSessionKey: displayMessage?.bridgeSessionKey || null,
+        learnOSSourceRefs: learnOSCitationTurn.refs,
       },
     }, sessionPath);
     queueVoiceInputTranscriptions({
@@ -246,6 +255,12 @@ export async function submitDesktopSessionMessage(engine: any, opts: {
       });
       await engine.promptSession(sessionPath, promptText, promptOpts);
     } finally {
+      try {
+        commitLearnOSMessageCitationTurn(learnOSCitationTurn, { sessionPath });
+      } catch (err) {
+        // Citation metadata must never mask the original prompt result or error.
+        console.warn(`[desktop-session-submit] LearnOS citation commit failed for ${sessionPath}: ${err?.message || err}`);
+      }
       try { unsub?.(); } catch {}
       engine.emitEvent?.({ type: "session_status", isStreaming: false }, sessionPath);
     }
@@ -299,7 +314,12 @@ export async function submitDesktopSessionInterjection(engine: any, opts: {
   if (!text && !images?.length && !videos?.length && !audios?.length) throw new Error("desktop-session-submit: text, images, videos, or audios required");
 
   if (typeof engine.isSessionStreaming === "function" && !engine.isSessionStreaming(sessionPath)) {
-    return submitDesktopSessionMessage(engine, opts);
+    return submitDesktopSessionMessage(engine, {
+      ...opts,
+      displayMessage: displayMessage && typeof displayMessage === "object"
+        ? { ...displayMessage, learnOSSourceRefs: [] }
+        : displayMessage,
+    });
   }
 
   const session = await engine.ensureSessionLoaded(sessionPath);
@@ -379,6 +399,8 @@ export async function submitDesktopSessionInterjection(engine: any, opts: {
       deskContext: displayMessage?.deskContext ?? null,
       source: displayMessage?.source || "desktop",
       bridgeSessionKey: displayMessage?.bridgeSessionKey || null,
+      // Interjections do not own a new grounded turn in this stage.
+      learnOSSourceRefs: [],
     },
   }, sessionPath);
   queueVoiceInputTranscriptions({

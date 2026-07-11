@@ -1,0 +1,14 @@
+{"path":"server/index.ts","reason":"启动组合根、health fallback、Hana env、server-info、EPIPE 与 1186 行重构目标"}
+{"path":"scripts/dev-web.js","reason":"多实例端口、子进程所有权、Vite shell 启动；当前已有并发改动"}
+{"path":"scripts/dev-web-runtime.js","reason":"5173 默认值和 preview/config 生成"}
+{"path":"vite.config.ts","reason":"Vite listen port 与运行时注入"}
+{"path":"core/agent-manager.ts","reason":"description 重试、hanako fallback、1131 行重构目标"}
+{"path":"core/first-run.ts","reason":"default agent seed、旧 persona 迁移、默认 workspace"}
+{"path":"shared/default-workspace.ts","reason":"隔离 home 仍写真实桌面的根因"}
+{"path":"shared/hana-runtime-paths.cjs","reason":"LEARNOS_HOME/HANA_HOME 兼容边界"}
+{"path":"server/bootstrap.ts","reason":"server entry/root 旧环境变量与父进程生命周期"}
+{"path":"lib/config.example.yaml","reason":"旧 hanako 默认 persona 与用户可见路径注释"}
+{"path":"tests/learnos-brand-residue.test.ts","reason":"当前 allowlist 无法阻止运行时残留回归"}
+{"path":".gitignore","reason":"仓库内 runtime home 与凭据未完全忽略"}
+{"path":".artifacts/frontend-redesign/audit/00-index.md","reason":"真实渲染错误证据：watcher、server-not-ready、实例/布局状态"}
+{"path":"C:/Users/Tsung-long lee/.learnos-dev/logs/2026-07-10_21-59-50.log","reason":"重复 description warning 的现场日志，仅作为本机只读证据，不纳入提交"}

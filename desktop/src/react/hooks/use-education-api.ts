@@ -237,6 +237,7 @@ export async function ingestFileAsSource(file: File): Promise<CreateLearnOSSourc
 /** 教育数据装载 hook：挂载时拉取画像/路径/旁注/来源，暴露 refresh */
 export function useEducationData(studentId = 'self') {
   const requestSequence = useRef(0);
+  const connected = useStore((s) => s.connected);
   const setLearningProfile = useStore((s) => s.setLearningProfile);
   const setLearningPaths = useStore((s) => s.setLearningPaths);
   const setAssessments = useStore((s) => s.setAssessments);
@@ -336,11 +337,12 @@ export function useEducationData(studentId = 'self') {
   ]);
 
   useEffect(() => {
+    if (!connected) return;
     void refresh();
     return () => {
       requestSequence.current += 1;
     };
-  }, [refresh]);
+  }, [connected, refresh]);
 
   return { refresh };
 }
