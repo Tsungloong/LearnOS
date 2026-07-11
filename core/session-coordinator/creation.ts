@@ -183,10 +183,10 @@ import { log, normalizePluginSessionMeta, activeToolDefinitionsFromSnapshot, rec
         }
       }
     }
-    let initialPermissionMode = restore
-      ? normalizeSessionPermissionMode(restoredPermissionMode)
-      : normalizeSessionPermissionMode(this._pendingPermissionMode || this._getDefaultPermissionMode());
-    this._pendingPermissionMode = null;
+    let initialPermissionMode = this._resolveInitialPermissionMode({
+      restore,
+      restoredMode: restoredPermissionMode,
+    });
     let initialAccessMode = legacyAccessModeFromPermissionMode(initialPermissionMode);
     let initialPlanMode = isReadOnlyPermissionMode(initialPermissionMode);
     const sessionEntry = {

@@ -20,8 +20,6 @@ interface NoteCard {
   mermaid?: string;
 }
 
-type AssessmentAspect = 'concept' | 'quiz' | 'analogy' | 'practical' | 'reflection' | 'debate';
-
 function noteToCard(note: LearnOSNote): NoteCard {
   return {
     id: note.noteId,
@@ -54,8 +52,6 @@ function createOptimisticNote(card: Omit<NoteCard, 'id'>): LearnOSNote {
 export function LearnOSStudioPanel() {
   const selectedSourceIds = useStore((s) => s.selectedSourceIds);
   const eduSources = useStore((s) => s.eduSources);
-  const learningProfile = useStore((s) => s.learningProfile);
-  const setLearningProfile = useStore((s) => s.setLearningProfile);
   const notes = useStore((s) => s.notes);
   const upsertNote = useStore((s) => s.upsertNote);
   const removeNote = useStore((s) => s.removeNote);
@@ -67,19 +63,8 @@ export function LearnOSStudioPanel() {
     eduSources.some((source) => source.sourceId === sourceId && source.status === 'ready'),
   );
 
-  // 掌握度信号：乐观更新画像雷达 + 上报 learnos/turn（后台异步，失败不阻塞 UI）
-  const onTriggerAssessment = (aspect: AssessmentAspect, val: number) => {
-    const prev = (learningProfile ?? { studentId: 'self' }) as Record<string, unknown>;
-    const mastery = { ...((prev.mastery as Record<string, number>) ?? {}), [aspect]: val };
-    setLearningProfile({ ...prev, studentId: String(prev.studentId ?? 'self'), mastery });
-    void educationApi
-      .postLearnOSTurn({
-        learningSignal: `studio:${aspect}`,
-        topic: aspect,
-        sourceIds: selectedSourceIds,
-        answerStyle,
-      })
-      .catch(() => { /* 后端未就绪时静默，画像以本地乐观值展示 */ });
+  const reportActivityCompletion = (label: string) => {
+    addToast(`${label}。这是学习活动，尚未进行掌握度评估。`, 'info');
   };
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const [newTitle, setNewTitle] = useState('');
@@ -150,7 +135,7 @@ export function LearnOSStudioPanel() {
         setNewTitle('');
         setNewContent('');
         setShowAddForm(false);
-        onTriggerAssessment('concept', 85);
+        reportActivityCompletion('笔记已保存');
       });
     }
   };
@@ -196,39 +181,12 @@ export function LearnOSStudioPanel() {
         type: action,
         ...(res.card.mermaid ? { mermaid: res.card.mermaid } : {}),
       }).then((note) => {
-        if (note) onTriggerAssessment(action, action === 'quiz' ? 88 : action === 'analogy' ? 82 : 70);
+        if (note) reportActivityCompletion('学习卡片已生成');
       });
       setSelectedCardIds([]);
     }).catch((error) => {
       addToast(error instanceof Error ? error.message : String(error), 'error');
     });
-    return;
-    
-    if (action === 'quiz') {
-      const quizCard: Omit<NoteCard, 'id'> = {
-        title: '🧩 自测卡: 多模态架构测评',
-        content: `该卡片由真实来源生成。若模型不可用，界面会提示失败。`,
-        type: 'quiz'
-      };
-      void persistNoteCard(quizCard).then((note) => { if (note) onTriggerAssessment('quiz', 88); });
-    } else if (action === 'analogy') {
-      const analogyCard: Omit<NoteCard, 'id'> = {
-        title: '📊 类比图: Layout-Aware 切片管道',
-        content: '该卡片由真实来源生成。若模型不可用，界面会提示失败。',
-        type: 'analogy',
-        mermaid: `graph TD\n    A[Selected Notes] --> B[Source Evidence]\n    B --> C[Generated Card]`
-      };
-      void persistNoteCard(analogyCard).then((note) => { if (note) onTriggerAssessment('analogy', 82); });
-    } else {
-      const practicalCard: Omit<NoteCard, 'id'> = {
-        title: '💻 实操沙盒: Web Audio API 流播放',
-        content: '以下是 Float32Array 泵入 AudioContext 音频队列的跨平台无崩溃播放逻辑：',
-        type: 'practical',
-        tag: '0-Native Node'
-      };
-      void persistNoteCard(practicalCard).then((note) => { if (note) onTriggerAssessment('practical', 70); });
-    }
-    setSelectedCardIds([]);
   };
 
   const handleDebateSend = (e: React.FormEvent) => {
@@ -257,7 +215,7 @@ export function LearnOSStudioPanel() {
         .filter((round) => (round.role === 'lan' || round.role === 'yu') && typeof round.text === 'string')
         .map((round) => ({ role: round.role as 'lan' | 'yu', text: String(round.text) })));
       setUserSpeech('');
-      onTriggerAssessment('debate', 92);
+      reportActivityCompletion('辩论已完成');
     }).catch((error) => {
       addToast(error instanceof Error ? error.message : String(error), 'error');
     }).finally(() => {

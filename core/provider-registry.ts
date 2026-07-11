@@ -1,4 +1,3 @@
-/* eslint-disable prefer-rest-params */
 /**
  * ProviderRegistry — 声明式 provider 插件注册表
  *
@@ -15,55 +14,24 @@ import fs from "fs";
 import path from "path";
 import YAML from "js-yaml";
 import { atomicWriteSync, safeReadYAMLSync } from "../shared/safe-fs.ts";
-import { fromRoot } from "../shared/hana-root.ts";
-import { lookupKnown } from "../shared/known-models.ts";
 import {
   normalizeProviderHeaders,
   normalizeProviderAuthType,
-  providerCredentialAllowsMissingApiKey,
 } from "../shared/provider-auth.ts";
-import { validateProviderModels } from "../shared/provider-model-validation.ts";
-import {
-  normalizeModelProtocolCompat,
-  normalizeVisionCapabilities,
-} from "../shared/model-capabilities.ts";
 import { validateProviderRuntime } from "./media-runtime-contract.ts";
-import { capabilityKey, inferMediaProtocolId } from "./media-protocols.ts";
 import {
-  MALFORMED_PROVIDER_CONFIG,
-  INVALID_MODELS_CONFIG,
   DELETED_PROVIDERS_KEY,
-  PROVIDER_RUNTIME_META_KEYS,
-  THINKING_LEVEL_VALUES,
-  MEDIA_USER_CONFIG_KEYS,
-  isPlainObject,
   cloneData,
   normalizeDeletedProviders,
-  normalizeModelDefaults,
-  normalizeProviderUserConfig,
   normalizeProviderUserConfigMap,
-  stripProviderRuntimeMeta,
   stripProviderRuntimeMetaMap,
-  mediaUserConfigKey,
-  defaultChatCapability,
   normalizeProviderSource,
-  normalizeMediaModel,
-  normalizeCredentialLane,
-  normalizeMediaCapability,
   normalizeCapabilities,
-  getModelId,
-  omitUndefined,
-  mergeModelMetadata,
-  getModelType,
-  providerProtocolContext,
-  normalizeUserMediaModels,
 } from "./provider-registry/normalization.ts";
-import * as providerCredentials from "./provider-registry/credentials.ts";
-import * as providerCrud from "./provider-registry/crud.ts";
-
-const _defaultModels = JSON.parse(
-  fs.readFileSync(fromRoot("lib", "default-models.json"), "utf-8"),
-);
+import { ProviderCredentialService } from "./provider-registry/credentials.ts";
+import { ProviderConfigurationService } from "./provider-registry/configuration.ts";
+import { ProviderCatalog } from "./provider-registry/listing.ts";
+import { ProviderModelConfigurationService } from "./provider-registry/crud.ts";
 
 import { dashscopePlugin } from "../lib/providers/dashscope.ts";
 import { openaiPlugin } from "../lib/providers/openai.ts";
@@ -167,13 +135,15 @@ const BUILTIN_PLUGINS = [
 // ── ProviderRegistry ─────────────────────────────────────────────────────────
 
 export class ProviderRegistry {
-  declare _addedModelsCache: any;
-  declare _addedModelsMtime: any;
-  declare _authJsonCache: any;
-  declare _authJsonMtime: any;
+  declare private _addedModelsCache: any;
+  declare private _addedModelsMtime: any;
   declare _entries: any;
   declare _hanakoHome: any;
   declare _plugins: any;
+  declare private _catalog: ProviderCatalog;
+  declare private _credentials: ProviderCredentialService;
+  declare private _configuration: ProviderConfigurationService;
+  declare private _modelConfiguration: ProviderModelConfigurationService;
   /**
    * @param {string} hanakoHome - 用户数据根目录（如 ~/.hanako-dev）
    */
@@ -187,13 +157,53 @@ export class ProviderRegistry {
     // mtime 缓存：避免热路径上重复读盘解析 YAML/JSON
     /** @private */ this._addedModelsCache = null;
     /** @private */ this._addedModelsMtime = 0;
-    /** @private */ this._authJsonCache = null;
-    /** @private */ this._authJsonMtime = 0;
 
     // 注册内置插件
     for (const plugin of BUILTIN_PLUGINS) {
       this._plugins.set(plugin.id, plugin);
     }
+    this._catalog = new ProviderCatalog({
+      getEntries: () => {
+        if (this._entries.size === 0) this.reload();
+        return this._entries;
+      },
+      loadUserConfig: () => this._loadAddedModels(),
+      getAuthType: (providerId) => this.getAuthType(providerId),
+      getCredentials: (providerId) => this.getCredentials(providerId),
+    });
+    this._credentials = new ProviderCredentialService({
+      homePath: this._hanakoHome,
+      getAll: () => this._catalog.getAll(),
+      getEntry: (providerId) => this._catalog.get(providerId),
+      getPlugin: (providerId) => this._plugins.get(providerId),
+      loadUserConfig: () => this._loadAddedModels(),
+    });
+    this._configuration = new ProviderConfigurationService({
+      homePath: this._hanakoHome,
+      loadUserConfig: () => this._loadAddedModels(),
+      saveUserConfig: (config, meta) => this._saveAddedModels(config, meta),
+      getPlugin: (providerId) => this._plugins.get(providerId),
+      deleteEntry: (providerId) => this._entries.delete(providerId),
+      setEntry: (providerId, entry) => this._entries.set(providerId, entry),
+      mergePlugin: (plugin, config, isBuiltin) => this._merge(plugin, config, isBuiltin),
+      reload: () => this.reload(),
+    });
+    this._modelConfiguration = new ProviderModelConfigurationService({
+      loadUserConfig: () => this._loadAddedModels(),
+      saveUserConfig: (config, meta) => this._saveAddedModels(config, meta),
+      getEntry: (providerId) => this._catalog.get(providerId),
+      getDefaultModels: (providerId) => this._credentials.getDefaultModels(providerId),
+      getDeletedProviderIds: () => {
+        const existing = safeReadYAMLSync(
+          path.join(this._hanakoHome, "added-models.yaml"),
+          {},
+          YAML,
+        ) || {};
+        return normalizeDeletedProviders(existing[DELETED_PROVIDERS_KEY]);
+      },
+      invalidateEntries: () => this._entries.clear(),
+      removeProvider: (providerId) => this._configuration.remove(providerId),
+    });
   }
 
   /**
@@ -309,6 +319,12 @@ export class ProviderRegistry {
     }
   }
 
+  /** Invalidates the Registry-owned added-models snapshot after an external file write. */
+  invalidateUserConfigCache() {
+    this._addedModelsCache = null;
+    this._addedModelsMtime = 0;
+  }
+
   /** 将 providers 对象写入 _hanakoHome/added-models.yaml */
   _saveAddedModels(providers, meta: any = {}) {
     const ymlPath = path.join(this._hanakoHome, "added-models.yaml");
@@ -332,8 +348,7 @@ export class ProviderRegistry {
     });
     atomicWriteSync(ymlPath, yamlStr);
     // 写入后失效缓存，下次 _loadAddedModels 会重读
-    this._addedModelsCache = null;
-    this._addedModelsMtime = 0;
+    this.invalidateUserConfigCache();
   }
 
   /**
@@ -341,8 +356,7 @@ export class ProviderRegistry {
    * 每次 added-models.yaml 变更后调用
    */
   reload() {
-    this._addedModelsCache = null;
-    this._addedModelsMtime = 0;
+    this.invalidateUserConfigCache();
     this._entries.clear();
     const userConfig = this._loadAddedModels();
 
@@ -396,9 +410,8 @@ export class ProviderRegistry {
    * 获取所有 provider entry（已合并）
    * @returns {Map<string, ProviderEntry>}
    */
-  getAll() {
-    if (this._entries.size === 0) this.reload();
-    return this._entries;
+  getAll(): any {
+    return this._catalog.getAll();
   }
 
   /**
@@ -406,172 +419,44 @@ export class ProviderRegistry {
    * @param {string} providerId
    * @returns {ProviderEntry|null}
    */
-  get(providerId) {
-    if (this._entries.size === 0) this.reload();
-    const direct = this._entries.get(providerId);
-    if (direct?.isBuiltin) return direct;
-    // 反向查找：providerId 可能是某个 OAuth provider 的 authJsonKey
-    // 如 "openai-codex" → "openai-codex-oauth"
-    for (const entry of this._entries.values()) {
-      if (entry.authJsonKey === providerId && entry.id !== providerId) return entry;
-    }
-    if (direct) return direct;
-    return null;
+  get(providerId): any {
+    return this._catalog.get(providerId);
   }
 
-  getProviderCapabilities(providerId) {
-    return this.get(providerId)?.capabilities || null;
+  getProviderCapabilities(providerId): any {
+    return this._catalog.getProviderCapabilities(providerId);
   }
 
-  resolveChatProvider(providerId) {
-    const entry = this.get(providerId);
-    if (!entry) return null;
-    const chat = entry.capabilities?.chat || defaultChatCapability(entry.id);
-    return {
-      originalProviderId: providerId,
-      providerId: chat.runtimeProviderId || entry.id,
-      displayProviderId: chat.displayProviderId || chat.runtimeProviderId || entry.id,
-      projection: chat.projection || "models-json",
-      allowListSource: chat.allowListSource || "provider.models",
-      entry,
-    };
+  resolveChatProvider(providerId): any {
+    return this._catalog.resolveChatProvider(providerId);
   }
 
-  getChatProjection(providerId) {
-    return this.resolveChatProvider(providerId)?.projection || "models-json";
+  getChatProjection(providerId): any {
+    return this._catalog.getChatProjection(providerId);
   }
 
-  getChatModelIds(providerId) {
-    const userConfig = this._loadAddedModels();
-    const models = userConfig[providerId]?.models || [];
-    return models
-      .filter((model) => getModelType(providerId, model) === "chat")
-      .map(getModelId)
-      .filter(Boolean);
+  getChatModelIds(providerId): any[] {
+    return this._catalog.getChatModelIds(providerId);
   }
 
-  getMediaModels(providerId, capability) {
-    if (this._entries.size === 0) this.reload();
-    const entry = this._entries.get(providerId) || this.get(providerId);
-    if (!entry) return [];
-    const key = capabilityKey(capability);
-    const declared = entry.capabilities?.media?.[key]?.models || [];
-    const userConfig = this._loadAddedModels()[providerId] || {};
-    const userModels = normalizeUserMediaModels(providerId, userConfig, capability, declared, entry);
-    const byId = new Map();
-    for (const model of declared) byId.set(model.id, model);
-    for (const model of userModels) byId.set(model.id, { ...(byId.get(model.id) || {}), ...model });
-    return [...byId.values()];
+  getMediaModels(providerId, capability): any[] {
+    return this._catalog.getMediaModels(providerId, capability);
   }
 
-  getMediaCredentialLanes(providerId, capability = "image_generation") {
-    if (this._entries.size === 0) this.reload();
-    const entry = this._entries.get(providerId) || this.get(providerId);
-    if (!entry) return [];
-    const key = capabilityKey(capability);
-    const mediaCapability = entry.capabilities?.media?.[key] || {};
-    const lanes = Array.isArray(mediaCapability.credentialLanes)
-      ? mediaCapability.credentialLanes
-        .map((lane) => normalizeCredentialLane(lane, providerId))
-        .filter(Boolean)
-      : [];
-    if (lanes.length > 0) return lanes;
-    return [{
-      id: providerId,
-      providerId,
-      label: entry.displayName || providerId,
-    }];
+  getMediaCredentialLanes(providerId, capability = "image_generation"): any[] {
+    return this._catalog.getMediaCredentialLanes(providerId, capability);
   }
 
-  getMediaProviderCredentialStatus(providerId, capability = "image_generation") {
-    if (this._entries.size === 0) this.reload();
-    const entry = this._entries.get(providerId) || this.get(providerId);
-    if (!entry) {
-      return {
-        hasCredentials: false,
-        unavailableReason: "provider_not_found",
-        lanes: [],
-      };
-    }
-    const lanes = this.getMediaCredentialLanes(providerId, capability);
-    for (const lane of lanes) {
-      const laneProviderId = lane.providerId || providerId;
-      const authType = normalizeProviderAuthType(lane.authType || this.getAuthType(laneProviderId) || entry.authType);
-      if (authType === "none") {
-        return {
-          hasCredentials: true,
-          unavailableReason: null,
-          activeLaneId: lane.id,
-          activeProviderId: laneProviderId,
-          lanes,
-        };
-      }
-      const creds = this.getCredentials(laneProviderId);
-      const hasHeaders = !!creds?.headers && Object.keys(creds.headers).length > 0;
-      if (creds?.apiKey || hasHeaders) {
-        return {
-          hasCredentials: true,
-          unavailableReason: null,
-          activeLaneId: lane.id,
-          activeProviderId: laneProviderId,
-          lanes,
-        };
-      }
-    }
-    return {
-      hasCredentials: false,
-      unavailableReason: "no_credentials",
-      lanes,
-    };
+  getMediaProviderCredentialStatus(providerId, capability = "image_generation"): any {
+    return this._catalog.getMediaProviderCredentialStatus(providerId, capability);
   }
 
-  getMediaProviders(capability) {
-    if (this._entries.size === 0) this.reload();
-    const providers = [];
-    for (const entry of this._entries.values()) {
-      const models = this.getMediaModels(entry.id, capability);
-      if (models.length === 0) continue;
-      providers.push({
-        providerId: entry.id,
-        displayName: entry.displayName,
-        authType: entry.authType,
-        source: entry.source,
-        runtime: entry.runtime || null,
-        credentialLanes: this.getMediaCredentialLanes(entry.id, capability),
-        models,
-      });
-    }
-    return providers;
+  getMediaProviders(capability): any[] {
+    return this._catalog.getMediaProviders(capability);
   }
 
-  resolveMediaModel(ref) {
-    const providerId = ref?.providerId || ref?.provider;
-    const modelId = ref?.modelId || ref?.id || ref?.model;
-    const capability = ref?.capability || "image_generation";
-    if (!providerId) throw new Error("Media provider required");
-    if (!modelId) throw new Error("Media model required");
-    const entry = this._entries.get(providerId) || this.get(providerId);
-    if (!entry) throw new Error(`Media provider "${providerId}" not found`);
-    const models = this.getMediaModels(providerId, capability);
-    const model = models.find((item) => item.id === modelId || item.aliases?.includes?.(modelId));
-    if (!model) throw new Error(`Media model "${providerId}/${modelId}" not found`);
-    const key = capabilityKey(capability);
-    const mediaCapability = entry.capabilities?.media?.[key] || {};
-    const credentialLaneId = ref?.credentialLaneId || model.credentialLaneId;
-    const credentialLane = credentialLaneId
-      ? (mediaCapability.credentialLanes || []).find((lane) => lane.id === credentialLaneId)
-      : null;
-    if (credentialLaneId && !credentialLane) {
-      throw new Error(`Credential lane "${credentialLaneId}" not found for provider "${providerId}"`);
-    }
-    return {
-      capability,
-      providerId,
-      provider: entry,
-      model,
-      credentialLane: credentialLane || null,
-      runtime: entry.runtime || null,
-    };
+  resolveMediaModel(ref): any {
+    return this._catalog.resolveMediaModel(ref);
   }
 
   /**
@@ -579,13 +464,8 @@ export class ProviderRegistry {
    * @param {string[]} providerIds
    * @returns {Map<string, ProviderEntry>}
    */
-  getBatch(providerIds) {
-    const result = new Map();
-    for (const id of providerIds) {
-      const entry = this.get(id);
-      if (entry) result.set(id, entry);
-    }
-    return result;
+  getBatch(providerIds): any {
+    return this._catalog.getBatch(providerIds);
   }
 
   /**
@@ -598,116 +478,116 @@ export class ProviderRegistry {
    * 返回 added-models.yaml 的原始数据（不经过插件合并）
    * @returns {Record<string, any>}
    */
-  getAllProvidersRaw() {
-    return this._loadAddedModels();
+  getAllProvidersRaw(): any {
+    return this._catalog.getAllProvidersRaw();
   }
 
 
   getOAuthProviderIds() {
-    return providerCredentials.getOAuthProviderIds.apply(this, arguments as any);
+    return this._credentials.getOAuthProviderIds();
   }
 
   getAuthJsonKey(providerId) {
-    return providerCredentials.getAuthJsonKey.apply(this, arguments as any);
+    return this._credentials.getAuthJsonKey(providerId);
   }
 
   getDefaultModels(providerId) {
-    return providerCredentials.getDefaultModels.apply(this, arguments as any);
+    return this._credentials.getDefaultModels(providerId);
   }
 
   setUserConfig(providerId, overrides) {
-    return providerCredentials.setUserConfig.apply(this, arguments as any);
+    return this._configuration.setUserConfig(providerId, overrides);
   }
 
   remove(providerId) {
-    return providerCredentials.remove.apply(this, arguments as any);
+    return this._configuration.remove(providerId);
   }
 
   isOAuth(providerId) {
-    return providerCredentials.isOAuth.apply(this, arguments as any);
+    return this._credentials.isOAuth(providerId);
   }
 
   getAuthType(providerId) {
-    return providerCredentials.getAuthType.apply(this, arguments as any);
+    return this._credentials.getAuthType(providerId);
   }
 
   allowsMissingApiKey(providerId, baseUrl = "") {
-    return providerCredentials.allowsMissingApiKey.apply(this, arguments as any);
+    return this._credentials.allowsMissingApiKey(providerId, baseUrl);
   }
 
   getCredentials(providerId) {
-    return providerCredentials.getCredentials.apply(this, arguments as any);
+    return this._credentials.getCredentials(providerId);
   }
 
   _readOAuthEntry(authJsonKey) {
-    return providerCredentials._readOAuthEntry.apply(this, arguments as any);
+    return this._credentials.readOAuthEntry(authJsonKey);
   }
 
   clearAuthCache() {
-    return providerCredentials.clearAuthCache.apply(this, arguments as any);
+    return this._credentials.clearAuthCache();
   }
 
   getProviderModels(providerId) {
-    return providerCredentials.getProviderModels.apply(this, arguments as any);
+    return this._credentials.getProviderModels(providerId);
   }
 
   _providerConfigIdForModelDefaults(providerId) {
-    return providerCrud._providerConfigIdForModelDefaults.apply(this, arguments as any);
+    return this._modelConfiguration.providerConfigIdForModelDefaults(providerId);
   }
 
   getModelDefaultThinkingLevel(providerId, modelId) {
-    return providerCrud.getModelDefaultThinkingLevel.apply(this, arguments as any);
+    return this._modelConfiguration.getModelDefaultThinkingLevel(providerId, modelId);
   }
 
   setModelDefaultThinkingLevel(providerId, modelId, level) {
-    return providerCrud.setModelDefaultThinkingLevel.apply(this, arguments as any);
+    return this._modelConfiguration.setModelDefaultThinkingLevel(providerId, modelId, level);
   }
 
   addModel(providerId, model) {
-    return providerCrud.addModel.apply(this, arguments as any);
+    return this._modelConfiguration.addModel(providerId, model);
   }
 
   removeModel(providerId, modelId) {
-    return providerCrud.removeModel.apply(this, arguments as any);
+    return this._modelConfiguration.removeModel(providerId, modelId);
   }
 
   updateModelEntry(providerId, modelId, meta) {
-    return providerCrud.updateModelEntry.apply(this, arguments as any);
+    return this._modelConfiguration.updateModelEntry(providerId, modelId, meta);
   }
 
   _ensureMediaConfig(userConfig, providerId, capability) {
-    return providerCrud._ensureMediaConfig.apply(this, arguments as any);
+    return this._modelConfiguration.ensureMediaConfig(userConfig, providerId, capability);
   }
 
   _mediaModelFallback(providerId, capability, modelId) {
-    return providerCrud._mediaModelFallback.apply(this, arguments as any);
+    return this._modelConfiguration.mediaModelFallback(providerId, capability, modelId);
   }
 
   addMediaModel(providerId, capability, model) {
-    return providerCrud.addMediaModel.apply(this, arguments as any);
+    return this._modelConfiguration.addMediaModel(providerId, capability, model);
   }
 
   updateMediaModelEntry(providerId, capability, modelId, patch) {
-    return providerCrud.updateMediaModelEntry.apply(this, arguments as any);
+    return this._modelConfiguration.updateMediaModelEntry(providerId, capability, modelId, patch);
   }
 
   removeMediaModel(providerId, capability, modelId) {
-    return providerCrud.removeMediaModel.apply(this, arguments as any);
+    return this._modelConfiguration.removeMediaModel(providerId, capability, modelId);
   }
 
   saveProvider(providerId, data) {
-    return providerCrud.saveProvider.apply(this, arguments as any);
+    return this._modelConfiguration.saveProvider(providerId, data);
   }
 
   removeProvider(providerId) {
-    return providerCrud.removeProvider.apply(this, arguments as any);
+    return this._modelConfiguration.removeProvider(providerId);
   }
 
   getModelsByType(providerId, type) {
-    return providerCrud.getModelsByType.apply(this, arguments as any);
+    return this._modelConfiguration.getModelsByType(providerId, type);
   }
 
   getAllModelsByType(type) {
-    return providerCrud.getAllModelsByType.apply(this, arguments as any);
+    return this._modelConfiguration.getAllModelsByType(type);
   }
 }

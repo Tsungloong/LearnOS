@@ -1,200 +1,212 @@
-/** permissions operations for SessionCoordinator. */
-import { DEFAULT_SESSION_PERMISSION_MODE, SESSION_PERMISSION_MODES, isReadOnlyPermissionMode, legacyAccessModeFromPermissionMode, normalizeSessionPermissionMode } from ".././session-permission-mode.ts";
-import { normalizeSessionThinkingLevel, normalizeThinkingLevelForModel } from ".././session-thinking-level.ts";
-/** Get plan mode for the current (focused) session */
-  export function getPlanMode(this: any) {
+import {
+  DEFAULT_SESSION_PERMISSION_MODE,
+  SESSION_PERMISSION_MODES,
+  isReadOnlyPermissionMode,
+  legacyAccessModeFromPermissionMode,
+  normalizeSessionPermissionMode,
+} from "../session-permission-mode.ts";
+
+export interface SessionPermissionControlPorts {
+  getCurrentSessionPath(): string | null;
+  getLiveEntry(sessionPath: string): SessionPermissionEntry | null | undefined;
+  getHibernatedEntry(sessionPath: string): SessionPermissionEntry | null | undefined;
+  getPreferences(): SessionPermissionPreferences | null | undefined;
+  writeSessionMeta(sessionPath: string, partial: Record<string, unknown>): void | Promise<unknown>;
+  emitEvent(event: Record<string, unknown>, sessionPath: string | null): void;
+  emitDevLog(message: string, level: string): void;
+}
+
+export interface SessionPermissionEntry {
+  permissionMode?: unknown;
+  accessMode?: string;
+  planMode?: boolean;
+}
+
+export interface SessionPermissionPreferences {
+  getSessionPermissionModeDefault?(): unknown;
+  setSessionPermissionModeDefault?(mode: string): unknown;
+}
+
+/**
+ * Owns session permission policy state.
+ *
+ * The coordinator owns session lifecycle entries; this service owns the
+ * runtime default and the one-shot pending override. All cross-boundary work
+ * is expressed through ports so permission changes cannot reach unrelated
+ * coordinator state.
+ */
+export class SessionPermissionControlService {
+  private pendingMode: string | null = null;
+  private runtimeDefaultMode: string | null = null;
+  private readonly ports: SessionPermissionControlPorts;
+
+  constructor(ports: SessionPermissionControlPorts) {
+    this.ports = ports;
+  }
+
+  getPlanMode() {
     return isReadOnlyPermissionMode(this.getPermissionMode());
   }
 
-  export function _readStoredPermissionModeDefault(this: any) {
-    const prefs = this._d.getPrefs?.();
+  readStoredDefault() {
+    const prefs = this.ports.getPreferences?.();
     if (typeof prefs?.getSessionPermissionModeDefault !== "function") {
       return DEFAULT_SESSION_PERMISSION_MODE;
     }
     return normalizeSessionPermissionMode(prefs.getSessionPermissionModeDefault());
   }
 
-  export function _getDefaultPermissionMode(this: any) {
-    return normalizeSessionPermissionMode(
-      this._runtimePermissionModeDefault ?? this._readStoredPermissionModeDefault(),
-    );
+  getDefaultMode() {
+    return normalizeSessionPermissionMode(this.runtimeDefaultMode ?? this.readStoredDefault());
   }
 
-  export function _setDefaultPermissionMode(this: any, mode: any, { persist = true }: any = {}) {
+  setDefaultMode(mode: unknown, { persist = true }: { persist?: boolean } = {}) {
     let normalized = normalizeSessionPermissionMode(mode);
-    this._runtimePermissionModeDefault = normalized;
-    if (!persist) return normalized;
-
-    const prefs = this._d.getPrefs?.();
-    if (typeof prefs?.setSessionPermissionModeDefault === "function") {
-      normalized = normalizeSessionPermissionMode(prefs.setSessionPermissionModeDefault(normalized));
-      this._runtimePermissionModeDefault = normalized;
+    if (persist) {
+      const prefs = this.ports.getPreferences?.();
+      if (typeof prefs?.setSessionPermissionModeDefault === "function") {
+        // Persist first: a failed preference write must not change runtime policy.
+        normalized = normalizeSessionPermissionMode(
+          prefs.setSessionPermissionModeDefault(normalized),
+        );
+      }
     }
+    this.runtimeDefaultMode = normalized;
     return normalized;
   }
 
-  export function getPermissionModeDefault(this: any) {
-    return this._getDefaultPermissionMode();
+  capturePendingMode() {
+    return this.pendingMode;
   }
 
-  export function getPermissionMode(this: any, sessionPath = this.currentSessionPath) {
-    if (!sessionPath) return this._pendingPermissionMode || this._getDefaultPermissionMode();
-    const entry = this._sessions.get(sessionPath) || this._hibernatedSessionMeta.get(sessionPath);
-    return normalizeSessionPermissionMode(entry || { permissionMode: this._getDefaultPermissionMode() });
+  replacePendingMode(mode: unknown) {
+    this.pendingMode = mode === null || mode === undefined
+      ? null
+      : normalizeSessionPermissionMode(mode);
+    return this.pendingMode;
   }
 
-  export function getSessionThinkingLevel(this: any, sessionPath = this.currentSessionPath) {
-    const fallback = this.getDefaultThinkingLevel();
-    if (!sessionPath) return fallback;
-    const entry = this._sessions.get(sessionPath) || this._hibernatedSessionMeta.get(sessionPath);
-    return normalizeSessionThinkingLevel(entry?.thinkingLevel || fallback);
+  resolveInitialMode({
+    restore = false,
+    restoredMode = null,
+  }: { restore?: boolean; restoredMode?: unknown } = {}) {
+    const initialMode = restore
+      ? normalizeSessionPermissionMode(restoredMode)
+      : normalizeSessionPermissionMode(this.pendingMode ?? this.getDefaultMode());
+    this.pendingMode = null;
+    return initialMode;
   }
 
-  export async function setSessionThinkingLevel(this: any, sessionPath: any, level: any) {
-    if (!sessionPath) {
-      return { ok: false, error: "session thinking level requires sessionPath" };
-    }
-    const entry = this._sessions.get(sessionPath);
-    if (!entry?.session) {
-      const meta = this._hibernatedSessionMeta.get(sessionPath);
-      if (meta) {
-        const nextLevel = normalizeSessionThinkingLevel(level);
-        meta.thinkingLevel = nextLevel;
-        await this.writeSessionMeta(sessionPath, { thinkingLevel: nextLevel });
-        this._emitSessionMetadataUpdated(sessionPath, { thinkingLevel: nextLevel });
-        return { ok: true, thinkingLevel: nextLevel };
-      }
-      return { ok: false, error: "session not found", thinkingLevel: this.getSessionThinkingLevel(sessionPath) };
-    }
-    const models = this._d.getModels();
-    const nextLevel = normalizeThinkingLevelForModel(level, entry.session.model);
-    entry.thinkingLevel = nextLevel;
-    entry.session.setThinkingLevel?.(models.resolveThinkingLevel(nextLevel));
-    await this.writeSessionMeta(sessionPath, { thinkingLevel: nextLevel });
-    this._emitSessionMetadataUpdated(sessionPath, { thinkingLevel: nextLevel });
-    return { ok: true, thinkingLevel: nextLevel };
+  getPermissionMode(sessionPath = this.ports.getCurrentSessionPath()) {
+    if (!sessionPath) return this.pendingMode || this.getDefaultMode();
+    const entry = this.ports.getLiveEntry(sessionPath)
+      || this.ports.getHibernatedEntry(sessionPath);
+    return normalizeSessionPermissionMode(entry || { permissionMode: this.getDefaultMode() });
   }
 
-  export function getAccessMode(this: any, sessionPath = this.currentSessionPath) {
+  getAccessMode(sessionPath = this.ports.getCurrentSessionPath()) {
     return legacyAccessModeFromPermissionMode(this.getPermissionMode(sessionPath));
   }
 
-  export function setPendingAccessMode(this: any, mode: any) {
-    return this.setPendingPermissionMode(mode);
-  }
-
-  export function setPendingPermissionMode(this: any, mode: any) {
+  setPendingPermissionMode(mode: unknown) {
     const nextMode = normalizeSessionPermissionMode(mode);
-    this._setDefaultPermissionMode(nextMode);
-    this._pendingPermissionMode = nextMode;
-    this._emitPermissionModeChanged(nextMode, null);
+    this.setDefaultMode(nextMode);
+    this.pendingMode = nextMode;
+    this.emitPermissionModeChanged(nextMode, null);
     return { ok: true, mode: nextMode, enabled: isReadOnlyPermissionMode(nextMode) };
   }
 
-  export function _applyPermissionModeToEntry(this: any, sessionPath: any, entry: any, nextMode: any) {
-    entry.permissionMode = nextMode;
-    entry.accessMode = legacyAccessModeFromPermissionMode(nextMode);
-    entry.planMode = isReadOnlyPermissionMode(nextMode);
-    this.writeSessionMeta(sessionPath, {
-      permissionMode: entry.permissionMode,
-      accessMode: entry.accessMode,
-      planMode: entry.planMode,
+  applyModeToEntry(sessionPath: string, entry: SessionPermissionEntry, mode: unknown) {
+    const nextMode = normalizeSessionPermissionMode(mode);
+    const accessMode = legacyAccessModeFromPermissionMode(nextMode);
+    const planMode = isReadOnlyPermissionMode(nextMode);
+    this.ports.writeSessionMeta(sessionPath, {
+      permissionMode: nextMode,
+      accessMode,
+      planMode,
     });
-    this._emitPermissionModeChanged(nextMode, sessionPath);
-    return { ok: true, mode: nextMode, enabled: entry.planMode };
+    entry.permissionMode = nextMode;
+    entry.accessMode = accessMode;
+    entry.planMode = planMode;
+    this.emitPermissionModeChanged(nextMode, sessionPath);
+    return { ok: true, mode: nextMode, enabled: planMode };
   }
 
-  export function setCurrentSessionPermissionMode(this: any, mode: any) {
-    const nextMode = normalizeSessionPermissionMode(mode);
-    const sp = this.currentSessionPath;
-    if (!sp) {
+  setCurrentSessionPermissionMode(mode: unknown) {
+    const sessionPath = this.ports.getCurrentSessionPath();
+    if (!sessionPath) {
       return {
         ok: false,
         error: "current session permission mode requires an active session",
-        mode: this._getDefaultPermissionMode(),
+        mode: this.getDefaultMode(),
       };
     }
-    const entry = this._sessions.get(sp);
+    const entry = this.ports.getLiveEntry(sessionPath)
+      || this.ports.getHibernatedEntry(sessionPath);
     if (!entry) {
-      const meta = this._hibernatedSessionMeta.get(sp);
-      if (meta) return this._applyPermissionModeToEntry(sp, meta, nextMode);
       return {
         ok: false,
         error: "current session not found",
-        mode: this.getPermissionMode(sp),
+        mode: this.getPermissionMode(sessionPath),
       };
     }
-    return this._applyPermissionModeToEntry(sp, entry, nextMode);
+    return this.applyModeToEntry(sessionPath, entry, mode);
   }
 
-  export function setSessionPermissionMode(this: any, sessionPath: any, mode: any, _options: any = {}) {
-    const nextMode = normalizeSessionPermissionMode(mode);
+  setSessionPermissionMode(sessionPath: string, mode: unknown) {
     if (!sessionPath) {
       return {
         ok: false,
         error: "session permission mode requires sessionPath",
-        mode: this._getDefaultPermissionMode(),
+        mode: this.getDefaultMode(),
       };
     }
-    const entry = this._sessions.get(sessionPath);
+    const entry = this.ports.getLiveEntry(sessionPath)
+      || this.ports.getHibernatedEntry(sessionPath);
     if (!entry) {
-      const meta = this._hibernatedSessionMeta.get(sessionPath);
-      if (meta) {
-        return this._applyPermissionModeToEntry(sessionPath, meta, nextMode);
-      }
       return {
         ok: false,
         error: "session not found",
         mode: this.getPermissionMode(sessionPath),
       };
     }
-    return this._applyPermissionModeToEntry(sessionPath, entry, nextMode);
+    return this.applyModeToEntry(sessionPath, entry, mode);
   }
 
-  export function setPermissionMode(this: any, mode: any) {
-    const nextMode = normalizeSessionPermissionMode(mode);
-    const sp = this.currentSessionPath;
-    if (sp) {
-      const entry = this._sessions.get(sp);
-      if (!entry) {
-        const meta = this._hibernatedSessionMeta.get(sp);
-        if (meta) return this._applyPermissionModeToEntry(sp, meta, nextMode);
-      }
-      if (!entry) return { ok: false, mode: this.getPermissionMode(sp) };
-      return this._applyPermissionModeToEntry(sp, entry, nextMode);
+  setPermissionMode(mode: unknown) {
+    const sessionPath = this.ports.getCurrentSessionPath();
+    if (sessionPath) {
+      const entry = this.ports.getLiveEntry(sessionPath)
+        || this.ports.getHibernatedEntry(sessionPath);
+      if (!entry) return { ok: false, mode: this.getPermissionMode(sessionPath) };
+      return this.applyModeToEntry(sessionPath, entry, mode);
     }
-
-    return this.setPendingPermissionMode(nextMode);
+    return this.setPendingPermissionMode(mode);
   }
 
-  export function setAccessMode(this: any, mode: any) {
-    return this.setPermissionMode(mode);
+  setPlanMode(enabled: unknown) {
+    return this.setPermissionMode(
+      enabled ? SESSION_PERMISSION_MODES.READ_ONLY : SESSION_PERMISSION_MODES.OPERATE,
+    );
   }
 
-  /** Backward-compatible route for the old Plan Mode API. */
-  export function setPlanMode(this: any, enabled: any) {
-    return this.setPermissionMode(enabled ? SESSION_PERMISSION_MODES.READ_ONLY : SESSION_PERMISSION_MODES.OPERATE);
-  }
-
-  export function _emitPermissionModeChanged(this: any, mode: any, sessionPath: any) {
+  private emitPermissionModeChanged(mode: unknown, sessionPath: string | null) {
     const normalized = normalizeSessionPermissionMode(mode);
     const readOnly = isReadOnlyPermissionMode(normalized);
     const accessMode = legacyAccessModeFromPermissionMode(normalized);
-    this._d.emitEvent({ type: "permission_mode", mode: normalized, readOnly }, sessionPath);
-    this._d.emitEvent({ type: "access_mode", mode: accessMode, permissionMode: normalized, readOnly }, sessionPath);
-    this._d.emitEvent({ type: "plan_mode", enabled: readOnly, mode: normalized }, sessionPath);
+    this.ports.emitEvent({ type: "permission_mode", mode: normalized, readOnly }, sessionPath);
+    this.ports.emitEvent({
+      type: "access_mode",
+      mode: accessMode,
+      permissionMode: normalized,
+      readOnly,
+    }, sessionPath);
+    this.ports.emitEvent({ type: "plan_mode", enabled: readOnly, mode: normalized }, sessionPath);
     const label = normalized === SESSION_PERMISSION_MODES.READ_ONLY
       ? "只读"
       : (normalized === SESSION_PERMISSION_MODES.ASK
         ? "先问"
         : (normalized === SESSION_PERMISSION_MODES.AUTO ? "自动审核" : "操作"));
-    this._d.emitDevLog(`Permission Mode: ${label}`, "info");
+    this.ports.emitDevLog(`Permission Mode: ${label}`, "info");
   }
-
-  export function _emitSessionMetadataUpdated(this: any, sessionPath: any, metadata: any) {
-    if (!sessionPath || !metadata || typeof metadata !== "object") return;
-    this._d.emitEvent({
-      type: "session_metadata_updated",
-      metadata: { ...metadata },
-    }, sessionPath);
-  }
+}

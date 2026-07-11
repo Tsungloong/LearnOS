@@ -1,81 +1,71 @@
-import fs from "fs";
-import path from "path";
-import YAML from "js-yaml";
-import { atomicWriteSync, safeReadYAMLSync } from "../../shared/safe-fs.ts";
-import { fromRoot } from "../../shared/hana-root.ts";
-import { lookupKnown } from "../../shared/known-models.ts";
-import {
-  normalizeProviderHeaders,
-  normalizeProviderAuthType,
-  providerCredentialAllowsMissingApiKey,
-} from "../../shared/provider-auth.ts";
-import { validateProviderModels } from "../../shared/provider-model-validation.ts";
+import { lookupKnown } from '../../shared/known-models.ts';
+import { normalizeProviderHeaders } from '../../shared/provider-auth.ts';
+import { validateProviderModels } from '../../shared/provider-model-validation.ts';
 import {
   normalizeModelProtocolCompat,
   normalizeVisionCapabilities,
-} from "../../shared/model-capabilities.ts";
-import { validateProviderRuntime } from "../media-runtime-contract.ts";
-import { capabilityKey, inferMediaProtocolId } from "../media-protocols.ts";
+} from '../../shared/model-capabilities.ts';
+import { capabilityKey, inferMediaProtocolId } from '../media-protocols.ts';
 import {
-  MALFORMED_PROVIDER_CONFIG,
-  INVALID_MODELS_CONFIG,
-  DELETED_PROVIDERS_KEY,
-  PROVIDER_RUNTIME_META_KEYS,
   THINKING_LEVEL_VALUES,
-  MEDIA_USER_CONFIG_KEYS,
-  isPlainObject,
-  cloneData,
-  normalizeDeletedProviders,
-  normalizeModelDefaults,
-  normalizeProviderUserConfig,
-  normalizeProviderUserConfigMap,
-  stripProviderRuntimeMeta,
-  stripProviderRuntimeMetaMap,
-  mediaUserConfigKey,
-  defaultChatCapability,
-  normalizeProviderSource,
-  normalizeMediaModel,
-  normalizeCredentialLane,
-  normalizeMediaCapability,
-  normalizeCapabilities,
   getModelId,
-  omitUndefined,
+  isPlainObject,
+  mediaUserConfigKey,
   mergeModelMetadata,
-  getModelType,
+  normalizeMediaModel,
+  normalizeModelDefaults,
+  omitUndefined,
   providerProtocolContext,
-  normalizeUserMediaModels,
-} from "./normalization.ts";
+} from './normalization.ts';
 
-export function _providerConfigIdForModelDefaults(this: any, providerId) {
-    const entry = this.get(providerId);
-    return entry?.id || providerId;
+/* eslint-disable @typescript-eslint/no-explicit-any -- provider contracts are runtime plugin data */
+
+export type ProviderModelConfigurationPorts = {
+  loadUserConfig: () => Record<string, any>;
+  saveUserConfig: (config: Record<string, any>, meta?: any) => void;
+  getEntry: (providerId: string) => any;
+  getDefaultModels: (providerId: string) => any[];
+  getDeletedProviderIds: () => string[];
+  invalidateEntries: () => void;
+  removeProvider: (providerId: string) => void;
+};
+
+/**
+ * Controls model and media configuration changes without owning Registry state.
+ * A mutation becomes visible only after persistence succeeds, then entries are invalidated.
+ */
+export class ProviderModelConfigurationService {
+  readonly #ports: ProviderModelConfigurationPorts;
+
+  constructor(ports: ProviderModelConfigurationPorts) {
+    this.#ports = ports;
   }
 
-export function getModelDefaultThinkingLevel(this: any, providerId, modelId) {
+  providerConfigIdForModelDefaults(providerId: string) {
+    return this.#ports.getEntry(providerId)?.id || providerId;
+  }
+
+  getModelDefaultThinkingLevel(providerId: string, modelId: string) {
     if (!providerId || !modelId) return null;
-    const userConfig = this._loadAddedModels();
-    const entry = this.get(providerId);
-    const providerIds = [
-      providerId,
-      entry?.id,
-      entry?.authJsonKey,
-    ].filter(Boolean);
+    const userConfig = this.#ports.loadUserConfig();
+    const entry = this.#ports.getEntry(providerId);
+    const providerIds = [providerId, entry?.id, entry?.authJsonKey].filter(Boolean);
     for (const id of [...new Set(providerIds)]) {
       const level = userConfig[id]?.model_defaults?.[modelId]?.thinking_level;
-      if (typeof level === "string" && THINKING_LEVEL_VALUES.has(level)) return level;
+      if (typeof level === 'string' && THINKING_LEVEL_VALUES.has(level)) return level;
     }
     return null;
   }
 
-export function setModelDefaultThinkingLevel(this: any, providerId, modelId, level) {
+  setModelDefaultThinkingLevel(providerId: string, modelId: string, level: string) {
     if (!providerId || !modelId) {
-      throw new Error("setModelDefaultThinkingLevel: providerId and modelId required");
+      throw new Error('setModelDefaultThinkingLevel: providerId and modelId required');
     }
-    if (typeof level !== "string" || !THINKING_LEVEL_VALUES.has(level)) {
+    if (typeof level !== 'string' || !THINKING_LEVEL_VALUES.has(level)) {
       throw new Error(`invalid thinking level: ${level}`);
     }
-    const userConfig = this._loadAddedModels();
-    const ownerProviderId = this._providerConfigIdForModelDefaults(providerId);
+    const userConfig = this.#ports.loadUserConfig();
+    const ownerProviderId = this.providerConfigIdForModelDefaults(providerId);
     if (!userConfig[ownerProviderId]) userConfig[ownerProviderId] = {};
     const defaults = isPlainObject(userConfig[ownerProviderId].model_defaults)
       ? userConfig[ownerProviderId].model_defaults
@@ -83,111 +73,80 @@ export function setModelDefaultThinkingLevel(this: any, providerId, modelId, lev
     const existing = isPlainObject(defaults[modelId]) ? defaults[modelId] : {};
     defaults[modelId] = { ...existing, thinking_level: level };
     userConfig[ownerProviderId].model_defaults = normalizeModelDefaults(defaults);
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    this.#commit(userConfig);
     return { provider: ownerProviderId, modelId, thinkingLevel: level };
   }
 
-  /**
-   * 向某 provider 的 models 列表添加一个模型，立即持久化
-   * 不会添加重复项（按 id 判断）
-   * @param {string} providerId
-   * @param {string | { id: string, name?: string, context?: number, maxOutput?: number }} model
-   */
-export function addModel(this: any, providerId, model) {
-    const userConfig = this._loadAddedModels();
+  addModel(providerId: string, model: any) {
+    const userConfig = this.#ports.loadUserConfig();
     if (!userConfig[providerId]) userConfig[providerId] = {};
-    if (!Array.isArray(userConfig[providerId].models)) {
-      userConfig[providerId].models = [];
-    }
+    if (!Array.isArray(userConfig[providerId].models)) userConfig[providerId].models = [];
 
-    const newId = typeof model === "object" ? model.id : model;
+    const newId = typeof model === 'object' ? model.id : model;
     const exists = userConfig[providerId].models.some(
-      (m) => (typeof m === "object" ? m.id : m) === newId,
+      item => (typeof item === 'object' ? item.id : item) === newId,
     );
     if (exists) return;
 
     const nextModels = [...userConfig[providerId].models, model];
     validateProviderModels(providerId, nextModels, { baseUrl: userConfig[providerId].base_url });
     userConfig[providerId].models = nextModels;
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    this.#commit(userConfig);
   }
 
-  /**
-   * 从某 provider 的 models 列表移除一个模型（按 id 匹配），立即持久化
-   * @param {string} providerId
-   * @param {string} modelId
-   */
-export function removeModel(this: any, providerId, modelId) {
-    const userConfig = this._loadAddedModels();
-    const uc = userConfig[providerId];
-    if (!uc?.models || !Array.isArray(uc.models)) return;
-
-    uc.models = uc.models.filter(
-      (m) => (typeof m === "object" ? m.id : m) !== modelId,
+  removeModel(providerId: string, modelId: string) {
+    const userConfig = this.#ports.loadUserConfig();
+    const provider = userConfig[providerId];
+    if (!Array.isArray(provider?.models)) return;
+    provider.models = provider.models.filter(
+      item => (typeof item === 'object' ? item.id : item) !== modelId,
     );
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    this.#commit(userConfig);
   }
 
-  /**
-   * 更新某 provider 的模型条目（按 id 查找并替换），立即持久化
-   * 裸字符串条目会被升级为对象
-   * @param {string} providerId
-   * @param {string} modelId
-   * @param {{ name?: string, context?: number, maxOutput?: number, image?: boolean, video?: boolean, reasoning?: boolean, defaultThinkingLevel?: string, compat?: object, visionCapabilities?: object }} meta
-   */
-export function updateModelEntry(this: any, providerId, modelId, meta) {
-    const userConfig = this._loadAddedModels();
+  updateModelEntry(providerId: string, modelId: string, meta: any) {
+    const userConfig = this.#ports.loadUserConfig();
     if (!userConfig[providerId]) userConfig[providerId] = {};
-    if (!Array.isArray(userConfig[providerId].models)) {
-      userConfig[providerId].models = [];
-    }
-    const uc = userConfig[providerId];
-
-    // 兼容前端仍可能发来 vision 字段（过渡期）：转写为 image
-    if (meta && typeof meta === "object" && meta.vision !== undefined && meta.image === undefined) {
-      meta = { ...meta, image: meta.vision };
-    }
-
-    // 白名单：只允许模型能力字段（image 是标准名，vision 为旧名不写入）
-    const ALLOWED = ["name", "context", "maxOutput", "image", "video", "reasoning", "type", "defaultThinkingLevel"];
+    if (!Array.isArray(userConfig[providerId].models)) userConfig[providerId].models = [];
+    const provider = userConfig[providerId];
+    const normalizedMeta = meta && typeof meta === 'object'
+      && meta.vision !== undefined && meta.image === undefined
+      ? { ...meta, image: meta.vision }
+      : meta;
+    const allowed = [
+      'name', 'context', 'maxOutput', 'image', 'video', 'reasoning', 'type',
+      'defaultThinkingLevel',
+    ];
     const safe: any = {};
-    for (const key of ALLOWED) {
-      if (meta[key] !== undefined) safe[key] = meta[key];
+    for (const key of allowed) {
+      if (normalizedMeta[key] !== undefined) safe[key] = normalizedMeta[key];
     }
-    const compat = normalizeModelProtocolCompat(meta?.compat);
+    const compat = normalizeModelProtocolCompat(normalizedMeta?.compat);
     if (compat) safe.compat = compat;
-    const visionCapabilities = normalizeVisionCapabilities(meta?.visionCapabilities);
+    const visionCapabilities = normalizeVisionCapabilities(normalizedMeta?.visionCapabilities);
     if (visionCapabilities) safe.visionCapabilities = visionCapabilities;
 
     let found = false;
-    const nextModels = uc.models.map((m) => {
-      const mid = typeof m === "object" ? m.id : m;
-      if (mid !== modelId) return m;
+    const nextModels = provider.models.map((item) => {
+      const id = typeof item === 'object' ? item.id : item;
+      if (id !== modelId) return item;
       found = true;
-      const base = typeof m === "object" ? m : { id: mid };
-      // 删除旧字段 vision，避免残留
+      const base = typeof item === 'object' ? item : { id };
       if (base.vision !== undefined) {
-        const { vision: _vision, ...cleaned } = base;
+        const cleaned = { ...base };
+        delete cleaned.vision;
         return mergeModelMetadata(cleaned, safe);
       }
       return mergeModelMetadata(base, safe);
     });
+    if (!found) nextModels.push({ id: modelId, ...safe });
 
-    // upsert：模型不在列表中时自动添加
-    if (!found) {
-      nextModels.push({ id: modelId, ...safe });
-    }
-
-    validateProviderModels(providerId, nextModels, { baseUrl: uc.base_url });
-    uc.models = nextModels;
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    validateProviderModels(providerId, nextModels, { baseUrl: provider.base_url });
+    provider.models = nextModels;
+    this.#commit(userConfig);
   }
 
-export function _ensureMediaConfig(this: any, userConfig, providerId, capability) {
+  ensureMediaConfig(userConfig: Record<string, any>, providerId: string, capability: string) {
     if (!userConfig[providerId]) userConfig[providerId] = {};
     const provider = userConfig[providerId];
     if (!isPlainObject(provider.media)) provider.media = {};
@@ -197,43 +156,54 @@ export function _ensureMediaConfig(this: any, userConfig, providerId, capability
     return provider.media[mediaKey];
   }
 
-export function _mediaModelFallback(this: any, providerId, capability, modelId) {
-    const entry = this.get(providerId);
+  mediaModelFallback(providerId: string, capability: string, modelId: string) {
+    const entry = this.#ports.getEntry(providerId);
     const key = capabilityKey(capability);
     const declared = entry?.capabilities?.media?.[key]?.models || [];
-    return declared.find((model) => model.id === modelId)
-      || { protocolId: inferMediaProtocolId(providerId, capability, modelId, providerProtocolContext(entry)) || entry?.runtime?.protocolId };
+    return declared.find(model => model.id === modelId) || {
+      protocolId: inferMediaProtocolId(
+        providerId,
+        capability,
+        modelId,
+        providerProtocolContext(entry),
+      ) || entry?.runtime?.protocolId,
+    };
   }
 
-export function addMediaModel(this: any, providerId, capability, model) {
-    const userConfig = this._loadAddedModels();
+  addMediaModel(providerId: string, capability: string, model: any) {
+    const userConfig = this.#ports.loadUserConfig();
     const modelId = getModelId(model);
-    if (!modelId) throw new Error("media model id is required");
-    const mediaConfig = this._ensureMediaConfig(userConfig, providerId, capability);
-    const exists = mediaConfig.models.some((item) => getModelId(item) === modelId);
-    if (exists) return;
+    if (!modelId) throw new Error('media model id is required');
+    const mediaConfig = this.ensureMediaConfig(userConfig, providerId, capability);
+    if (mediaConfig.models.some(item => getModelId(item) === modelId)) return;
 
-    const fallback = this._mediaModelFallback(providerId, capability, modelId);
-    const normalized = normalizeMediaModel(model, fallback);
+    const normalized = normalizeMediaModel(
+      model,
+      this.mediaModelFallback(providerId, capability, modelId),
+    );
     if (!normalized?.protocolId) {
       throw new Error(`Media model "${providerId}/${modelId}" missing protocolId`);
     }
     mediaConfig.models = [...mediaConfig.models, normalized];
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    this.#commit(userConfig);
   }
 
-export function updateMediaModelEntry(this: any, providerId, capability, modelId, patch) {
-    if (!modelId) throw new Error("media model id is required");
-    const userConfig = this._loadAddedModels();
-    const mediaConfig = this._ensureMediaConfig(userConfig, providerId, capability);
-    const fallback = this._mediaModelFallback(providerId, capability, modelId);
+  updateMediaModelEntry(
+    providerId: string,
+    capability: string,
+    modelId: string,
+    patch: any,
+  ) {
+    if (!modelId) throw new Error('media model id is required');
+    const userConfig = this.#ports.loadUserConfig();
+    const mediaConfig = this.ensureMediaConfig(userConfig, providerId, capability);
+    const fallback = this.mediaModelFallback(providerId, capability, modelId);
     const safePatch = omitUndefined(patch);
     let found = false;
     mediaConfig.models = mediaConfig.models.map((item) => {
       if (getModelId(item) !== modelId) return item;
       found = true;
-      const base = typeof item === "object" && item !== null ? item : { id: modelId };
+      const base = typeof item === 'object' && item !== null ? item : { id: modelId };
       const normalized = normalizeMediaModel({ ...base, ...safePatch, id: modelId }, fallback);
       if (!normalized?.protocolId) {
         throw new Error(`Media model "${providerId}/${modelId}" missing protocolId`);
@@ -247,91 +217,85 @@ export function updateMediaModelEntry(this: any, providerId, capability, modelId
       }
       mediaConfig.models.push(normalized);
     }
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    this.#commit(userConfig);
   }
 
-export function removeMediaModel(this: any, providerId, capability, modelId) {
-    const userConfig = this._loadAddedModels();
-    const provider = userConfig[providerId];
+  removeMediaModel(providerId: string, capability: string, modelId: string) {
+    const userConfig = this.#ports.loadUserConfig();
     const mediaKey = mediaUserConfigKey(capability);
-    const mediaConfig = provider?.media?.[mediaKey];
+    const mediaConfig = userConfig[providerId]?.media?.[mediaKey];
     if (!Array.isArray(mediaConfig?.models)) return;
-    mediaConfig.models = mediaConfig.models.filter((item) => getModelId(item) !== modelId);
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    mediaConfig.models = mediaConfig.models.filter(item => getModelId(item) !== modelId);
+    this.#commit(userConfig);
   }
 
-  /**
-   * 创建或更新一个 provider 条目（合并写入 added-models.yaml）
-   * @param {string} providerId
-   * @param {Record<string, any>} data - 要写入的字段（api_key, base_url, api, models 等）
-   */
-export function saveProvider(this: any, providerId, data) {
-    const userConfig = this._loadAddedModels();
+  saveProvider(providerId: string, data: any) {
+    const userConfig = this.#ports.loadUserConfig();
     const { seed_default_models: seedDefaultModels, ...providerData } = data || {};
-    if (Object.prototype.hasOwnProperty.call(providerData, "headers")) {
+    if (Object.prototype.hasOwnProperty.call(providerData, 'headers')) {
       providerData.headers = normalizeProviderHeaders(providerData.headers);
     }
     const nextProvider = { ...(userConfig[providerId] || {}), ...providerData };
-
     if (seedDefaultModels && (!Array.isArray(nextProvider.models) || nextProvider.models.length === 0)) {
-      const defaults = this.getDefaultModels(providerId);
+      const defaults = this.#ports.getDefaultModels(providerId);
       if (defaults.length > 0) nextProvider.models = [...defaults];
     }
 
     validateProviderModels(providerId, nextProvider.models, { baseUrl: nextProvider.base_url });
     userConfig[providerId] = nextProvider;
-    const existing = safeReadYAMLSync(path.join(this._hanakoHome, "added-models.yaml"), {}, YAML) || {};
-    const deletedProviders = normalizeDeletedProviders(existing[DELETED_PROVIDERS_KEY])
-      .filter((id) => id !== providerId);
-    this._saveAddedModels(userConfig, { deletedProviders });
-    this._entries.clear();
+    const deletedProviders = this.#ports.getDeletedProviderIds().filter(id => id !== providerId);
+    this.#commit(userConfig, { deletedProviders });
   }
 
-  /**
-   * 删除一个 provider（remove 的显式别名）
-   * @param {string} providerId
-   */
-export function removeProvider(this: any, providerId) {
-    this.remove(providerId);
+  removeProvider(providerId: string) {
+    return this.#ports.removeProvider(providerId);
   }
 
-  /**
-   * Get models of a specific type for a provider.
-   * Type resolution: model entry type field → known-models.json type → default "chat"
-   * @param {string} providerId
-   * @param {string} type - "chat" | "image" | ...
-   * @returns {{ id: string, name?: string, type: string }[]}
-   */
-export function getModelsByType(this: any, providerId, type) {
-    const raw = this._loadAddedModels();
-    const models = raw[providerId]?.models || [];
-    const results = [];
-    for (const m of models) {
-      const isObj = typeof m === "object" && m !== null;
-      const id = isObj ? m.id : m;
+  getModelsByType(providerId: string, type: string) {
+    const models = this.#ports.loadUserConfig()[providerId]?.models || [];
+    const results: any[] = [];
+    for (const model of models) {
+      const isObject = typeof model === 'object' && model !== null;
+      const id = isObject ? model.id : model;
       if (!id) continue;
       const known = lookupKnown(providerId, id);
-      const resolvedType = (isObj && m.type) || known?.type || "chat";
+      const resolvedType = (isObject && model.type) || known?.type || 'chat';
       if (resolvedType !== type) continue;
-      results.push({ id, name: (isObj && m.name) || known?.name || id, type: resolvedType });
+      results.push({
+        id,
+        name: (isObject && model.name) || known?.name || id,
+        type: resolvedType,
+      });
     }
     return results;
   }
 
-  /**
-   * Get all models of a specific type across all providers.
-   * @param {string} type
-   * @returns {{ provider: string, id: string, name?: string, type: string }[]}
-   */
-export function getAllModelsByType(this: any, type) {
-    const raw = this._loadAddedModels();
-    const results = [];
-    for (const providerId of Object.keys(raw)) {
-      for (const entry of this.getModelsByType(providerId, type)) {
+  getAllModelsByType(type: string) {
+    const userConfig = this.#ports.loadUserConfig();
+    const results: any[] = [];
+    for (const providerId of Object.keys(userConfig)) {
+      for (const entry of this.#modelsByType(userConfig, providerId, type)) {
         results.push({ ...entry, provider: providerId });
       }
     }
     return results;
   }
+
+  #modelsByType(userConfig: Record<string, any>, providerId: string, type: string) {
+    const models = userConfig[providerId]?.models || [];
+    return models.flatMap((model) => {
+      const isObject = typeof model === 'object' && model !== null;
+      const id = isObject ? model.id : model;
+      if (!id) return [];
+      const known = lookupKnown(providerId, id);
+      const resolvedType = (isObject && model.type) || known?.type || 'chat';
+      if (resolvedType !== type) return [];
+      return [{ id, name: (isObject && model.name) || known?.name || id, type: resolvedType }];
+    });
+  }
+
+  #commit(userConfig: Record<string, any>, meta?: any) {
+    this.#ports.saveUserConfig(userConfig, meta);
+    this.#ports.invalidateEntries();
+  }
+}

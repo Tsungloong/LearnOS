@@ -500,10 +500,7 @@ export function migrateMiniMaxTokenPlanAnthropicEndpoint(ctx) {
   });
   atomicWriteSync(ymlPath, yamlStr);
 
-  if (ctx.providerRegistry) {
-    ctx.providerRegistry._addedModelsCache = null;
-    ctx.providerRegistry._addedModelsMtime = 0;
-  }
+  ctx.providerRegistry?.invalidateUserConfigCache?.();
 
   log?.("[migrations] #35: MiniMax Token Plan endpoint migrated (patched=1)");
 }

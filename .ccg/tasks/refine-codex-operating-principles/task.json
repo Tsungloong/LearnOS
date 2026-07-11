@@ -1,0 +1,18 @@
+{
+  "id": "refine-codex-operating-principles",
+  "title": "把直接行动、最简方案、证据化汇报、最少暂停与结果优先融入 CCG 工作流",
+  "status": "completed",
+  "complexity": "M",
+  "risk": "low",
+  "domain": "tooling",
+  "currentPhase": "completed",
+  "workflowState": "completed",
+  "nextAction": "工作流原则已生效；保持 learnos-auditable-learning-loop 当前 gate，等待新的精确 go",
+  "createdAt": "2026-07-11T15:50:00+08:00",
+  "updatedAt": "2026-07-11T15:52:00+08:00",
+  "branch": "feat/p2-dynamic-teaching-workflow",
+  "completedAt": "2026-07-11T15:52:00+08:00",
+  "archiveStatus": "deferred",
+  "archiveReason": "共享工作树包含其他进行中改动；不为本次工作流配置强行建立提交边界",
+  "parentTask": "learnos-auditable-learning-loop"
+}

@@ -835,6 +835,48 @@ describe("MCP runtime OAuth token refresh", () => {
 });
 
 describe("MCP runtime OAuth persistence", () => {
+  function oauthFlowFetch(tokenBody) {
+    return vi.fn(async (url, init) => {
+      const href = String(url);
+      if (href === "https://mcp.example.com/mcp") {
+        return new Response("auth required", {
+          status: 401,
+          headers: {
+            "WWW-Authenticate": 'Bearer resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource"',
+          },
+        });
+      }
+      if (href === "https://mcp.example.com/.well-known/oauth-protected-resource") {
+        return new Response(JSON.stringify({ authorization_servers: ["https://auth.example.com"] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (href === "https://auth.example.com/.well-known/oauth-authorization-server") {
+        return new Response(JSON.stringify({
+          authorization_endpoint: "https://auth.example.com/authorize",
+          token_endpoint: "https://auth.example.com/token",
+          registration_endpoint: "https://auth.example.com/register",
+          scopes_supported: ["files:read", "offline_access"],
+        }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (href === "https://auth.example.com/register") {
+        expect(init.method).toBe("POST");
+        return new Response(JSON.stringify({ client_id: "dcr-client", client_secret: "dcr-secret" }), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (href === "https://auth.example.com/token") {
+        return new Response(JSON.stringify(tokenBody), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      throw new Error(`unexpected OAuth request: ${href}`);
+    });
+  }
+
   it("persists DCR client id, secret, and source when completing OAuth", async () => {
     let current = {
       enabled: true,
@@ -851,31 +893,18 @@ describe("MCP runtime OAuth persistence", () => {
       log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
     });
 
-    // Seed a pending OAuth session as if DCR had produced these products.
-    runtime.oauthSessions.set("state-1", {
-      status: "pending",
-      state: "state-1",
-      connectorId: "notion",
-      connectorUrl: "https://mcp.example.com/mcp",
-      clientId: "dcr-client",
-      clientSecret: "dcr-secret",
-      clientIdSource: "dcr",
-      redirectUri: "http://127.0.0.1:3210/api/plugins/mcp/oauth/callback",
-      codeVerifier: "verifier-1",
-      tokenEndpoint: "https://auth.example.com/token",
-      scope: "files:read offline_access",
-      resource: "https://mcp.example.com/mcp",
-    });
-
-    // Stub the token exchange via fetchImpl by pointing the runtime's fetch at a fake.
-    runtime.fetchImpl = vi.fn(async () => new Response(JSON.stringify({
+    runtime.fetchImpl = oauthFlowFetch({
       access_token: "access-1",
       refresh_token: "refresh-1",
       expires_in: 3600,
       token_type: "Bearer",
-    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    });
+    const { sessionId } = await runtime.startOAuth(
+      "notion",
+      "http://127.0.0.1:3210/api/plugins/mcp/oauth/callback",
+    );
 
-    await runtime.completeOAuth({ state: "state-1", code: "code-1" } as any);
+    await runtime.completeOAuth({ state: sessionId, code: "code-1" } as any);
 
     const saved = current.connectors[0] as any;
     expect(saved.oauthClientId).toBe("dcr-client");
@@ -910,31 +939,21 @@ describe("MCP runtime OAuth persistence", () => {
       log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
     });
 
-    runtime.oauthSessions.set("state-1", {
-      status: "pending",
-      state: "state-1",
-      connectorId: "notion",
-      connectorUrl: "https://mcp.example.com/mcp",
-      clientId: "dcr-client",
-      clientSecret: "dcr-secret",
-      clientIdSource: "dcr",
-      redirectUri: "http://127.0.0.1:3210/api/plugins/mcp/oauth/callback",
-      codeVerifier: "verifier-1",
-      tokenEndpoint: "https://auth.example.com/token",
-      scope: "files:read offline_access",
-      resource: "https://mcp.example.com/mcp",
-    });
-    runtime.fetchImpl = vi.fn(async () => new Response(JSON.stringify({
+    runtime.fetchImpl = oauthFlowFetch({
       access_token: "access-1",
       refresh_token: "refresh-1",
       expires_in: 3600,
       token_type: "Bearer",
-    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    });
+    const { sessionId } = await runtime.startOAuth(
+      "notion",
+      "http://127.0.0.1:3210/api/plugins/mcp/oauth/callback",
+    );
 
-    await expect(runtime.completeOAuth({ state: "state-1", code: "code-1" } as any))
+    await expect(runtime.completeOAuth({ state: sessionId, code: "code-1" } as any))
       .rejects
       .toThrow("OAuth token was not persisted");
-    expect(runtime.getOAuthStatus("state-1")).toMatchObject({
+    expect(runtime.getOAuthStatus(sessionId)).toMatchObject({
       status: "error",
       error: expect.stringContaining("OAuth token was not persisted"),
     });

@@ -34,7 +34,7 @@ describe("server transport ownership", () => {
   });
 
   it("reports PORT_IN_USE with host, port, network mode, and recovery suggestions", () => {
-    const source = fs.readFileSync(path.join(root, "server", "index.ts"), "utf-8");
+    const source = fs.readFileSync(path.join(root, "server", "startup", "listen.ts"), "utf-8");
 
     expect(source).toContain("code: \"PORT_IN_USE\"");
     expect(source).toContain("networkMode");
@@ -50,7 +50,7 @@ describe("server transport ownership", () => {
   });
 
   it("reports LISTEN_PERMISSION_DENIED for EACCES listen failures", () => {
-    const source = fs.readFileSync(path.join(root, "server", "index.ts"), "utf-8");
+    const source = fs.readFileSync(path.join(root, "server", "startup", "listen.ts"), "utf-8");
 
     expect(source).toContain("code: \"LISTEN_PERMISSION_DENIED\"");
     expect(source).toContain("isListenPermissionError");

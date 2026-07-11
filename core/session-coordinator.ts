@@ -10,7 +10,8 @@ import * as sessionCreation from "./session-coordinator/creation.ts";
 import * as sessionWorkspace from "./session-coordinator/workspace.ts";
 import * as sessionInteraction from "./session-coordinator/interaction.ts";
 import * as modelCompaction from "./session-coordinator/model-compaction.ts";
-import * as sessionPermissions from "./session-coordinator/permissions.ts";
+import { SessionPermissionControlService } from "./session-coordinator/permissions.ts";
+import { SessionThinkingLevelService } from "./session-coordinator/thinking-level-control.ts";
 import * as sessionRuntime from "./session-coordinator/runtime.ts";
 import * as sessionLoading from "./session-coordinator/loading.ts";
 import * as sessionListing from "./session-coordinator/listing.ts";
@@ -31,8 +32,8 @@ export class SessionCoordinator {
   declare _titlesCache: Map<string, any>;
   declare _metaCache: Map<string, any>;
   declare _sessionListProjectionCache: SessionListProjectionCache;
-  declare _pendingPermissionMode: any;
-  declare _runtimePermissionModeDefault: any;
+  private readonly permissionControl: SessionPermissionControlService;
+  private readonly thinkingLevelControl: SessionThinkingLevelService;
   declare _metaWriteQueue: Promise<any>;
   declare _prePromptAbortControllers: Map<string, AbortController>;
   declare _turnContextBySession: Map<string, any>;
@@ -73,12 +74,28 @@ export class SessionCoordinator {
     this._titlesCache = new Map(); // sessionDir → { titles, ts }
     this._metaCache = new Map();   // metaPath → { data, ts }
     this._sessionListProjectionCache = deps.sessionListProjectionCache || new SessionListProjectionCache();
-    this._pendingPermissionMode = null;
-    this._runtimePermissionModeDefault = null;
     this._metaWriteQueue = Promise.resolve();
     this._prePromptAbortControllers = new Map();
     this._turnContextBySession = new Map();
     this._nextTurnContextBySession = new Map();
+    this.permissionControl = new SessionPermissionControlService({
+      getCurrentSessionPath: () => this.currentSessionPath,
+      getLiveEntry: (sessionPath) => this._sessions.get(sessionPath),
+      getHibernatedEntry: (sessionPath) => this._hibernatedSessionMeta.get(sessionPath),
+      getPreferences: () => this._d.getPrefs?.(),
+      writeSessionMeta: (sessionPath, partial) => this.writeSessionMeta(sessionPath, partial),
+      emitEvent: (event, sessionPath) => this._d.emitEvent(event, sessionPath),
+      emitDevLog: (message, level) => this._d.emitDevLog(message, level),
+    });
+    this.thinkingLevelControl = new SessionThinkingLevelService({
+      getCurrentSessionPath: () => this.currentSessionPath,
+      getLiveEntry: (sessionPath) => this._sessions.get(sessionPath),
+      getHibernatedEntry: (sessionPath) => this._hibernatedSessionMeta.get(sessionPath),
+      getDefaultThinkingLevel: () => this.getDefaultThinkingLevel(),
+      getModels: () => this._d.getModels(),
+      writeSessionMeta: (sessionPath, partial) => this.writeSessionMeta(sessionPath, partial),
+      emitMetadataUpdated: (sessionPath, metadata) => this._emitSessionMetadataUpdated(sessionPath, metadata),
+    });
   }
 
   static _TITLES_TTL = 60_000; // 60 秒
@@ -274,61 +291,68 @@ export class SessionCoordinator {
     return modelCompaction._hardTruncate.apply(this, arguments as any);
   }
   getPlanMode(){
-    return sessionPermissions.getPlanMode.apply(this, arguments as any);
+    return this.permissionControl.getPlanMode();
   }
   _readStoredPermissionModeDefault(){
-    return sessionPermissions._readStoredPermissionModeDefault.apply(this, arguments as any);
+    return this.permissionControl.readStoredDefault();
   }
   _getDefaultPermissionMode(){
-    return sessionPermissions._getDefaultPermissionMode.apply(this, arguments as any);
+    return this.permissionControl.getDefaultMode();
   }
   _setDefaultPermissionMode(mode: any, { persist = true }: any = {}){
-    return sessionPermissions._setDefaultPermissionMode.apply(this, arguments as any);
+    return this.permissionControl.setDefaultMode(mode, { persist });
   }
   getPermissionModeDefault(){
-    return sessionPermissions.getPermissionModeDefault.apply(this, arguments as any);
+    return this.permissionControl.getDefaultMode();
   }
   getPermissionMode(sessionPath = this.currentSessionPath){
-    return sessionPermissions.getPermissionMode.apply(this, arguments as any);
+    return this.permissionControl.getPermissionMode(sessionPath);
   }
   getSessionThinkingLevel(sessionPath = this.currentSessionPath){
-    return sessionPermissions.getSessionThinkingLevel.apply(this, arguments as any);
+    return this.thinkingLevelControl.getSessionThinkingLevel(sessionPath);
   }
   async setSessionThinkingLevel(sessionPath: any, level: any){
-    return sessionPermissions.setSessionThinkingLevel.apply(this, arguments as any);
+    return this.thinkingLevelControl.setSessionThinkingLevel(sessionPath, level);
   }
   getAccessMode(sessionPath = this.currentSessionPath){
-    return sessionPermissions.getAccessMode.apply(this, arguments as any);
+    return this.permissionControl.getAccessMode(sessionPath);
   }
   setPendingAccessMode(mode: any){
-    return sessionPermissions.setPendingAccessMode.apply(this, arguments as any);
+    return this.permissionControl.setPendingPermissionMode(mode);
   }
   setPendingPermissionMode(mode: any){
-    return sessionPermissions.setPendingPermissionMode.apply(this, arguments as any);
+    return this.permissionControl.setPendingPermissionMode(mode);
   }
-  _applyPermissionModeToEntry(sessionPath: any, entry: any, nextMode: any){
-    return sessionPermissions._applyPermissionModeToEntry.apply(this, arguments as any);
+  _capturePendingPermissionMode(){
+    return this.permissionControl.capturePendingMode();
+  }
+  _replacePendingPermissionMode(mode: any){
+    return this.permissionControl.replacePendingMode(mode);
+  }
+  _resolveInitialPermissionMode(options: any = {}){
+    return this.permissionControl.resolveInitialMode(options);
   }
   setCurrentSessionPermissionMode(mode: any){
-    return sessionPermissions.setCurrentSessionPermissionMode.apply(this, arguments as any);
+    return this.permissionControl.setCurrentSessionPermissionMode(mode);
   }
   setSessionPermissionMode(sessionPath: any, mode: any, _options: any = {}){
-    return sessionPermissions.setSessionPermissionMode.apply(this, arguments as any);
+    return this.permissionControl.setSessionPermissionMode(sessionPath, mode);
   }
   setPermissionMode(mode: any){
-    return sessionPermissions.setPermissionMode.apply(this, arguments as any);
+    return this.permissionControl.setPermissionMode(mode);
   }
   setAccessMode(mode: any){
-    return sessionPermissions.setAccessMode.apply(this, arguments as any);
+    return this.permissionControl.setPermissionMode(mode);
   }
   setPlanMode(enabled: any){
-    return sessionPermissions.setPlanMode.apply(this, arguments as any);
-  }
-  _emitPermissionModeChanged(mode: any, sessionPath: any){
-    return sessionPermissions._emitPermissionModeChanged.apply(this, arguments as any);
+    return this.permissionControl.setPlanMode(enabled);
   }
   _emitSessionMetadataUpdated(sessionPath: any, metadata: any){
-    return sessionPermissions._emitSessionMetadataUpdated.apply(this, arguments as any);
+    if (!sessionPath || !metadata || typeof metadata !== "object") return;
+    this._d.emitEvent({
+      type: "session_metadata_updated",
+      metadata: { ...metadata },
+    }, sessionPath);
   }
   getCurrentSessionModelRef(){
     return sessionRuntime.getCurrentSessionModelRef.apply(this, arguments as any);

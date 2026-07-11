@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "project": "LearnOS",
+  "mode": "codex-led-evidence-gated",
+  "authority": {
+    "currentUserDirectiveOverridesLegacyRecords": true,
+    "legacyConflictResolution": "A new exact-go gate replaces any prior rule that allowed unattended stage advancement."
+  },
+  "operatingPrinciples": {
+    "actionPolicy": "act_directly_when_context_is_sufficient",
+    "decisionPolicy": "give_one_recommended_course_with_reason_instead_of_an_option_menu",
+    "solutionPolicy": "use_the_simplest_solution_that_fully_solves_the_current_problem",
+    "scopePolicy": "no_unrelated_features_refactors_abstractions_or_speculative_future_design",
+    "reportingPolicy": "verify_each_claim_against_current_task_results_and_mark_failures_or_unverified_items",
+    "pausePolicy": [
+      "destructive_or_irreversible_action",
+      "material_scope_change",
+      "information_only_the_user_can_provide",
+      "required_user_go_gate"
+    ],
+    "communicationPolicy": "outcome_first_then_supporting_detail"
+  },
+  "roles": {
+    "codex": {
+      "owns": [
+        "causal analysis",
+        "implementation decisions",
+        "coding",
+        "minimum directly relevant automated tests",
+        "code review",
+        "CCG records",
+        "reproducible live-UI evidence preparation"
+      ]
+    },
+    "claudeFable5": {
+      "owns": [
+        "long-horizon strategy",
+        "creative direction",
+        "frontend design principles",
+        "frontend-director criticism",
+        "vision review"
+      ],
+      "forbidden": [
+        "concrete implementation plans",
+        "file edits",
+        "coding",
+        "running tests",
+        "implementation acceptance",
+        "stage pass claims"
+      ]
+    }
+  },
+  "externalModels": {
+    "antigravity": {
+      "enabled": false,
+      "onFailure": "do_not_retry_or_block"
+    },
+    "claudeFable5": {
+      "enabled": true,
+      "contextPolicy": "project_iteration_material_only",
+      "exclude": [
+        "secrets",
+        "tokens",
+        "credentials",
+        "personal data",
+        "unrelated workspace content"
+      ]
+    }
+  },
+  "execution": {
+    "strategy": "minimum_real_demo_first",
+    "tests": "minimum_directly_relevant_set",
+    "uiPrimaryGate": "real_page_screenshot_review",
+    "finalReviewArchiveCommit": "only_after_overall_objective_is_complete"
+  },
+  "realUserWalkthrough": {
+    "trigger": "a URL or live product flow is requested for first-time-user evaluation",
+    "observationMethod": "browser_or_computer_control_with_real_click_type_wait_navigation_and_screenshots",
+    "sourceCodeBeforeObservation": "forbidden_as_a_substitute_for_user_visible_evidence",
+    "sourceCodeAfterReproduction": "allowed_for_root_cause_diagnosis_and_repair",
+    "requiredEnvironmentFields": [
+      "url",
+      "viewport",
+      "browser_or_session_state",
+      "test_data_assumptions",
+      "environment_kind"
+    ],
+    "requiredChecks": [
+      "slow_loading",
+      "visible_errors",
+      "unclear_copy",
+      "missing_or_hard_to_find_controls",
+      "ambiguous_current_state",
+      "data_loss_after_back_navigation_or_reload"
+    ],
+    "reportOrder": "severity_descending",
+    "requiredFindingFields": [
+      "severity",
+      "reproduction_steps",
+      "observed_evidence",
+      "evidence_backed_root_cause",
+      "recommended_fix"
+    ],
+    "repairPolicy": "after_exact_go_fix_only_the_highest_severity_first_root_cause_supported_by_evidence",
+    "regressionPolicy": "rerun_the_complete_affected_flow_with_real_interactions_and_screenshots",
+    "externalSideEffectPolicy": "require_explicit_authorization_for_real_charges_irreversible_messages_or_production_data_changes"
+  },
+  "gate": {
+    "advanceToken": "go",
+    "trimWhitespace": true,
+    "caseSensitive": true,
+    "singleUse": true,
+    "mustBeNewerThanGate": true,
+    "defaultFailClosed": true,
+    "waitingState": "waiting_for_user_go",
+    "missingEvidenceState": "blocked_on_evidence",
+    "failureRepairRule": "fix_only_first_root_cause_supported_by_preserved_evidence",
+    "nonUiEvidenceKind": "non_ui_configuration"
+  },
+  "stateMachine": {
+    "states": [
+      "analysis",
+      "planning",
+      "implementation",
+      "verification",
+      "blocked_on_evidence",
+      "waiting_for_user_go",
+      "final_review",
+      "completed"
+    ],
+    "transitions": {
+      "analysis": ["planning", "implementation"],
+      "planning": ["implementation"],
+      "implementation": ["verification"],
+      "verification": ["blocked_on_evidence", "waiting_for_user_go", "final_review"],
+      "blocked_on_evidence": ["waiting_for_user_go"],
+      "waiting_for_user_go": ["implementation", "final_review"],
+      "final_review": ["completed"]
+    }
+  },
+  "requiredGateFields": [
+    "stageId",
+    "stageObjective",
+    "evidenceKind",
+    "evidenceRefs",
+    "firstRelevantConsoleError",
+    "evidenceVerdict",
+    "allowedNext",
+    "createdAt",
+    "goAuthorization"
+  ]
+}

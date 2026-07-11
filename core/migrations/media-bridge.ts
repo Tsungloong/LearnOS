@@ -87,10 +87,7 @@ export function migrateGeminiOpenAICompatToNative(ctx) {
     const tmp = ymlPath + ".tmp";
     fs.writeFileSync(tmp, yamlStr, "utf-8");
     fs.renameSync(tmp, ymlPath);
-    if (ctx.providerRegistry) {
-      ctx.providerRegistry._addedModelsCache = null;
-      ctx.providerRegistry._addedModelsMtime = 0;
-    }
+    ctx.providerRegistry?.invalidateUserConfigCache?.();
   }
 
   log?.(`[migrations] #14: Gemini OpenAI compatibility configs migrated to native API (${patched})`);

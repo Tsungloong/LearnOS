@@ -333,13 +333,14 @@ describe("session-coordinator tool snapshot (createSession)", () => {
       cwd: tmpDir,
       memoryEnabled: true,
       visibleInSessionList: true,
+      permissionMode: "operate",
     });
 
     expect(detachedPath).toBe(detachedSessionPath);
     expect(coord.currentSessionPath).toBe(focusedPath);
     expect(coord.session.sessionManager.getSessionFile()).toBe(focusedPath);
     expect(coord._sessions.get(detachedPath)?.visibleInSessionList).toBe(true);
-    expect(coord.getPermissionMode(detachedPath)).toBe("ask");
+    expect(coord.getPermissionMode(detachedPath)).toBe("operate");
   });
 
   it("persists the resolved thinking level as session-owned state when creating a session", async () => {

@@ -5,7 +5,6 @@ import fsp from "fs/promises";
 import path from "path";
 import { SessionManager, estimateTokens } from "../../lib/pi-sdk/index.ts";
 import { appendCompactionResultToSession, createCachePreservingCompactionResult } from ".././session-compactor.ts";
-import { normalizeSessionPermissionMode } from ".././session-permission-mode.ts";
 import { normalizeSessionFolderScope } from "../../shared/workspace-scope.ts";
 import { log, SESSION_META_INDEX_MAX_BYTES, normalizeDeletedAgentTranscriptMessage, readSessionBranchMessages, normalizeSessionExperimentFlags, normalizeSessionWorkspaceMount } from "./helpers.ts";
 export function _refreshAgentAppearanceSummaryAfterCreate(this: any, agent: any, targetModel: any) {
@@ -41,10 +40,10 @@ export function _refreshAgentAppearanceSummaryAfterCreate(this: any, agent: any,
     const prevFocus = this._session;
     const prevCurrentSessionPath = this._currentSessionPath;
     const prevSessionStarted = this._sessionStarted;
-    const prevPendingPermissionMode = this._pendingPermissionMode;
+    const prevPendingPermissionMode = this._capturePendingPermissionMode();
 
     if (permissionMode !== null && permissionMode !== undefined) {
-      this._pendingPermissionMode = normalizeSessionPermissionMode(permissionMode);
+      this._replacePendingPermissionMode(permissionMode);
     }
 
     try {
@@ -66,7 +65,7 @@ export function _refreshAgentAppearanceSummaryAfterCreate(this: any, agent: any,
       this._session = prevFocus;
       this._currentSessionPath = prevCurrentSessionPath;
       this._sessionStarted = prevSessionStarted;
-      this._pendingPermissionMode = prevPendingPermissionMode;
+      this._replacePendingPermissionMode(prevPendingPermissionMode);
     }
   }
 

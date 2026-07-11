@@ -1,0 +1,55 @@
+{
+  "id": "learnos-auditable-learning-loop",
+  "title": "打通 LearnOS 可审计学习闭环并收敛真实可落地产品边界",
+  "status": "in_progress",
+  "complexity": "L+",
+  "risk": "medium",
+  "domain": "fullstack",
+  "currentPhase": "waiting_for_user_go",
+  "workflowState": "waiting_for_user_go",
+  "nextAction": "等待本定义闸门之后一条内容精确为 go 的新用户消息，再只实现确定性单题 attempt provenance 后端链",
+  "createdAt": "2026-07-11T14:18:27+08:00",
+  "updatedAt": "2026-07-11T16:29:04+08:00",
+  "branch": "feat/p2-dynamic-teaching-workflow",
+  "sourceAuditHead": "1a3484bb",
+  "handoffFrom": [
+    "minimum-validation-demo",
+    "人工产品与代码审计 2026-07-11"
+  ],
+  "blockedBy": [],
+  "archiveStatus": "not_ready",
+  "authorizationHistory": [
+    {
+      "gateId": "learning-truthfulness-activity-no-mastery-definition",
+      "consumedAt": "2026-07-11T16:13:01+08:00",
+      "message": "go",
+      "scope": "只实现非评估活动不得改变 mastery 的最小 UI 阶段并准备真实截图证据"
+    },
+    {
+      "gateId": "learning-truthfulness-activity-no-mastery",
+      "consumedAt": "2026-07-11T16:27:00+08:00",
+      "message": "go",
+      "scope": "关闭活动不得改变 mastery 阶段，并只定义 assessment 绑定真实 learnerAttempt 的下一个最小阶段"
+    }
+  ],
+  "gate": {
+    "status": "waiting",
+    "stageId": "assessment-attempt-provenance-exact-match",
+    "stageObjective": "对一个已持久化的确定性 practiceItem，服务端只根据真实 learnerResponse 创建 learnerAttempt 并计算 assessment；仅带调用方 score 的请求被拒绝且不产生任何状态写入",
+    "evidenceKind": "non_ui_configuration",
+    "evidenceRefs": [
+      ".ccg/tasks/learnos-auditable-learning-loop/stage-assessment-attempt-provenance-handoff.md",
+      ".ccg/tasks/learnos-auditable-learning-loop/requirements.md",
+      ".ccg/tasks/learnos-auditable-learning-loop/plan.md",
+      "plugins/education-core/routes/actions.ts",
+      "plugins/education-core/lib/assessment-engine.ts",
+      "plugins/education-core/tools/assess-learning.ts",
+      "tests/education-agent-loop.test.ts"
+    ],
+    "firstRelevantConsoleError": null,
+    "evidenceVerdict": "success",
+    "allowedNext": "只实现一个后端确定性 exact-match 题目的 practiceItem 持久化、learnerAttempt 提交、服务端评分和 assessment 绑定，并增加 raw score 零写入负向测试；不修改 UI、资源包、grounding 或课程",
+    "createdAt": "2026-07-11T16:29:04+08:00",
+    "goAuthorization": null
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "id": "update-codex-claude-workflow",
+  "title": "固化 Codex 主导、Claude/Fable 5 远景把关与截图 go 闸门工作流",
+  "status": "completed",
+  "complexity": "M",
+  "risk": "medium",
+  "domain": "tooling",
+  "currentPhase": "completed",
+  "workflowState": "completed",
+  "nextAction": "治理 bootstrap 已关闭；后续由 learnos-auditable-learning-loop 任务接管",
+  "createdAt": "2026-07-11T00:00:00+08:00",
+  "updatedAt": "2026-07-11T15:40:03+08:00",
+  "branch": "feat/p2-dynamic-teaching-workflow",
+  "archiveStatus": "deferred",
+  "archiveReason": "工作树混有其他进行中改动，当前没有安全的独立归档与提交边界",
+  "authorizationHistory": [
+    {
+      "gateId": "workflow-governance-bootstrap",
+      "consumedAt": "2026-07-11T15:37:27+08:00",
+      "message": "go",
+      "scope": "修复失败证据支持的第一个根因：Claude 本地冲突预授权"
+    }
+  ],
+  "gate": {
+    "status": "consumed",
+    "stageId": "workflow-governance-bootstrap-repair-1",
+    "stageObjective": "清除 Claude 本地配置中与只读顾问边界冲突的预授权，并保留可解析的最小权限配置",
+    "evidenceKind": "non_ui_configuration",
+    "evidenceRefs": [
+      ".ccg/tasks/update-codex-claude-workflow/stage-handoff.md",
+      ".claude/settings.local.json",
+      "CLAUDE.md"
+    ],
+    "firstRelevantConsoleError": null,
+    "evidenceVerdict": "success",
+    "allowedNext": "关闭治理 bootstrap，激活 learnos-auditable-learning-loop，并只定义单题可审计学习闭环的首个最小真实阶段",
+    "createdAt": "2026-07-11T15:38:20+08:00",
+    "goAuthorization": {
+      "consumedAt": "2026-07-11T15:40:03+08:00",
+      "message": "go",
+      "scope": "关闭治理 bootstrap、切换活动任务并只定义首个最小产品阶段"
+    }
+  }
+}

@@ -114,13 +114,14 @@ describe("server startup diagnostics contract", () => {
 
   it("keeps bridge platform dependencies out of the server readiness path", () => {
     const serverSource = fs.readFileSync(path.join(root, "server", "index.ts"), "utf-8");
+    const publishSource = fs.readFileSync(path.join(root, "server", "startup", "publish.ts"), "utf-8");
     const bridgeRouteSource = fs.readFileSync(path.join(root, "server", "routes", "bridge.ts"), "utf-8");
 
     expect(serverSource).not.toMatch(/^import\s+\{\s*BridgeManager\s*\}\s+from\s+["']\.\.\/lib\/bridge\/bridge-manager\.js["'];/m);
     expect(serverSource).toContain('await import("../lib/bridge/bridge-manager.ts")');
 
-    const readyWriteIndex = serverSource.indexOf("fs.writeFileSync(serverInfoPath");
-    const bridgeStartIndex = serverSource.indexOf("startBridgeManager({ autoStart: true })");
+    const readyWriteIndex = publishSource.indexOf("fs.writeFileSync(serverInfoPath");
+    const bridgeStartIndex = publishSource.indexOf("startBridgeManager({ autoStart: true })");
     expect(readyWriteIndex).toBeGreaterThan(-1);
     expect(bridgeStartIndex).toBeGreaterThan(-1);
     expect(readyWriteIndex).toBeLessThan(bridgeStartIndex);
@@ -142,9 +143,9 @@ describe("server startup diagnostics contract", () => {
 
   it("does not terminate standalone servers that desktop only attached to", () => {
     const mainSource = fs.readFileSync(path.join(root, "desktop", "main.cjs"), "utf-8");
-    const serverSource = fs.readFileSync(path.join(root, "server", "index.ts"), "utf-8");
+    const publishSource = fs.readFileSync(path.join(root, "server", "startup", "publish.ts"), "utf-8");
 
-    expect(serverSource).toContain('ownerKind: process.env.HANA_SERVER_OWNER === "desktop" ? "desktop" : "standalone"');
+    expect(publishSource).toContain('ownerKind: process.env.HANA_SERVER_OWNER === "desktop" ? "desktop" : "standalone"');
     expect(mainSource).toContain('HANA_SERVER_OWNER: "desktop"');
     expect(mainSource).toContain("HANA_SERVER_OWNER_PID: String(process.pid)");
     expect(mainSource).toContain("let reusedServerOwned = false");
@@ -167,7 +168,7 @@ describe("server startup diagnostics contract", () => {
 
   it("keeps native SQLite out of the server static import graph", () => {
     const factStoreSource = fs.readFileSync(path.join(root, "lib", "memory", "fact-store.ts"), "utf-8");
-    const agentSource = fs.readFileSync(path.join(root, "core", "agent.ts"), "utf-8");
+    const agentSource = fs.readFileSync(path.join(root, "core", "agent", "initialization.ts"), "utf-8");
 
     expect(factStoreSource).not.toMatch(/^import\s+.*better-sqlite3/m);
     expect(factStoreSource).toContain("loadBetterSqliteDatabase");

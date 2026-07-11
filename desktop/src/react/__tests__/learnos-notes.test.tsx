@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   updateNote: vi.fn(),
   deleteNote: vi.fn(),
   postLearnOSTurn: vi.fn(),
+  generateStudioCard: vi.fn(),
   runDebate: vi.fn(),
 }));
 
@@ -23,6 +24,7 @@ vi.mock('../hooks/use-education-api', () => ({
     updateNote: (...args: unknown[]) => mocks.updateNote(...args),
     deleteNote: (...args: unknown[]) => mocks.deleteNote(...args),
     postLearnOSTurn: (...args: unknown[]) => mocks.postLearnOSTurn(...args),
+    generateStudioCard: (...args: unknown[]) => mocks.generateStudioCard(...args),
     runDebate: (...args: unknown[]) => mocks.runDebate(...args),
   },
 }));
@@ -33,7 +35,10 @@ describe('LearnOS Studio notes persistence', () => {
     useStore.setState({
       selectedSourceIds: [],
       eduSources: [],
-      learningProfile: { studentId: 'self' },
+      learningProfile: {
+        studentId: 'self',
+        mastery: { concept: 41, quiz: 36, analogy: 29, practical: 24, debate: 28 },
+      },
       notes: [],
       noteFolders: [],
       artifacts: [],
@@ -76,6 +81,14 @@ describe('LearnOS Studio notes persistence', () => {
     });
     mocks.deleteNote.mockResolvedValue({ ok: true, studentId: 'self', deleted: true });
     mocks.postLearnOSTurn.mockResolvedValue({ ok: true });
+    mocks.generateStudioCard.mockImplementation(async (request: { kind: 'quiz' | 'analogy' | 'practical' }) => ({
+      ok: true,
+      card: {
+        title: `Generated ${request.kind}`,
+        content: `Generated ${request.kind} content`,
+        type: request.kind,
+      },
+    }));
     mocks.runDebate.mockResolvedValue({
       ok: true,
       studentId: 'self',
@@ -134,7 +147,73 @@ describe('LearnOS Studio notes persistence', () => {
       }));
     });
     expect(await screen.findByText('New card')).toBeInTheDocument();
+    expect(useStore.getState().learningProfile?.mastery).toEqual({
+      concept: 41,
+      quiz: 36,
+      analogy: 29,
+      practical: 24,
+      debate: 28,
+    });
+    expect(mocks.postLearnOSTurn).not.toHaveBeenCalled();
+    expect(useStore.getState().toasts.at(-1)?.text).toBe(
+      '笔记已保存。这是学习活动，尚未进行掌握度评估。',
+    );
   });
+
+  it.each(['quiz', 'analogy', 'practical'] as const)(
+    'keeps mastery unchanged after generating a %s activity card',
+    async (kind) => {
+      useStore.setState({
+        selectedSourceIds: ['src_attention'],
+        eduSources: [{
+          schemaVersion: 1,
+          sourceId: 'src_attention',
+          studentId: 'self',
+          title: 'Attention Notes',
+          kind: 'markdown',
+          status: 'ready',
+          tags: [],
+          createdAt: '2026-07-04T00:00:00.000Z',
+          updatedAt: '2026-07-04T00:00:00.000Z',
+        }],
+        notes: [{
+          schemaVersion: 1,
+          noteId: 'note_aaaaaaaaaaaaaaaa',
+          studentId: 'self',
+          folderId: null,
+          title: 'Loaded note',
+          content: 'Loaded content',
+          type: 'general',
+          createdAt: '2026-07-04T00:00:00.000Z',
+          updatedAt: '2026-07-04T00:00:00.000Z',
+        }],
+      } as never);
+
+      render(<LearnOSStudioPanel />);
+
+      const loadedCard = (await screen.findByText('Loaded note')).closest('.note-card-item');
+      expect(loadedCard).not.toBeNull();
+      fireEvent.click(loadedCard!);
+      const buttonName = kind === 'quiz' ? /自测 Quiz/ : kind === 'analogy' ? /类比图/ : /实操 Sandbox/;
+      fireEvent.click(screen.getByRole('button', { name: buttonName }));
+
+      await waitFor(() => {
+        expect(mocks.generateStudioCard).toHaveBeenCalledWith(expect.objectContaining({ kind }));
+        expect(screen.getByText(`Generated ${kind}`)).toBeInTheDocument();
+      });
+      expect(useStore.getState().learningProfile?.mastery).toEqual({
+        concept: 41,
+        quiz: 36,
+        analogy: 29,
+        practical: 24,
+        debate: 28,
+      });
+      expect(mocks.postLearnOSTurn).not.toHaveBeenCalled();
+      expect(useStore.getState().toasts.at(-1)?.text).toBe(
+        '学习卡片已生成。这是学习活动，尚未进行掌握度评估。',
+      );
+    },
+  );
 
   it('calls deleteNote when deleting a card', async () => {
     render(<LearnOSStudioPanel />);
@@ -180,6 +259,17 @@ describe('LearnOS Studio notes persistence', () => {
     });
     expect(await screen.findByText(/岚引用 QKV attention/)).toBeInTheDocument();
     expect(await screen.findByText(/隅质疑材料/)).toBeInTheDocument();
+    expect(useStore.getState().learningProfile?.mastery).toEqual({
+      concept: 41,
+      quiz: 36,
+      analogy: 29,
+      practical: 24,
+      debate: 28,
+    });
+    expect(mocks.postLearnOSTurn).not.toHaveBeenCalled();
+    expect(useStore.getState().toasts.at(-1)?.text).toBe(
+      '辩论已完成。这是学习活动，尚未进行掌握度评估。',
+    );
   });
 
   it('disables debate input and shows source requirement when no ready source is selected', () => {

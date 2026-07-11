@@ -1,16 +1,9 @@
 import fs from "node:fs";
 import {
-  createMcpOAuthAuthorization,
-  exchangeMcpOAuthCode,
-  refreshMcpOAuthToken,
-} from "./mcp-oauth.ts";
-
-import {
   RECONNECT_INITIAL_DELAY_MS,
   RECONNECT_MAX_DELAY_MS,
   RECONNECT_GROW_FACTOR,
   RECONNECT_MAX_ATTEMPTS,
-  OAUTH_REFRESH_LEEWAY_MS,
   STATUS_CONNECTING,
   STATUS_RECONNECTING,
   STATUS_FAILED,
@@ -30,10 +23,10 @@ import {
   uniqueConnectorId,
   connectorClientFingerprint,
   publicConnector,
-  stringOrEmpty,
   unmaskConnectorPatch,
 } from "./mcp-runtime/shared.ts";
-import * as mcpSettings from "./mcp-runtime/settings.ts";
+import { McpOAuthService } from "./mcp-runtime/oauth.ts";
+import { McpSettingsService } from "./mcp-runtime/settings.ts";
 
 export {
   MCP_CONNECTORS_STATUS_TOOL_NAME,
@@ -54,9 +47,9 @@ export class McpRuntime {
   declare desiredStates: any;
   declare establishing: any;
   declare fetchImpl: any;
-  declare oauthSessions: any;
+  declare private oauthService: McpOAuthService;
+  declare private settingsService: McpSettingsService;
   declare reconnectState: any;
-  declare refreshInFlight: any;
   declare toolDisposers: any;
   constructor(ctx, { Client = null, clientFactory = null, fetchImpl = globalThis.fetch } = {}) {
     this.ctx = ctx;
@@ -82,10 +75,25 @@ export class McpRuntime {
     // ignored so a death never gets handled twice (rejected promise + close).
     this.establishing = new Set();
     this.toolDisposers = [];
-    this.oauthSessions = new Map();
-    // In-flight OAuth refresh promises keyed by connector id. Guarantees a single
-    // refresh per connector even under concurrent near-expiry / 401 callers.
-    this.refreshInFlight = new Map();
+    this.oauthService = new McpOAuthService({
+      getConfig: () => this.getConfig(),
+      saveConfig: (config) => this.saveConfig(config),
+      stopConnector: (connectorId) => this.stopConnector(connectorId),
+      getFetchImpl: () => this.fetchImpl,
+    });
+    this.settingsService = new McpSettingsService({
+      getConfig: () => this.getConfig(),
+      setEnabled: (enabled) => this.setEnabled(enabled),
+      addConnector: (input) => this.addConnector(input),
+      updateConnector: (connectorId, patch) => this.updateConnector(connectorId, patch),
+      removeConnector: (connectorId) => this.removeConnector(connectorId),
+      startConnector: (connectorId) => this.startConnector(connectorId),
+      stopConnector: (connectorId) => this.stopConnector(connectorId),
+      refreshTools: (connectorId) => this.refreshTools(connectorId),
+      updateAgentMcpConnector: (agentId, connectorId, patch) => (
+        this.updateAgentMcpConnector(agentId, connectorId, patch)
+      ),
+    });
   }
 
   async load() {
@@ -122,8 +130,7 @@ export class McpRuntime {
     this.clientErrors.clear();
     this.connectorStatus.clear();
     this.desiredStates.clear();
-    this.oauthSessions.clear();
-    this.refreshInFlight.clear();
+    this.oauthService.dispose();
   }
 
   getConfig() {
@@ -563,66 +570,19 @@ export class McpRuntime {
   }
 
   async handleSettingsAction(input: any = {}) {
-    return mcpSettings.handleSettingsAction.call(this, input);
+    return this.settingsService.handleAction(input);
   }
 
   async startOAuth(connectorId, redirectUri) {
-    const connector = this.getConfig().connectors.find((item) => item.id === connectorId);
-    if (!connector) throw new Error(`MCP connector "${connectorId}" not found`);
-    const { url, session } = await createMcpOAuthAuthorization({
-      connector,
-      redirectUri,
-      fetchImpl: this.fetchImpl,
-    });
-    this.oauthSessions.set(session.state, { status: "pending", ...session });
-    return { sessionId: session.state, url };
+    return this.oauthService.startOAuth(connectorId, redirectUri);
   }
 
   async completeOAuth({ state, code, error }) {
-    const session = this.oauthSessions.get(state);
-    if (!session) throw new Error("OAuth session not found");
-    if (error) {
-      session.status = "error";
-      session.error = error;
-      return session;
-    }
-    try {
-      const token = await exchangeMcpOAuthCode({
-        tokenEndpoint: session.tokenEndpoint,
-        code,
-        redirectUri: session.redirectUri,
-        clientId: session.clientId,
-        clientSecret: session.clientSecret,
-        codeVerifier: session.codeVerifier,
-        resource: session.resource,
-        fetchImpl: this.fetchImpl,
-      });
-      // Full authorization (user logged in): persist the token AND any client
-      // registration the session obtained via DCR, then stop so the next start
-      // rebuilds the live client against the new credentials.
-      await this.saveConnectorOAuth(session.connectorId, token, {
-        clientRegistration: {
-          clientId: stringOrEmpty(session.clientId),
-          clientSecret: stringOrEmpty(session.clientSecret),
-          clientIdSource: stringOrEmpty(session.clientIdSource),
-        },
-      });
-      session.status = "done";
-      session.result = { connectorId: session.connectorId };
-      return session;
-    } catch (err) {
-      session.status = "error";
-      session.error = err.message;
-      throw err;
-    }
+    return this.oauthService.completeOAuth({ state, code, error });
   }
 
   getOAuthStatus(sessionId) {
-    const session = this.oauthSessions.get(sessionId);
-    if (!session) return { status: "missing" };
-    if (session.status === "done") return { status: "done", result: session.result || null };
-    if (session.status === "error") return { status: "error", error: session.error || "OAuth failed" };
-    return { status: "pending" };
+    return this.oauthService.getOAuthStatus(sessionId);
   }
 
   // Full-authorization write-back (initial login / re-login). Persists the token
@@ -630,35 +590,14 @@ export class McpRuntime {
   // rebuilds the live client (which snapshots the connector) against the new
   // credentials. This is the only OAuth write path that tears down the client.
   async saveConnectorOAuth(connectorId, token, { clientRegistration = null } = {}) {
-    this._writeConnectorOAuth(connectorId, token, clientRegistration);
-    const saved = await this.stopConnector(connectorId).then(() => this.getConfig());
-    const connector = saved.connectors.find((item) => item.id === connectorId);
-    if (!connector) throw new Error(`MCP connector "${connectorId}" not found after OAuth save`);
-    if (!stringOrEmpty(connector.oauth?.accessToken)) {
-      throw new Error(`OAuth token was not persisted for MCP connector "${connectorId}"`);
-    }
-    return connector;
+    return this.oauthService.saveConnectorOAuth(connectorId, token, { clientRegistration });
   }
 
   // Pure persistence of OAuth credentials onto a connector. No client lifecycle
   // side effects — callers decide whether to stop/restart. Centralizing the
   // write keeps the oauth/expiresAt/DCR fields in exactly one place.
   _writeConnectorOAuth(connectorId, token, clientRegistration = null) {
-    const config = this.getConfig();
-    const connector = config.connectors.find((item) => item.id === connectorId);
-    if (!connector) throw new Error(`MCP connector "${connectorId}" not found`);
-    connector.authType = "oauth";
-    connector.authorizationToken = "";
-    if (clientRegistration?.clientId) {
-      connector.oauthClientId = clientRegistration.clientId;
-      connector.oauthClientSecret = clientRegistration.clientSecret || "";
-      connector.clientIdSource = clientRegistration.clientIdSource || "manual";
-    }
-    connector.oauth = {
-      ...token,
-      expiresAt: token.expiresIn ? token.obtainedAt + token.expiresIn * 1000 : 0,
-    };
-    return this.saveConfig(config);
+    return this.oauthService.writeConnectorOAuth(connectorId, token, clientRegistration);
   }
 
   // Return a usable access token for a connector, refreshing it in place when it
@@ -667,23 +606,13 @@ export class McpRuntime {
   // getAuthToken callback, so an in-use session is never torn down by a refresh.
   // Concurrent callers are deduplicated onto a single in-flight refresh promise.
   async getValidToken(connectorId) {
-    const connector = this.getConfig().connectors.find((item) => item.id === connectorId);
-    const oauth = connector?.oauth || {};
-    const accessToken = stringOrEmpty(oauth.accessToken);
-    const refreshToken = stringOrEmpty(oauth.refreshToken);
-    const expiresAt = Number(oauth.expiresAt || 0) || 0;
-    const nearExpiry = expiresAt > 0 && Date.now() > expiresAt - OAUTH_REFRESH_LEEWAY_MS;
-    if (!nearExpiry || !refreshToken) return accessToken;
-    return this._refreshConnectorToken(connectorId);
+    return this.oauthService.getValidToken(connectorId);
   }
 
   // Force a refresh if the connector still has a refresh token, returning the new
   // access token (or "" if refresh is impossible). Used by the 401 self-heal path.
   async refreshIfPossible(connectorId) {
-    const connector = this.getConfig().connectors.find((item) => item.id === connectorId);
-    const refreshToken = stringOrEmpty(connector?.oauth?.refreshToken);
-    if (!refreshToken) return "";
-    return this._refreshConnectorToken(connectorId);
+    return this.oauthService.refreshIfPossible(connectorId);
   }
 
   // Single in-flight refresh per connector: many requests hitting a near-expiry
@@ -691,46 +620,14 @@ export class McpRuntime {
   // write-back. The first caller starts the refresh; the rest await the same
   // promise. The map entry is cleared on settle so a later expiry refreshes anew.
   _refreshConnectorToken(connectorId) {
-    const inFlight = this.refreshInFlight.get(connectorId);
-    if (inFlight) return inFlight;
-    const promise = this._doRefreshConnectorToken(connectorId)
-      .finally(() => {
-        if (this.refreshInFlight.get(connectorId) === promise) {
-          this.refreshInFlight.delete(connectorId);
-        }
-      });
-    this.refreshInFlight.set(connectorId, promise);
-    return promise;
+    return this.oauthService.refreshConnectorToken(connectorId);
   }
 
   async _doRefreshConnectorToken(connectorId) {
-    const connector = this.getConfig().connectors.find((item) => item.id === connectorId);
-    if (!connector) throw new Error(`MCP connector "${connectorId}" not found`);
-    const oauth = connector.oauth || {};
-    const refreshToken = stringOrEmpty(oauth.refreshToken);
-    if (!refreshToken) throw new Error(`MCP connector "${connectorId}" has no refresh token`);
-    const token = await refreshMcpOAuthToken({
-      tokenEndpoint: stringOrEmpty(oauth.tokenEndpoint),
-      refreshToken,
-      clientId: stringOrEmpty(connector.oauthClientId),
-      clientSecret: stringOrEmpty(connector.oauthClientSecret),
-      scope: stringOrEmpty(oauth.scope),
-      resource: stringOrEmpty(connector.url),
-      fetchImpl: this.fetchImpl,
-    });
-    // Refresh write-back: persist WITHOUT stopping the connector.
-    this._writeConnectorOAuth(connectorId, token);
-    return stringOrEmpty(token.accessToken);
+    return this.oauthService.performConnectorTokenRefresh(connectorId);
   }
 
   async logoutOAuth(connectorId) {
-    const config = this.getConfig();
-    const connector = config.connectors.find((item) => item.id === connectorId);
-    if (!connector) throw new Error(`MCP connector "${connectorId}" not found`);
-    connector.oauth = {};
-    connector.authorizationToken = "";
-    const saved = this.saveConfig(config);
-    await this.stopConnector(connectorId);
-    return saved.connectors.find((item) => item.id === connectorId);
+    return this.oauthService.logoutOAuth(connectorId);
   }
 }

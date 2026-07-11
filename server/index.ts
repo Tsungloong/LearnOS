@@ -105,92 +105,21 @@ import { callText } from "../core/llm-client.ts";
 import { isLegacySurfaceHidden } from "../core/legacy-surfaces.ts";
 import { registerLegacyApiRoutes } from "./legacy-api-routes.ts";
 
+
+import { bindServerTransportOwnership } from "./startup/listen.ts";
+
+import { registerHttpMiddleware } from "./http/app-middleware.ts";
+
+import { registerRuntimeBusHandlers } from "./runtime-bus-handlers.ts";
+
+import { registerServerRoutes } from "./register-routes.ts";
+
+import { publishBoundServer } from "./startup/publish.ts";
+
+
+
 const productDir = fromRoot("lib");
 
-async function bindServerTransportOwnership(server: any, { host, port, listenHost, networkMode }: any) {
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const cleanup = () => {
-        server.off("listening", onListening);
-        server.off("error", onError);
-      };
-      const onListening = () => {
-        cleanup();
-        resolve();
-      };
-      const onError = (err) => {
-        cleanup();
-        reject(err);
-      };
-      server.once("listening", onListening);
-      server.once("error", onError);
-      server.listen(port, host);
-    });
-  } catch (err: any) {
-    const startupError: any = isAddressInUseError(err)
-      ? createPortInUseStartupError(err, { host, port, listenHost, networkMode })
-      : isListenPermissionError(err)
-      ? createListenPermissionStartupError(err, { host, port, listenHost, networkMode })
-      : err;
-    if (startupError.startupPayload) {
-      log.error(`startup-error ${JSON.stringify(startupError.startupPayload)}`);
-    }
-    log.error(`启动失败: ${startupError.message}`);
-    process.exit(1);
-  }
-}
-
-function isAddressInUseError(err: any) {
-  return err?.code === "EADDRINUSE";
-}
-
-function isListenPermissionError(err: any) {
-  return err?.code === "EACCES" || err?.code === "EPERM";
-}
-
-function createPortInUseStartupError(cause: any, { host, port, listenHost, networkMode }: any) {
-  const payload = {
-    code: "PORT_IN_USE",
-    host,
-    port,
-    listenHost,
-    networkMode,
-    suggestions: [
-      `Close the process already listening on ${host}:${port}.`,
-      "If this is another Hana server, restart that instance or quit it cleanly.",
-      "To use a different port, change the port in Access & Devices and restart.",
-    ],
-  };
-  const err: any = new Error(
-    `PORT_IN_USE: ${host}:${port} is already in use (network mode: ${networkMode}, configured host: ${listenHost}).`
-  );
-  err.code = "PORT_IN_USE";
-  err.startupPayload = payload;
-  err.cause = cause;
-  return err;
-}
-
-function createListenPermissionStartupError(cause: any, { host, port, listenHost, networkMode }: any) {
-  const payload = {
-    code: "LISTEN_PERMISSION_DENIED",
-    host,
-    port,
-    listenHost,
-    networkMode,
-    suggestions: [
-      `Check whether Windows reserved port policy or security software blocks listening on ${host}:${port}.`,
-      "Use loopback mode for local-only access, or enable LAN from Access & Devices and restart.",
-      "To use a different port, change the port in Access & Devices and restart.",
-    ],
-  };
-  const err: any = new Error(
-    `LISTEN_PERMISSION_DENIED: ${host}:${port} cannot be listened on (network mode: ${networkMode}, configured host: ${listenHost}).`
-  );
-  err.code = "LISTEN_PERMISSION_DENIED";
-  err.startupPayload = payload;
-  err.cause = cause;
-  return err;
-}
 
 // User data is now rooted at .learnos, with HANA_HOME kept as a legacy fallback.
 const runtimeHome = resolveRuntimeHome(undefined, undefined, process.env);
@@ -246,12 +175,13 @@ let server: any = createAdaptorServer({
   hostname: host,
 });
 
+
 await bindServerTransportOwnership(server, {
   host,
   port,
   listenHost: serverNetwork.host,
   networkMode: serverNetwork.mode,
-});
+}, { log });
 
 // ── 首次运行播种 ──
 log.log("① ensureFirstRun...");
@@ -344,127 +274,12 @@ const serverAuthService = createServerAuthService({
 const app = new Hono();
 const { injectWebSocket, upgradeWebSocket } = createNodeWebSocket({ app });
 
-// CORS（默认允许 localhost 开发前端和 production Electron file:// 前端；HANA_CORS_ORIGIN 可收紧到单一来源）+ 鉴权
-const corsAllowedOrigin = process.env.HANA_CORS_ORIGIN;
-app.use("*", async (c: any, next: any) => {
-  const origin = c.req.header("origin") || "";
-  const isAllowed = isCorsOriginAllowed({
-    origin,
-    configuredOrigin: corsAllowedOrigin,
-  } as any);
-  if (origin && isAllowed) {
-    c.header("Access-Control-Allow-Origin", origin);
-    c.header("Access-Control-Allow-Credentials", "true");
-  }
-  c.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  c.header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Hana-Plugin-Surface-Session");
-  if (c.req.method === "OPTIONS") return c.text("", 204);
 
-  const transport = inferHttpConnectionKind({
-    hostHeader: c.req.header("host"),
-    remoteAddress: (c.env as any)?.incoming?.socket?.remoteAddress,
-    networkMode: serverRuntimeState.mode,
-  } as any);
-  if (!transport.connectionKind) {
-    return c.json({ error: "invalid_transport", detail: transport.reason }, 403);
-  }
-  const routePath = new URL(c.req.url).pathname;
-  c.set("transportConnectionKind", transport.connectionKind);
-
-  if (isResourceTicketContentRequest(c, routePath)) {
-    await next();
-    return;
-  }
-
-  if (isPluginIframeTicketRequest(c, routePath)) {
-    try {
-      verifyPluginIframeTicketForHostRequest(c, engine, { requireTicket: true });
-    } catch (err: any) {
-      if (err instanceof PluginIframeTicketError) {
-        return c.json({ error: (err as any).code, detail: err.message }, (err as any).status);
-      }
-      throw err;
-    }
-    await next();
-    return;
-  }
-
-  if (isMalformedPluginAssetRequest(c.req.url, routePath)) {
-    return c.json({ error: "plugin_asset_not_found" }, 404);
-  }
-
-  if (isPluginAssetSessionRequest(c, routePath)) {
-    try {
-      const session = verifyPluginAssetSessionForHostRequest(c, engine, { requireSession: false });
-      if (session) {
-        await next();
-        return;
-      }
-      const surfaceSession = verifyPluginSurfaceSessionForAssetRequest(c, engine, { requireSession: false });
-      if (surfaceSession) {
-        await next();
-        return;
-      }
-    } catch (err: any) {
-      if (err instanceof PluginAssetSessionError) {
-        return c.json({ error: (err as any).code, detail: err.message }, (err as any).status);
-      }
-      if (err instanceof PluginSurfaceSessionError) {
-        return c.json({ error: (err as any).code, detail: err.message }, (err as any).status);
-      }
-      throw err;
-    }
-  }
-
-  if (isPublicHttpRoute({ method: c.req.method, path: routePath })) {
-    await next();
-    return;
-  }
-
-  // 主鉴权 → plugin surface session 后备（仅 missing_credential 时）→ 路由授权。
-  // 链路实现与契约见 server/http/request-principal.ts（与测试共用）。
-  const resolved = resolveHttpRequestPrincipal(c, engine, {
-    serverAuthService,
-    connectionKind: transport.connectionKind,
-  });
-  if (!resolved.ok) {
-    return c.json(resolved.body, resolved.status);
-  }
-  c.set("authPrincipal", resolved.principal);
-
-  await next();
-});
-
-function isResourceTicketContentRequest(c: any, routePath: any) {
-  const method = c.req.method;
-  return (method === "GET" || method === "HEAD")
-    && /^\/api\/resources\/[^/]+\/content$/.test(routePath)
-    && !!c.req.query("ticket");
-}
-
-function isPluginIframeTicketRequest(c: any, routePath: any) {
-  const method = c.req.method;
-  return (method === "GET" || method === "HEAD")
-    && /^\/api\/plugins\/[^/]+\/.+$/.test(routePath)
-    && !!c.req.query("pluginIframeTicket");
-}
-
-function isPluginAssetSessionRequest(c: any, routePath: any) {
-  const method = c.req.method;
-  return (method === "GET" || method === "HEAD")
-    && isPluginAssetRequest(routePath);
-}
-
-// 全局错误处理
-app.onError((err: any, c: any) => {
-  const appErr = AppError.wrap(err);
-  errorBus.report(appErr, {
-    context: { method: c.req.method, url: c.req.url },
-  });
-  return c.json(
-    { error: { code: appErr.code, message: appErr.message, traceId: appErr.traceId } },
-    appErr.httpStatus
-  );
+registerHttpMiddleware(app, {
+  engine,
+  serverAuthService,
+  serverRuntimeState,
+  corsAllowedOrigin: process.env.HANA_CORS_ORIGIN,
 });
 
 // ── 阻塞式确认存储 ──
@@ -503,121 +318,8 @@ const activityHub = new ActivityHub(
 );
 engine.setActivityHub(activityHub);
 
-// Bus handlers for plugin access
-hub.eventBus.handle("deferred:register", ({ taskId, sessionPath, meta }) => {
-  if (!sessionPath) return { ok: false, error: "sessionPath is required" };
-  deferredResultStore.defer(taskId, sessionPath, meta);
-  return { ok: true, sessionPath };
-});
-hub.eventBus.handle("deferred:retry", ({ taskId, sessionPath, meta }) => {
-  if (!sessionPath) return { ok: false, error: "sessionPath is required" };
-  deferredResultStore.retry(taskId, sessionPath, meta);
-  return { ok: true, sessionPath };
-});
-hub.eventBus.handle("deferred:resolve", ({ taskId, result, files, sessionFiles }) => {
-  deferredResultStore.resolve(taskId, normalizeDeferredResolveResult({ result, files, sessionFiles }));
-  return { ok: true };
-});
-hub.eventBus.handle("deferred:fail", ({ taskId, reason, error }) => {
-  deferredResultStore.fail(taskId, reason ?? error?.message ?? String(error));
-  return { ok: true };
-});
-hub.eventBus.handle("deferred:query", ({ taskId }) => {
-  return deferredResultStore.query(taskId);
-});
-hub.eventBus.handle("deferred:list-pending", ({ sessionPath }) => {
-  return deferredResultStore.listPending(sessionPath);
-});
-hub.eventBus.handle("deferred:abort", ({ taskId, reason }) => {
-  deferredResultStore.abort(taskId, reason);
-  return { ok: true };
-});
 
-// Task registry bus handlers (plugin access)
-registerTaskRegistryBusHandlers(hub.eventBus, engine.taskRegistry);
-hub.eventBus.handle("session:get-titles", async ({ paths }) => {
-  if (!Array.isArray(paths) || !paths.length) return { titles: {} };
-  const coord = engine._sessionCoord;
-  if (!coord?.getTitlesForPaths) return { titles: {} };
-  const titles = await coord.getTitlesForPaths(paths);
-  return { titles };
-});
-hub.eventBus.handle("utility:call-text", async (payload: any = {}) => {
-  const sessionPath = typeof payload.sessionPath === "string" && payload.sessionPath.trim()
-    ? payload.sessionPath.trim()
-    : null;
-  const agentId = typeof payload.agentId === "string" && payload.agentId.trim()
-    ? payload.agentId.trim()
-    : (sessionPath ? engine.agentIdFromSessionPath?.(sessionPath) || null : null);
-  const utility = engine.resolveUtilityConfig({ agentId, sessionPath });
-  const text = await callText({
-    api: utility.api,
-    apiKey: utility.api_key,
-    baseUrl: utility.base_url,
-    model: utility.utility,
-    systemPrompt: payload.systemPrompt || "",
-    messages: Array.isArray(payload.messages) ? payload.messages : [],
-    temperature: payload.temperature,
-    maxTokens: payload.maxTokens,
-    usageLedger: utility.usageLedger,
-    usageContext: {
-      source: {
-        subsystem: "utility",
-        operation: payload.operation || "call-text",
-        surface: sessionPath ? "desktop" : "system",
-        trigger: "tool",
-      },
-      attribution: sessionPath
-        ? { kind: "session", agentId: utility.usageAgentId || agentId || null, sessionPath }
-        : { kind: "utility", agentId: utility.usageAgentId || agentId || null },
-    },
-  } as any);
-  return { text };
-});
-hub.eventBus.handle("model:sample-text", async (payload: any = {}) => {
-  if (!Array.isArray(payload.messages)) {
-    throw new Error("messages is required");
-  }
-  const sessionPath = typeof payload.sessionPath === "string" && payload.sessionPath.trim()
-    ? payload.sessionPath.trim()
-    : null;
-  const agentId = typeof payload.agentId === "string" && payload.agentId.trim()
-    ? payload.agentId.trim()
-    : (sessionPath ? engine.agentIdFromSessionPath?.(sessionPath) || null : null);
-  const pluginId = typeof payload.pluginId === "string" && payload.pluginId.trim()
-    ? payload.pluginId.trim()
-    : null;
-  const utility = engine.resolveUtilityConfig({ agentId, sessionPath });
-  const text = await callText({
-    api: utility.api,
-    apiKey: utility.api_key,
-    baseUrl: utility.base_url,
-    model: utility.utility,
-    systemPrompt: payload.systemPrompt || "",
-    messages: payload.messages,
-    temperature: payload.temperature,
-    maxTokens: payload.maxTokens,
-    usageLedger: utility.usageLedger,
-    usageContext: {
-      source: {
-        subsystem: pluginId ? "plugin" : "utility",
-        operation: payload.operation || "sample-text",
-        surface: "plugin",
-        trigger: "tool",
-        actor: pluginId ? { kind: "plugin", pluginId, agentId: agentId || null, sessionPath } : undefined,
-      },
-      attribution: pluginId
-        ? { kind: "plugin", pluginId, agentId: utility.usageAgentId || agentId || null, sessionPath }
-        : sessionPath
-          ? { kind: "session", agentId: utility.usageAgentId || agentId || null, sessionPath }
-          : { kind: "utility", agentId: utility.usageAgentId || agentId || null },
-    },
-  } as any);
-  return { text };
-});
-hub.eventBus.handle("usage:list", (filter = {}) => {
-  return engine.usageLedger.list(filter);
-});
+registerRuntimeBusHandlers({ hub, engine, deferredResultStore });
 
 // Register Pi SDK extension factory
 await engine.registerExtensionFactory(createDeferredResultExtension(deferredResultStore));
@@ -750,355 +452,37 @@ const bridgeManagerRef = {
   }),
 };
 
-const { restRoute: chatRestRoute, wsRoute: chatWsRoute } = createChatRoute(engine, hub, { upgradeWebSocket });
-app.route("", createMobileStaticRoute({ distDir: fromRoot("desktop", "dist-renderer") }));
-app.route("", createHtmlPreviewRoute());
-app.route("/api", chatRestRoute);
-app.route("", chatWsRoute);
-app.route("/api", createWebAuthRoute({
-  hanakoHome: engine.hanakoHome,
-  authService: serverAuthService,
-  getConnectionKind: (c: any) => c.get("transportConnectionKind"),
-  getRuntimeContext: () => engine.getRuntimeContext(),
-} as any));
-app.route("/api", createAccessRoute({
+
+registerServerRoutes(app, {
   engine,
-  runtimeState: serverRuntimeState,
-} as any));
-app.route("/api", createSessionsRoute(engine, hub));
-app.route("/api", createSessionProjectsRoute(engine));
-app.route("/api", createModelsRoute(engine));
-app.route("/api", createConfigRoute(engine));
-app.route("/api", createUploadRoute(engine));
-app.route("/api", createProvidersRoute(engine));
-app.route("/api", createAvatarRoute(engine));
-app.route("/api", createAgentsRoute(engine));
-app.route("/api", createDevicesRoute(engine));
-app.route("/api", createDeskRoute(engine, hub));
-app.route("/api", createMobileWorkbenchRoute(engine));
-app.route("/api", createStudioWorkspacesRoute(engine));
-app.route("/api", createSkillsRoute(engine));
-app.route("/api", createFsRoute(engine));
-app.route("/api", createPreferencesRoute(engine));
-app.route("/api", createSettingsSnapshotRoute(engine, {
+  hub,
+  upgradeWebSocket,
+  hanakoHome,
+  serverAuthService,
+  serverRuntimeState,
   bridgeManagerRef,
-  runtimeState: serverRuntimeState,
-}));
-app.route("/api", createExperimentsRoute(engine));
-app.route("/api", createAuthRoute(engine));
-registerLegacyApiRoutes(app, { engine, hub, bridgeManagerRef });
-app.route("/api", createConfirmRoute(confirmStore, engine));
-app.route("/api", createMediaRoute(engine));
-app.route("/api", createPluginsRoute(engine));
-app.route("/api", createCheckpointsRoute(engine));
-app.route("/api", createCommandsRoute(engine));
-app.route("/api", createResourcesRoute(engine));
-app.route("/api", createUsageRoute(engine));
-app.route("/api", createSpeechRecognitionRoute(engine));
-app.route("/api", createServerIdentityRoute({
-  hanakoHome: engine.hanakoHome,
+  confirmStore,
   appVersion,
-  getRuntimeContext: () => engine.getRuntimeContext(),
-} as any));
-// internal-browser WS — see unified upgrade handler in server startup below
-
-// 健康检查 + 身份信息
-app.get("/api/health", async (c) => {
-  // 检查自定义头像是否存在（避免前端 HEAD 请求 404）
-  const avatars = {};
-  for (const role of ['agent', 'user']) {
-    const dir = path.join(role === 'user' ? engine.userDir : engine.agentDir, 'avatars');
-    avatars[role] = false;
-    try {
-      const files = fs.readdirSync(dir);
-      avatars[role] = files.some(f => /\.(png|jpe?g|webp)$/i.test(f));
-    } catch {}
-  }
-  return c.json({
-    status: "ok",
-    version: appVersion,
-    agentId: engine.currentAgentId || null,
-    agent: engine.agentName,
-    agentYuan: engine.agent?.config?.agent?.yuan || "hanako",
-    user: engine.userName,
-    model: engine.currentModel?.name,
-    avatars,
-  });
+  dlog,
+  log,
+  onShutdown: gracefulShutdown,
 });
-
 activeFetch = app.fetch.bind(app);
 
-// 前端日志上报（desktop 端把错误 POST 到 server 写进持久化日志）
-app.post("/api/log", async (c) => {
-  const { level, module, message } = await safeJson(c);
-  if (!message) return c.json({ ok: false });
-  const safeModule = redactLogLabel(module || "desktop");
-  const safeMessage = redactLogText(message);
-  if (level === "error") dlog.error(safeModule, safeMessage);
-  else if (level === "warn") dlog.warn(safeModule, safeMessage);
-  else dlog.log(safeModule, safeMessage);
-  return c.json({ ok: true });
+await publishBoundServer({
+  server,
+  injectWebSocket,
+  serverRuntimeState,
+  serverAuthService,
+  hanakoHome,
+  host,
+  serverToken: SERVER_TOKEN,
+  appVersion,
+  engine,
+  log,
+  dlog,
+  startBridgeManager,
 });
-
-// Plan Mode（只读探索模式）
-app.get("/api/plan-mode", async (c) => {
-  return c.json({
-    enabled: engine.planMode,
-    mode: engine.permissionMode,
-    accessMode: engine.accessMode,
-    locked: false,
-  });
-});
-app.post("/api/plan-mode", async (c) => {
-  const { enabled, mode } = await safeJson(c);
-  const result = mode ? engine.setSessionPermissionMode(mode) : engine.setPlanMode(!!enabled);
-  return c.json({
-    ok: result?.ok !== false,
-    locked: false,
-    enabled: engine.planMode,
-    mode: engine.permissionMode,
-    accessMode: engine.accessMode,
-  });
-});
-
-app.get("/api/session-permission-mode", async (c) => {
-  return c.json({
-    mode: engine.permissionMode,
-    accessMode: engine.accessMode,
-    defaultMode: engine.getSessionPermissionModeDefault(),
-  });
-});
-
-app.get("/api/session-thinking-level", async (c) => {
-  return c.json({
-    thinkingLevel: engine.getSessionThinkingLevel?.() || engine.getDefaultThinkingLevel?.() || engine.getThinkingLevel?.() || "medium",
-  });
-});
-
-app.post("/api/session-thinking-level", async (c) => {
-  const { sessionPath, level } = await safeJson(c);
-  const result = sessionPath
-    ? await engine.setSessionThinkingLevel(sessionPath, level)
-    : await engine.setDefaultThinkingLevel(level);
-  if (result?.ok === false) {
-    return c.json({
-      ok: false,
-      error: result.error || "failed to set thinking level",
-      thinkingLevel: result.thinkingLevel || (
-        sessionPath
-          ? engine.getSessionThinkingLevel(sessionPath)
-          : engine.getDefaultThinkingLevel?.()
-      ),
-    }, 409);
-  }
-  return c.json({
-    ok: true,
-    thinkingLevel: result.thinkingLevel,
-  });
-});
-
-app.post("/api/session-permission-mode", async (c) => {
-  const { mode, pendingNewSession, currentSessionOnly, sessionPath } = await safeJson(c);
-  const targetSessionPath = typeof sessionPath === "string" && sessionPath ? sessionPath : null;
-  const result = currentSessionOnly === true
-    ? engine.setCurrentSessionPermissionMode(mode)
-    : pendingNewSession === true
-    ? engine.setPendingSessionPermissionMode(mode)
-    : targetSessionPath
-    ? engine.setSessionPermissionModeForSession(targetSessionPath, mode)
-    : engine.setSessionPermissionMode(mode);
-  const explicitSession = currentSessionOnly === true || !!targetSessionPath;
-  if (explicitSession && result?.ok === false) {
-    return c.json({
-      ok: false,
-      error: result.error || "session permission mode requires an active session",
-      mode: result.mode,
-      accessMode: result.mode === "read_only" ? "read_only" : "operate",
-      defaultMode: engine.getSessionPermissionModeDefault(),
-    }, 409);
-  }
-  const scopedMode = pendingNewSession === true || explicitSession;
-  return c.json({
-    ok: result?.ok !== false,
-    mode: scopedMode ? result?.mode : engine.permissionMode,
-    accessMode: scopedMode
-      ? (result?.mode === "read_only" ? "read_only" : "operate")
-      : engine.accessMode,
-    defaultMode: engine.getSessionPermissionModeDefault(),
-  });
-});
-
-// 远程关闭（供 desktop 端复用 server 退出时调用，跨平台可靠的 graceful shutdown）
-app.post("/api/shutdown", async (c) => {
-  log.log("收到 HTTP shutdown 请求，正在清理...");
-  // 异步执行，先返回响应
-  setTimeout(() => gracefulShutdown(), 100);
-  return c.json({ ok: true });
-});
-
-// ── 发布已绑定服务器 ──
-try {
-  // ── Internal browser control WS (raw ws) ──
-  // WsTransport requires raw ws .on()/.off() event methods that Hono's WSContext
-  // doesn't expose, so we handle /internal/browser via a standalone WebSocketServer.
-  //
-  // To avoid both handlers firing on the same upgrade request (which would corrupt
-  // the socket), we pass injectWebSocket a proxy that filters out /internal/browser
-  // upgrades before they reach Hono's handler.
-  const browserWss = new WebSocketServer({ noServer: true });
-
-  server.on("upgrade", (req, socket, head) => {
-    const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
-    if (url.pathname !== "/internal/browser") return; // let Hono handle it
-
-    const transport = inferHttpConnectionKind({
-      hostHeader: req.headers.host,
-      remoteAddress: req.socket?.remoteAddress,
-      networkMode: serverRuntimeState.mode,
-    } as any);
-    if (!transport.connectionKind) {
-      socket.destroy();
-      return;
-    }
-
-    const authPrincipal = serverAuthService.authenticateRequest({
-      authorization: req.headers.authorization,
-      queryToken: url.searchParams.get("token"),
-      allowQueryToken: true,
-      connectionKind: transport.connectionKind,
-    });
-    const authz = authPrincipal
-      ? authorizeHttpRoute({ method: "GET", path: url.pathname, principal: authPrincipal })
-      : null;
-    if (!authPrincipal || !authz?.allowed) {
-      socket.destroy();
-      return;
-    }
-    browserWss.handleUpgrade(req, socket, head, (ws) => {
-      browserWss.emit("connection", ws, req);
-    });
-  });
-
-  browserWss.on("connection", (ws) => {
-    const bm = BrowserManager.instance();
-    bm.setWsTransport(ws);
-
-    // 调试：记录浏览器 WS 消息往返（异步写入 + 缓冲，仅 HANA_DEBUG=1 时启用）
-    const _bwsEnabled = process.env.HANA_DEBUG === "1";
-    let _bwsBuf = "";
-    let _bwsFlushTimer = null;
-    const _bwsLogPath = path.join(hanakoHome, "browser-ws.log");
-    let _bwsFlushChain = Promise.resolve();
-    const _bwsFlush = () => {
-      if (!_bwsBuf) return;
-      const chunk = _bwsBuf;
-      _bwsBuf = "";
-      _bwsFlushTimer = null;
-      _bwsFlushChain = _bwsFlushChain.then(() =>
-        fs.promises.appendFile(_bwsLogPath, chunk)
-      ).catch(() => {});
-    };
-    const _bwsLog = (line: any) => {
-      if (!_bwsEnabled) return;
-      _bwsBuf += `${new Date().toISOString()} ${line}\n`;
-      if (!_bwsFlushTimer) _bwsFlushTimer = setTimeout(_bwsFlush, 500);
-    };
-    _bwsLog("browser WS connected");
-    const origSend = ws.send.bind(ws);
-    ws.send = function(data: any, ...args: any[]) {
-      try { const m = JSON.parse(data); _bwsLog(`→ cmd=${m.cmd || m.type} id=${m.id || "?"}`); } catch {}
-      return origSend(data, ...args);
-    };
-    ws.on("message", (data) => {
-      try { const m = JSON.parse(data); _bwsLog(`← type=${m.type} id=${m.id || "?"} error=${m.error || "none"}`); } catch {}
-    });
-
-    ws.on("close", () => {
-      if (bm._transport?._ws === ws) bm.setWsTransport(null);
-      log.log("Electron browser control WS disconnected");
-    });
-    ws.on("error", (err) => {
-      log.error(`Electron browser control WS error: ${err.message}`);
-      if (bm._transport?._ws === ws) bm.setWsTransport(null);
-    });
-    log.log("Electron browser control WS connected");
-  });
-
-  // Inject Hono WS for chat and other WS routes, but skip /internal/browser
-  // to prevent double-handling the same upgrade request
-  injectWebSocket({
-    on(event: any, handler: any) {
-      if (event === "upgrade") {
-        server.on("upgrade", (req: any, socket: any, head: any) => {
-          const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
-          if (url.pathname === "/internal/browser") return; // already handled above
-          handler(req, socket, head);
-        });
-      } else {
-        server.on(event, handler);
-      }
-    },
-  } as any);
-
-  const address: any = server.address();
-  const actualPort = address.port;
-  serverRuntimeState.actualPort = actualPort;
-
-  log.log(`LearnOS Server 运行在 http://${host}:${actualPort}`);
-  dlog.log("server", `listening on :${actualPort}`);
-
-  // 写 server-info 文件，供 Electron 检测复用或外部工具查询。
-  // 文件含 128-bit loopback SERVER_TOKEN (本机最高权限凭据)，
-  // 必须 owner-only 可读 (0o600)，否则共享主机上的另一 UID / 沙箱外的
-  // 非授权进程能读到 token 后冒充 owner 调任意 LOCAL_ONLY 路由。
-  const serverInfoPath = path.join(hanakoHome, "server-info.json");
-  try {
-    const runtimeContext = engine.getRuntimeContext?.() || {};
-    fs.writeFileSync(serverInfoPath, JSON.stringify({
-      pid: process.pid,
-      port: actualPort,
-      host,
-      configuredHost: serverRuntimeState.listenHost,
-      networkMode: serverRuntimeState.mode,
-      token: SERVER_TOKEN,
-      version: appVersion,
-      ownerKind: process.env.HANA_SERVER_OWNER === "desktop" ? "desktop" : "standalone",
-      ownerPid: Number.parseInt(process.env.HANA_SERVER_OWNER_PID || "", 10) || null,
-      serverId: runtimeContext.serverId || null,
-      serverNodeId: runtimeContext.serverNodeId || runtimeContext.serverId || null,
-      studioId: runtimeContext.studioId || null,
-      userId: runtimeContext.userId || null,
-    }), { mode: 0o600 });
-    // mode-on-create 在某些 fs 上不可靠（已有文件不会重置 mode），显式 chmod 兜底
-    try { fs.chmodSync(serverInfoPath, 0o600); } catch {}
-  } catch (e) {
-    log.error(`写入 server-info.json 失败: ${e.message}`);
-  }
-
-  // 通知就绪（server-info.json 已在上方写入，无需额外动作）
-  log.log(`ready: port=${actualPort}`);
-
-  // Bridge 平台依赖不属于 HTTP readiness 的前置条件。先让桌面端拿到
-  // server-info，再在后台加载外部平台 adapter，避免 Windows 上依赖加载
-  // 或杀毒扫描拖垮主启动握手。
-  if (!isLegacySurfaceHidden("bridge")) {
-    startBridgeManager({ autoStart: true });
-  }
-
-  // Legacy explicit attach mode. Normal headless server runs stay quiet.
-  if (process.stdin.isTTY && (process.argv.includes("--cli") || process.argv.includes("--chat"))) {
-    startCLI({
-      port: actualPort,
-      token: SERVER_TOKEN,
-      agentName: engine.agentName,
-      userName: engine.userName,
-    });
-  }
-
-} catch (err) {
-  log.error(`启动失败: ${err.message}`);
-  process.exit(1);
-}
 
 // 优雅退出（防止并发关闭，带超时保护）
 let _shutting = false;

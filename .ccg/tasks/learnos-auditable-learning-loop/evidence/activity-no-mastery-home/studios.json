@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "defaultStudioId": "studio_92e6f9ce-b562-476f-adf5-9a95ed18fd70",
+  "studios": [
+    {
+      "studioId": "studio_92e6f9ce-b562-476f-adf5-9a95ed18fd70",
+      "ownerUserId": "user_ca59ee35-4990-4c61-89dc-7fa123de287b",
+      "label": "Personal Studio",
+      "kind": "personal",
+      "storage": {
+        "provider": "legacy_hana_home",
+        "legacyRoot": true
+      },
+      "membershipModel": "single_user_implicit",
+      "createdAt": "2026-07-11T08:19:03.481Z",
+      "updatedAt": "2026-07-11T08:19:03.481Z"
+    }
+  ],
+  "createdAt": "2026-07-11T08:19:03.481Z",
+  "updatedAt": "2026-07-11T08:19:03.481Z"
+}

@@ -1,0 +1,22 @@
+{"path":"desktop/src/react/components/app/LearnOSStudioPanel.tsx","lines":[70,71,74,153,199,260],"reason":"活动动作直接写入硬编码 mastery，是当前最关键的错误因果链。"}
+{"path":"plugins/education-core/lib/assessment-engine.ts","lines":[214,223,232,239,250,261],"reason":"真实 scored evidence 到 assessment、profile 和 path 更新的后端地基。"}
+{"path":"tests/education-agent-loop.test.ts","lines":[53,65,67,84],"reason":"纵向测试直接预填 score，证明状态转换但不证明真实学生作答。"}
+{"path":"desktop/src/react/components/input/learnos-prompt-guard.ts","lines":[72,117,125,135],"reason":"当前 grounding preflight 与 fail-closed 客户端入口。"}
+{"path":"plugins/education-core/routes/learnos.ts","lines":[298,322,343,373,394],"reason":"检索 refs 并注册 next-turn context；与 WS send 仍是两阶段协议。"}
+{"path":"core/learnos-message-citations.ts","lines":[75,99,138,229,263],"reason":"assistant entry ID 级 citation 捕获、提交和历史投影。"}
+{"path":"desktop/src/react/components/chat/AssistantMessage.tsx","lines":[85,201],"reason":"渲染真相源已经是 message.learnOSSourceRefs。"}
+{"path":"desktop/src/react/components/chat/CitationChips.tsx","lines":[4,17],"reason":"citation 点击携带完整 ref。"}
+{"path":"desktop/src/react/components/app/LearnOSReaderPanel.tsx","lines":[52,69,74,79,92,141],"reason":"Reader exact chunk 定位与 honest-nearby fallback。"}
+{"path":"plugins/education-core/routes/actions.ts","lines":[140,156,175,219,237,295,374],"reason":"HTTP fallback staging 回显与合成 fileId 可能制造假 ready；bootstrap 同时驱动多个状态。"}
+{"path":"plugins/education-core/lib/orchestration.ts","lines":[276,287,293,294,296],"reason":"stageFiles 非空即将资源包标记 ready 的收敛逻辑。"}
+{"path":"plugins/education-core/lib/contracts.ts","lines":[18,22,24],"reason":"工具可见文本仍是 interface is ready，真实结构位于 details.education。"}
+{"path":"plugins/education-core/lib/learnos-control/dynamic-loop.ts","lines":[65,80,87],"reason":"当前动态教学循环没有发起真实 workflowRequest。"}
+{"path":"desktop/src/react/components/app/LearnOSSourcesPanel.tsx","lines":[365,366,368],"reason":"课程材料仍不能进入主对话来源选择。"}
+{"path":"desktop/src/react/components/app/LearnOSSidecarPanel.tsx","lines":[27,46,79],"reason":"主 LearnOS Sidecar 目前主要为只读观察面。"}
+{"path":"plugins/education-core/routes/sidecar.ts","lines":[253,256,292,295],"reason":"教育插件 route 已有建议采纳与一次性策略注册机制。"}
+{"path":"plugins/education-core/routes/course-workspace.ts","lines":[59,62,79,96],"reason":"任意绝对 rootPath 递归读取；远程/多用户部署时必须加 workspace allowlist。"}
+{"path":".github/workflows/build.yml","lines":[294,300],"reason":"发布资产检查仍硬编码 HanaAgent 文件名。"}
+{"path":"desktop/auto-updater.cjs","lines":[256,261,334,338],"reason":"自动更新仓库仍为 openhanako，缺失 metadata 被当作 latest。"}
+{"path":"scripts/run-learnos-gui-smoke.mjs","reason":"现有 GUI smoke 主要覆盖 onboarding，需扩展为真实教学黄金路径。"}
+{"path":".ccg/tasks/minimum-validation-demo/trustworthy-grounded-dialogue-v1-report.md","reason":"可信研学对话 v1 已通过的机制、截图证据和明确延期项。"}
+{"path":".ccg/tasks/minimum-validation-demo/long-term-benchmark-and-differentiation.md","reason":"长期北极星与 M0-M5 成熟化顺序。"}
