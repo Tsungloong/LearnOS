@@ -1,3 +1,4 @@
+/* eslint-disable prefer-rest-params */
 /**
  * AgentManager — 多 Agent 生命周期管理
  *
@@ -25,6 +26,9 @@ import { DEFAULT_HEARTBEAT_INTERVAL_MINUTES } from "../shared/default-workspace.
 import { relativePathInsideBase } from "./message-utils.ts";
 import { detachAgentFromBundles } from "../lib/skill-bundles/store.ts";
 import { assertKnownYuan, getAgentConfigRepairState } from "./yuan-registry.ts";
+import * as agentListing from "./agent-manager/listing.ts";
+import * as agentCreation from "./agent-manager/creation.ts";
+import * as agentInstances from "./agent-manager/instances.ts";
 
 const log = createModuleLogger("agent-mgr");
 const DELETED_AGENT_TOMBSTONE = ".deleted-agent.json";
@@ -369,396 +373,38 @@ export class AgentManager {
   static AGENT_LIST_TTL = 30_000; // 30 秒
 
   listAgents(options: any = {}) {
-    const now = Date.now();
-    if (!this._agentListCache || now - this._agentListCache.ts > AgentManager.AGENT_LIST_TTL) {
-      this._agentListCache = { raw: this._scanAgentList(), ts: now };
-    }
-
-    const prefs = this._d.getPrefs();
-    const primaryId = prefs.getPrimaryAgent();
-    const order = prefs.getPreferences()?.agentOrder || [];
-
-    let agents = this._agentListCache.raw.map(a => ({
-      ...a,
-      isPrimary: a.id === primaryId,
-      isCurrent: a.id === this._activeAgentId,
-    }));
-    agents = agents.filter((agent) => agentMatchesListOptions(agent, options));
-
-    if (order.length) {
-      agents.sort((a, b) => {
-        const ia = order.indexOf(a.id);
-        const ib = order.indexOf(b.id);
-        return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
-      });
-    }
-
-    // lazy refresh：在返回列表后，异步刷新缺少 description 的 agent（每次最多 1 个）
-    if (!this._descRefreshPending) {
-      const needsRefresh = agents.find(a => !this._hasDescription(a.id));
-      if (needsRefresh) {
-        this._descRefreshPending = true;
-        this._refreshDescription(needsRefresh.id)
-          .catch(() => {})
-          .finally(() => { this._descRefreshPending = false; });
-      }
-    }
-
-    return agents;
+    return agentListing.listAgents.apply(this, arguments as any);
   }
 
   listDeletedAgents() {
-    const entries = this._scanDeletedAgentDirs();
-    return entries
-      .map((entry) => this._readDeletedAgentInfo(entry.name))
-      .filter(Boolean);
+    return agentListing.listDeletedAgents.apply(this, arguments as any);
   }
 
-  /**
-   * 团队花名册唯一事实源：返回未删除、config 可用的 agent 轻量条目。
-   * system prompt Team 区块、subagent 发现、DM、workflow、channel 工具
-   * 都通过注入的回调消费这份列表，禁止在 Agent 内部私扫 agentsDir（#1657 / #1633）。
-   */
   listActiveAgentsForRoster() {
-    try {
-      return this._scanAgentDirs().map((entry) => this._readRosterEntry(entry.name));
-    } catch {
-      return [];
-    }
+    return agentListing.listActiveAgentsForRoster.apply(this, arguments as any);
   }
 
   _readRosterEntry(agentId) {
-    const dir = path.join(this._d.agentsDir, agentId);
-    try {
-      const cfg = safeReadYAMLSync(path.join(dir, "config.yaml"), {}, YAML);
-      const chatRef = cfg.models?.chat;
-      const model = typeof chatRef === "object"
-        ? String(chatRef?.id || "")
-        : String(chatRef || "");
-      let summary = "";
-      try {
-        summary = fs.readFileSync(path.join(dir, "description.md"), "utf-8")
-          .split("\n")
-          .filter((l) => !l.trim().startsWith("<!--"))
-          .join("\n")
-          .trim();
-      } catch {}
-      return { id: agentId, name: cfg.agent?.name || agentId, summary, model };
-    } catch {
-      return { id: agentId, name: agentId, summary: "", model: "" };
-    }
+    return agentListing._readRosterEntry.apply(this, arguments as any);
   }
 
-  /** 扫盘读取所有 agent 元数据（I/O 密集，由缓存保护） */
   _scanAgentList() {
-    const entries = fs.readdirSync(this._d.agentsDir, { withFileTypes: true });
-    const agents = [];
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      if (this.isAgentDeleted(entry.name)) continue;
-      const configPath = path.join(this._d.agentsDir, entry.name, "config.yaml");
-      if (!fs.existsSync(configPath)) continue;
-      try {
-        const cfg = safeReadYAMLSync(configPath, {}, YAML);
-        let identity = "";
-        try {
-          const idMd = fs.readFileSync(path.join(this._d.agentsDir, entry.name, "identity.md"), "utf-8");
-          const renderedIdMd = renderIdentityTemplateForList(idMd, cfg, entry.name);
-          const lines = renderedIdMd.split("\n").filter(l => l.trim() && !l.startsWith("#"));
-          identity = lines[0]?.trim() || "";
-        } catch {}
-        const avatarDir = path.join(this._d.agentsDir, entry.name, "avatars");
-        let hasAvatar = false;
-        try {
-          const avatarFiles = fs.readdirSync(avatarDir);
-          hasAvatar = avatarFiles.some(f => /\.(png|jpe?g|gif|webp)$/i.test(f));
-        } catch {}
-        const chatRef = cfg.models?.chat;
-        const chatModel = typeof chatRef === "object"
-          ? { id: chatRef.id, provider: chatRef.provider }
-          : (chatRef ? { id: chatRef } : null);
-        const repairState = getAgentConfigRepairState(cfg, this._d.productDir);
-        agents.push({
-          id: entry.name,
-          name: cfg.agent?.name || entry.name,
-          yuan: cfg.agent?.yuan || "hanako",
-          plugin: normalizeAgentPluginMeta(cfg.plugin),
-          needsRepair: !!repairState,
-          repairState,
-          identity,
-          hasAvatar,
-          chatModel,
-          homeFolder: cfg.desk?.home_folder || null,
-          memoryMasterEnabled: cfg.memory?.enabled !== false,
-        });
-      } catch {}
-    }
-    return agents;
+    return agentListing._scanAgentList.apply(this, arguments as any);
   }
 
-  /** 检查 description.md 是否存在 */
   _hasDescription(agentId) {
-    try {
-      fs.accessSync(path.join(this._d.agentsDir, agentId, "description.md"));
-      return true;
-    } catch { return false; }
+    return agentListing._hasDescription.apply(this, arguments as any);
   }
 
-  /**
-   * 异步刷新 agent 的 description.md
-   * 通过 hash 比对 descriptionSource + yuan 类型，变化时调用 LLM 重新生成。
-   */
   async _refreshDescription(agentId) {
-    try {
-      const ag = this._agents.get(agentId);
-      if (!ag) return;
-
-      const source = ag.descriptionSource || ag.personality;
-      const yuan = ag.config?.agent?.yuan || "hanako";
-      const hash = createHash("sha256").update(source + "\n" + yuan).digest("hex");
-
-      const descPath = path.join(this._d.agentsDir, agentId, "description.md");
-
-      // 读取已有 hash
-      try {
-        const firstLine = fs.readFileSync(descPath, "utf-8").split("\n")[0].trim();
-        const match = firstLine.match(/^<!--\s*sourceHash:\s*(\S+)\s*-->$/);
-        if (match?.[1] === hash) return; // 没变化，跳过
-      } catch {} // 文件不存在，继续生成
-
-      const utilConfig = this._d.resolveUtilityConfig({ agentId });
-      const locale = ag.config?.locale || "zh";
-      const desc = await generateDescription(utilConfig, source, locale);
-      if (!desc) {
-        log.log(`[description] ${agentId}: 生成跳过（LLM 不可用或返回空）`);
-        return;
-      }
-
-      fs.writeFileSync(descPath, `<!-- sourceHash: ${hash} -->\n${desc}`, "utf-8");
-      log.log(`[description] ${agentId}: 已更新`);
-    } catch (err) {
-      log.warn(`_refreshDescription(${agentId}) failed: ${err.message}`);
-    }
-  }
-
-  // ── Create ──
-
-  /**
-   * Best-effort rollback of createAgent's partial state.
-   * Called when any step between fs.mkdirSync and this._agents.set fails.
-   * All cleanup is wrapped in try/catch so a cleanup failure doesn't mask
-   * the original error.
-   */
-  async _rollbackAgentCreation(agentDir, agentId) {
-    try { fs.rmSync(agentDir, { recursive: true, force: true }); } catch {}
-    try { await this._d.getChannelManager().cleanupAgentFromChannels(agentId); } catch {}
+    return agentListing._refreshDescription.apply(this, arguments as any);
+  }  async _rollbackAgentCreation(agentDir, agentId) {
+    return agentCreation._rollbackAgentCreation.apply(this, arguments as any);
   }
 
   async createAgent({ name, id, yuan, enabledSkills, initialFiles, avatarPath, initialMemory }) {
-    if (!name?.trim()) throw new Error(t("error.agentNameEmpty"));
-
-    const agentId = id?.trim() || await this._generateAgentId(name);
-    if (/[\/\\]|\.\./.test(agentId)) throw new Error(t("error.agentIdInvalid"));
-    const agentDir = path.join(this._d.agentsDir, agentId);
-
-    if (fs.existsSync(agentDir)) {
-      throw new Error(t("error.agentAlreadyExists", { id: agentId }));
-    }
-
-    const yuanType = assertKnownYuan(this._d.productDir, yuan || "tutor");
-
-    // 创建目录结构
-    fs.mkdirSync(agentDir, { recursive: true });
-    fs.mkdirSync(path.join(agentDir, "memory"), { recursive: true });
-    fs.mkdirSync(path.join(agentDir, "sessions"), { recursive: true });
-    fs.mkdirSync(path.join(agentDir, "avatars"), { recursive: true });
-
-    // 从模板复制 config.yaml
-    const templateConfig = fs.readFileSync(path.join(this._d.productDir, "config.example.yaml"), "utf-8");
-    const currentAgent = this.agent;
-    const userName = currentAgent?.userName || "";
-    const configSeed = YAML.load(templateConfig);
-    if (!configSeed || typeof configSeed !== "object" || Array.isArray(configSeed)) {
-      throw new Error("Invalid config.example.yaml");
-    }
-    const config = configSeed;
-    config.agent = { ...(config.agent || {}), name: name.trim(), yuan: yuanType };
-    config.memory = {
-      ...(config.memory || {}),
-      enabled: true,
-    };
-    config.desk = {
-      ...(config.desk || {}),
-      heartbeat_enabled: false,
-      heartbeat_interval: DEFAULT_HEARTBEAT_INTERVAL_MINUTES,
-    };
-    if (userName) {
-      config.user = { ...(config.user || {}), name: userName };
-    }
-    // migration #5 之后 models.chat 的唯一合法持久化格式是 {id, provider}。
-    // 新建 agent 时必须直接写完整复合键，不能再把旧字符串格式重新带回磁盘。
-    const chatRef = parseModelRef(currentAgent?.config?.models?.chat);
-    const defaultModel = this._d.getModels().defaultModel;
-    const inheritedChat = (chatRef?.id && chatRef.provider)
-      ? { id: chatRef.id, provider: chatRef.provider }
-      : (defaultModel?.id && defaultModel?.provider)
-        ? { id: defaultModel.id, provider: defaultModel.provider }
-        : null;
-    if (inheritedChat) {
-      config.models = { ...(config.models || {}), chat: inheritedChat };
-    }
-    fs.writeFileSync(
-      path.join(agentDir, "config.yaml"),
-      YAML.dump(config, { indent: 2, lineWidth: -1, sortKeys: false, quotingType: '"' }),
-      "utf-8",
-    );
-
-    // 与 personality/buildSystemPrompt 的 fallback 链保持一致：
-    // yuan 专属（locale 细分） → yuan 专属（通用语言） → 通用 example。
-    // 保证选不同 yuan 时写入的是该 yuan 的默认内容，而不是通用兜底。
-    const isZh = String(currentAgent?.config?.locale || "zh").startsWith("zh");
-    const langDir = isZh ? "" : "en/";
-    const firstExisting = (paths) => paths.find((p) => fs.existsSync(p));
-
-    // identity.md
-    const identitySrc = firstExisting([
-      path.join(this._d.productDir, "identity-templates", `${langDir}${yuanType}.md`),
-      path.join(this._d.productDir, "identity-templates", `${yuanType}.md`),
-      path.join(this._d.productDir, "identity.example.md"),
-    ]);
-    if (identitySrc) {
-      const tmpl = fs.readFileSync(identitySrc, "utf-8");
-      fs.writeFileSync(path.join(agentDir, "identity.md"), tmpl, "utf-8");
-    }
-
-    // ishiki.md
-    const ishikiSrc = firstExisting([
-      path.join(this._d.productDir, "ishiki-templates", `${langDir}${yuanType}.md`),
-      path.join(this._d.productDir, "ishiki-templates", `${yuanType}.md`),
-      path.join(this._d.productDir, "ishiki.example.md"),
-    ]);
-    if (ishikiSrc) {
-      fs.copyFileSync(ishikiSrc, path.join(agentDir, "ishiki.md"));
-    }
-
-    // public-ishiki.md（对外意识模板）
-    const publicIshikiSrc = firstExisting([
-      path.join(this._d.productDir, "public-ishiki-templates", `${langDir}${yuanType}.md`),
-      path.join(this._d.productDir, "public-ishiki-templates", `${yuanType}.md`),
-    ]);
-    if (publicIshikiSrc) {
-      fs.copyFileSync(publicIshikiSrc, path.join(agentDir, "public-ishiki.md"));
-    }
-
-    if (initialFiles && typeof initialFiles === "object") {
-      const fileMap = {
-        identity: "identity.md",
-        ishiki: "ishiki.md",
-        publicIshiki: "public-ishiki.md",
-      };
-      for (const [key, fileName] of Object.entries(fileMap)) {
-        if (typeof initialFiles[key] === "string") {
-          fs.writeFileSync(path.join(agentDir, fileName), initialFiles[key], "utf-8");
-        }
-      }
-    }
-
-    if (avatarPath) {
-      const ext = path.extname(avatarPath).toLowerCase();
-      const avatarExt = ext === ".jpeg" ? ".jpg" : ext;
-      if (![".png", ".jpg", ".webp"].includes(avatarExt)) {
-        await this._rollbackAgentCreation(agentDir, agentId);
-        throw new Error("Unsupported avatar image type");
-      }
-      try {
-        fs.copyFileSync(avatarPath, path.join(agentDir, "avatars", `agent${avatarExt}`));
-      } catch (err) {
-        await this._rollbackAgentCreation(agentDir, agentId);
-        throw err;
-      }
-    }
-
-    // 可选文件：确保存在（即使为空），避免运行时 ENOENT
-    const touchIfMissing = (p) => { if (!fs.existsSync(p)) fs.writeFileSync(p, '', 'utf-8'); };
-    touchIfMissing(path.join(agentDir, 'pinned.md'));
-
-    if (initialMemory?.compiled && hasCompiledMemory(initialMemory.compiled)) {
-      try {
-        writeCompiledMemorySnapshot(path.join(agentDir, "memory"), initialMemory.compiled, {
-          source: initialMemory.source || "character-card",
-          sourceId: initialMemory.sourceId || `agent-create-${agentId}`,
-          sourcePackage: initialMemory.sourcePackage || null,
-        });
-      } catch (err) {
-        await this._rollbackAgentCreation(agentDir, agentId);
-        throw err;
-      }
-    }
-
-    // 频道系统
-    try {
-      await this._d.getChannelManager().setupChannelsForNewAgent(agentId);
-    } catch (err) {
-      await this._rollbackAgentCreation(agentDir, agentId);
-      throw err;
-    }
-
-    // 初始化并加入长驻 Map
-    const ag = this._createAgentInstance(agentId, () => ({}));
-    ag.setGetOwnerIds(this._makeOwnerIdsFn(ag));
-    const resolveModel = (bareId) =>
-      this._d.getModels().resolveModelWithCredentials(bareId);
-    try {
-      await ag.init(() => {}, this._d.getSharedModels(), resolveModel);
-    } catch (err) {
-      // init 失败：回滚已创建的目录和频道状态，防止孤儿残留
-      await this._rollbackAgentCreation(agentDir, agentId);
-      throw err;
-    }
-    // #419: 普通新建 agent 继承当前已装 user/SDK skill 快照;空快照时保留 template 默认。
-    // 角色卡导入会传入显式 enabledSkills,此时必须只启用包内技能。
-    const hasEnabledOverride = Array.isArray(enabledSkills);
-    const nextEnabled = hasEnabledOverride
-      ? enabledSkills
-      : this._d.getSkills().computeDefaultEnabledForNewAgent();
-    if (hasEnabledOverride || nextEnabled.length > 0) {
-      try {
-        ag.updateConfig({ skills: { enabled: nextEnabled } });
-        this._d.getSkills().syncAgentSkills(ag);
-      } catch (err) {
-        await this._rollbackAgentCreation(agentDir, agentId);
-        throw err;
-      }
-    }
-    this._registerAgent(agentId, ag);
-
-    // 启动 cron + heartbeat
-    const hub = this._d.getHub();
-    hub?.scheduler?.startAgentCron(agentId);
-    const newAgent = this._agents.get(agentId);
-    if (newAgent) {
-      hub?.scheduler?.startAgentHeartbeat?.(agentId, newAgent);
-    }
-
-    // 注入 DM 回调
-    const dmRouter = hub?.dmRouter;
-    if (dmRouter) {
-      ag.setDmSentHandler((fromId, toId) => dmRouter.handleNewDm(fromId, toId));
-    }
-
-    this.invalidateAgentListCache();
-    this._rebuildAllAgentSystemPrompts();
-    log.log(`创建助手: ${name} (${agentId})`);
-    return { id: agentId, name: name.trim() };
-  }
-
-  // ── Switch ──
-
-  /**
-   * 仅切换 agent 指针（不创建 session）。排队执行，不会并发。
-   * SessionCoordinator.switchSession 跨 agent 时调用此方法。
-   */
-  async switchAgentOnly(agentId) {
+    return agentCreation.createAgent.apply(this, arguments as any);
+  }  async switchAgentOnly(agentId) {
     return this._enqueueSwitch(() => this._doSwitchAgentOnly(agentId));
   }
 
@@ -972,160 +618,34 @@ export class AgentManager {
   // ── Internal ──
 
   _scanAgentDirs() {
-    try {
-      return fs.readdirSync(this._d.agentsDir, { withFileTypes: true })
-        .filter(e => e.isDirectory()
-          && fs.existsSync(path.join(this._d.agentsDir, e.name, "config.yaml"))
-          && !this.isAgentDeleted(e.name));
-    } catch { return []; }
+    return agentInstances._scanAgentDirs.apply(this, arguments as any);
   }
 
   _scanDeletedAgentDirs() {
-    try {
-      return fs.readdirSync(this._d.agentsDir, { withFileTypes: true })
-        .filter(e => e.isDirectory()
-          && fs.existsSync(path.join(this._d.agentsDir, e.name, "config.yaml"))
-          && fs.existsSync(this._deletedAgentTombstonePath(e.name)));
-    } catch { return []; }
+    return agentInstances._scanDeletedAgentDirs.apply(this, arguments as any);
   }
 
   _readAgentNameFromConfig(agentDir) {
-    try {
-      const cfg = safeReadYAMLSync(path.join(agentDir, "config.yaml"), {}, YAML);
-      return cfg.agent?.name || null;
-    } catch {
-      return null;
-    }
+    return agentInstances._readAgentNameFromConfig.apply(this, arguments as any);
   }
 
   _readAgentYuanFromConfig(agentDir) {
-    try {
-      const cfg = safeReadYAMLSync(path.join(agentDir, "config.yaml"), {}, YAML);
-      return cfg.agent?.yuan || null;
-    } catch {
-      return null;
-    }
+    return agentInstances._readAgentYuanFromConfig.apply(this, arguments as any);
   }
 
-  /** 构造 per-agent getOwnerIds 闭包：从 agent 自身的 config.bridge 读取 */
   _makeOwnerIdsFn(ag) {
-    return () => {
-      const bridgeCfg = ag.config?.bridge || {};
-      const ids: any = {};
-      for (const [plat, cfg] of Object.entries(bridgeCfg)) {
-        if (plat === 'readOnly') continue;
-        if (typeof cfg === 'object' && (cfg as any)?.owner) ids[plat] = (cfg as any).owner;
-      }
-      return ids;
-    };
+    return agentInstances._makeOwnerIdsFn.apply(this, arguments as any);
   }
 
-  /**
-   * 注册 agent 到长驻 Map，写入前校验 id 与实例字段一致。
-   * 防止未来某次改动让 Map key 和 agent.id 错位（这是过去 agent.id=undefined 类 bug 的温床）。
-   */
   _registerAgent(agentId, ag) {
-    if (ag.id !== agentId) {
-      throw new Error(`agent id mismatch: map key "${agentId}" vs instance.id "${ag.id}"`);
-    }
-    this._agents.set(agentId, ag);
+    return agentInstances._registerAgent.apply(this, arguments as any);
   }
 
   _createAgentInstance(agentId, getOwnerIds) {
-    const ag = new Agent({
-      id: agentId,
-      agentsDir: this._d.agentsDir,
-      productDir: this._d.productDir,
-      userDir: this._d.userDir,
-      channelsDir: this._d.channelsDir,
-      searchConfigResolver: () => this._d.getSearchConfig(),
-    });
-    ag.setGetOwnerIds(getOwnerIds);
-    // 回调注入：Agent 通过 _cb 访问 Engine 能力，不直接持有 Engine 引用
-    const getEngine = () => this._d.getEngine?.();
-    ag.setCallbacks({
-      emitDevLog:           (text, level) => getEngine()?.emitDevLog?.(text, level),
-      getConfirmStore:      () => getEngine()?.confirmStore ?? null,
-      getAutomationSuggestionStore: () => getEngine()?.automationSuggestionStore ?? null,
-      getApprovalGateway:   () => getEngine()?.approvalGateway ?? null,
-      getCurrentSessionPath:() => getEngine()?.currentSessionPath ?? null,
-      getSessionPermissionMode: (sp) => getEngine()?.getSessionPermissionMode?.(sp) ?? null,
-      getSessionCwd:        (sp) => getEngine()?.getSessionByPath?.(sp)?.sessionManager?.getCwd?.() ?? null,
-      getSessionWorkspaceFolders: (sp) => getEngine()?.getSessionWorkspaceFolders?.(sp) ?? [],
-      getHomeCwd:           (agentId) => getEngine()?.getHomeCwd?.(agentId) ?? null,
-      getStudioCronStore:   () => getEngine()?.getStudioCronStore?.() ?? null,
-      emitEvent:            (event, sp) => getEngine()?._emitEvent?.(event, sp),
-      emitSessionEvent:     (event) => getEngine()?.emitSessionEvent?.(event),
-      getDeferredResults:   () => getEngine()?.deferredResults ?? null,
-      getSubagentRunStore:  () => getEngine()?.subagentRuns ?? null,
-      getSubagentThreadStore: () => getEngine()?.subagentThreads ?? null,
-      getActivityHub:       () => getEngine()?.activityHub ?? null,
-      getTaskRegistry:      () => getEngine()?.taskRegistry ?? null,
-      getTerminalSessionManager: () => getEngine()?.terminalSessions ?? null,
-      registerSessionFile:  (entry) => getEngine()?.registerSessionFile?.(entry),
-      setSubagentController: (id, ctrl) => getEngine()?.setSubagentController(id, ctrl),
-      removeSubagentController: (id) => getEngine()?.removeSubagentController(id),
-      executeIsolated:      (prompt, opts) => getEngine()?.executeIsolated(prompt, opts),
-      getCurrentModelId:    () => getEngine()?.currentModel?.id ?? null,
-      getSkillsDir:         () => getEngine()?.skillsDir ?? null,
-      getLearnSkills:       () => getEngine()?.getLearnSkills?.() ?? {},
-      getPreferences:       () => getEngine()?.preferences ?? null,
-      isChannelsEnabled:    () => getEngine()?.isChannelsEnabled?.() ?? false,
-      // 花名册唯一事实源：tombstone / 坏目录已在 AgentManager 层过滤
-      listActiveAgents:     () => this.listActiveAgentsForRoster(),
-      createChannelEntry:    (input) => getEngine()?.createChannelEntry?.(input),
-      resolveUtilityConfig: () => getEngine()?.resolveUtilityConfig?.({ agentId: ag.id }),
-      getCwd:               () => getEngine()?.cwd ?? "",
-      getTimezone:          () => getEngine()?.getTimezone?.() ?? "",
-      scheduleMemoryMaintenance: (agentId, reason) =>
-        this.scheduleAgentMemoryMaintenance(agentId, reason, ag),
-      getEngine,  // update-settings-tool 仍需要完整 engine
-    });
-    ag.setOnInstallCallback(async (skillName) => {
-      const enabled = new Set(ag.config?.skills?.enabled || []);
-      enabled.add(skillName);
-      const engine = this._d.getEngine?.();
-      if (engine?.reloadSkills) {
-        await engine.reloadSkills();
-      } else {
-        const skills = this._d.getSkills();
-        await skills.reload(this._d.getResourceLoader?.(), this._agents);
-      }
-      if (engine?.updateConfig) {
-        await engine.updateConfig({ skills: { enabled: [...enabled] } }, { agentId: ag.id });
-      } else {
-        ag.updateConfig({ skills: { enabled: [...enabled] } });
-        this._d.getSkills()?.syncAgentSkills?.(ag);
-      }
-      engine?._emitAppEvent?.("skills-changed", { agentId: ag.id });
-    });
-    ag.setNotifyHandler((payload) => {
-      const engine = this._d.getEngine?.();
-      if (typeof engine?.deliverNotification === "function") {
-        return engine.deliverNotification(payload, { agentId: ag.id });
-      }
-      this._d.getHub()?.eventBus?.emit({
-        type: "notification",
-        title: payload?.title || "",
-        body: payload?.body || "",
-        agentId: ag.id,
-      }, null);
-      return undefined;
-    });
-    ag.setDescriptionRefreshHandler(() => {
-      this._refreshDescription(ag.id).catch(() => {});
-    });
-    return ag;
+    return agentInstances._createAgentInstance.apply(this, arguments as any);
   }
 
   async _generateAgentId(name) {
-    let utilConfig;
-    try {
-      utilConfig = this._d.resolveUtilityConfig();
-    } catch {
-      // utility 模型未配置（新用户常见），直接走兜底 ID
-      return `agent-${Date.now().toString(36)}`;
-    }
-    return _generateAgentId(utilConfig, name, this._d.agentsDir);
+    return agentInstances._generateAgentId.apply(this, arguments as any);
   }
 }

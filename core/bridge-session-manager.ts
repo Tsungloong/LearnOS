@@ -52,7 +52,7 @@ import {
 } from "./session-thinking-level.ts";
 import { repairRestoredToolSnapshot, sameToolNames } from "./tool-snapshot-repair.ts";
 import * as lifecycleIndex from "./bridge-session-manager/lifecycle-index.ts";
-import * as bridgeContext from "./bridge-session-manager/context.ts";
+import * as bridgeContextOps from "./bridge-session-manager/context.ts";
 import * as externalExecution from "./bridge-session-manager/execution.ts";
 import * as messageRecording from "./bridge-session-manager/recording.ts";
 import * as ownerOptions from "./bridge-session-manager/owner-options.ts";
@@ -137,60 +137,60 @@ export class BridgeSessionManager {
     return lifecycleIndex._syncIndexEntry.apply(this, arguments as any);
   }
   _buildBridgeContext(sessionKey, meta: any = {}, opts: any = {}, agent = null){
-    return bridgeContext._buildBridgeContext.apply(this, arguments as any);
+    return bridgeContextOps._buildBridgeContext.apply(this, arguments as any);
   }
   _bridgeContextMeta(context, meta: any = {}){
-    return bridgeContext._bridgeContextMeta.apply(this, arguments as any);
+    return bridgeContextOps._bridgeContextMeta.apply(this, arguments as any);
   }
   _normalizeToolNames(value){
-    return bridgeContext._normalizeToolNames.apply(this, arguments as any);
+    return bridgeContextOps._normalizeToolNames.apply(this, arguments as any);
   }
   _buildPromptSnapshot(agent, systemPrompt, {
     appendSystemPrompt = null,
     skillsResult = null,
     agentsFilesResult = null,
   } = {}){
-    return bridgeContext._buildPromptSnapshot.apply(this, arguments as any);
+    return bridgeContextOps._buildPromptSnapshot.apply(this, arguments as any);
   }
   _buildOwnerPromptSnapshot(agent, homeCwd, bridgeContext){
-    return bridgeContext._buildOwnerPromptSnapshot.apply(this, arguments as any);
+    return bridgeContextOps._buildOwnerPromptSnapshot.apply(this, arguments as any);
   }
   _buildGuestPromptSnapshot(agent, bridgeContext, opts: any = {}){
-    return bridgeContext._buildGuestPromptSnapshot.apply(this, arguments as any);
+    return bridgeContextOps._buildGuestPromptSnapshot.apply(this, arguments as any);
   }
   _writeIndexEntryPatch(agent, sessionKey, patch){
-    return bridgeContext._writeIndexEntryPatch.apply(this, arguments as any);
+    return bridgeContextOps._writeIndexEntryPatch.apply(this, arguments as any);
   }
   _resolveBridgeSessionEntry(agent, sessionKey, operation){
-    return bridgeContext._resolveBridgeSessionEntry.apply(this, arguments as any);
+    return bridgeContextOps._resolveBridgeSessionEntry.apply(this, arguments as any);
   }
   _buildFreshCompactSatisfactionPatch(agent, {
     now = new Date(),
     reason = "daily", usage = {} as any,
     bridgeContext = null,
   } = {}){
-    return bridgeContext._buildFreshCompactSatisfactionPatch.apply(this, arguments as any);
+    return bridgeContextOps._buildFreshCompactSatisfactionPatch.apply(this, arguments as any);
   }
   isFreshCompactAlreadySatisfied(sessionKey, opts: any = {}){
-    return bridgeContext.isFreshCompactAlreadySatisfied.apply(this, arguments as any);
+    return bridgeContextOps.isFreshCompactAlreadySatisfied.apply(this, arguments as any);
   }
   async markFreshCompactSatisfied(sessionKey, opts: any = {}){
-    return bridgeContext.markFreshCompactSatisfied.apply(this, arguments as any);
+    return bridgeContextOps.markFreshCompactSatisfied.apply(this, arguments as any);
   }
   _rememberBridgeContext(sessionPath, context){
-    return bridgeContext._rememberBridgeContext.apply(this, arguments as any);
+    return bridgeContextOps._rememberBridgeContext.apply(this, arguments as any);
   }
   getBridgeContextForSessionPath(sessionPath, opts: any = {}){
-    return bridgeContext.getBridgeContextForSessionPath.apply(this, arguments as any);
+    return bridgeContextOps.getBridgeContextForSessionPath.apply(this, arguments as any);
   }
   recordCustomEntryForSessionPath(sessionPath, customType, data, opts: any = {}){
-    return bridgeContext.recordCustomEntryForSessionPath.apply(this, arguments as any);
+    return bridgeContextOps.recordCustomEntryForSessionPath.apply(this, arguments as any);
   }
   _buildOwnerFreshCompactContext(agent, homeCwd, opts: any = {}){
-    return bridgeContext._buildOwnerFreshCompactContext.apply(this, arguments as any);
+    return bridgeContextOps._buildOwnerFreshCompactContext.apply(this, arguments as any);
   }
   listDailyFreshCompactTargets(agent, { now = new Date() } = {}){
-    return bridgeContext.listDailyFreshCompactTargets.apply(this, arguments as any);
+    return bridgeContextOps.listDailyFreshCompactTargets.apply(this, arguments as any);
   }
   async executeExternalMessage(prompt, sessionKey, meta, opts: any = {}){
     return externalExecution.executeExternalMessage.apply(this, arguments as any);

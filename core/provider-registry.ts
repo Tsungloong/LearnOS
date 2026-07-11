@@ -1,3 +1,4 @@
+/* eslint-disable prefer-rest-params */
 /**
  * ProviderRegistry — 声明式 provider 插件注册表
  *
@@ -28,276 +29,41 @@ import {
 } from "../shared/model-capabilities.ts";
 import { validateProviderRuntime } from "./media-runtime-contract.ts";
 import { capabilityKey, inferMediaProtocolId } from "./media-protocols.ts";
+import {
+  MALFORMED_PROVIDER_CONFIG,
+  INVALID_MODELS_CONFIG,
+  DELETED_PROVIDERS_KEY,
+  PROVIDER_RUNTIME_META_KEYS,
+  THINKING_LEVEL_VALUES,
+  MEDIA_USER_CONFIG_KEYS,
+  isPlainObject,
+  cloneData,
+  normalizeDeletedProviders,
+  normalizeModelDefaults,
+  normalizeProviderUserConfig,
+  normalizeProviderUserConfigMap,
+  stripProviderRuntimeMeta,
+  stripProviderRuntimeMetaMap,
+  mediaUserConfigKey,
+  defaultChatCapability,
+  normalizeProviderSource,
+  normalizeMediaModel,
+  normalizeCredentialLane,
+  normalizeMediaCapability,
+  normalizeCapabilities,
+  getModelId,
+  omitUndefined,
+  mergeModelMetadata,
+  getModelType,
+  providerProtocolContext,
+  normalizeUserMediaModels,
+} from "./provider-registry/normalization.ts";
+import * as providerCredentials from "./provider-registry/credentials.ts";
+import * as providerCrud from "./provider-registry/crud.ts";
 
 const _defaultModels = JSON.parse(
   fs.readFileSync(fromRoot("lib", "default-models.json"), "utf-8"),
 );
-
-const MALFORMED_PROVIDER_CONFIG = "malformed_provider_config";
-const INVALID_MODELS_CONFIG = "invalid_models_config";
-const DELETED_PROVIDERS_KEY = "_deleted_providers";
-const PROVIDER_RUNTIME_META_KEYS = new Set(["_config_error"]);
-const THINKING_LEVEL_VALUES = new Set(["auto", "off", "low", "medium", "high", "xhigh"]);
-const MEDIA_USER_CONFIG_KEYS = {
-  imageGeneration: "image_generation",
-  videoGeneration: "video_generation",
-  speechGeneration: "speech_generation",
-  speechRecognition: "speech_recognition",
-};
-
-function isPlainObject(value) {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-function cloneData(value) {
-  return structuredClone(value);
-}
-
-function normalizeDeletedProviders(value) {
-  return Array.isArray(value)
-    ? [...new Set(value.filter((id) => typeof id === "string" && id.trim()).map((id) => id.trim()))]
-    : [];
-}
-
-function normalizeModelDefaults(value) {
-  if (!isPlainObject(value)) return {};
-  const out: any = {};
-  for (const [rawModelId, rawEntry] of Object.entries(value) as [string, any][]) {
-    const modelId = typeof rawModelId === "string" ? rawModelId.trim() : "";
-    if (!modelId || !isPlainObject(rawEntry)) continue;
-    const rawLevel = rawEntry.thinking_level ?? rawEntry.thinkingLevel;
-    if (typeof rawLevel !== "string" || !THINKING_LEVEL_VALUES.has(rawLevel)) continue;
-    out[modelId] = { thinking_level: rawLevel };
-  }
-  return out;
-}
-
-function normalizeProviderUserConfig(value) {
-  if (!isPlainObject(value)) {
-    return { _config_error: MALFORMED_PROVIDER_CONFIG };
-  }
-
-  const next = { ...value };
-  if (Object.prototype.hasOwnProperty.call(next, "models") && !Array.isArray(next.models)) {
-    delete next.models;
-    next._config_error = next._config_error || INVALID_MODELS_CONFIG;
-  } else if (Array.isArray(next.models)) {
-    const models = [];
-    for (const model of next.models) {
-      if (typeof model === "string" && model.trim()) {
-        models.push(model.trim());
-        continue;
-      }
-      if (isPlainObject(model) && typeof model.id === "string" && model.id.trim()) {
-        models.push({ ...model, id: model.id.trim() });
-        continue;
-      }
-      next._config_error = next._config_error || INVALID_MODELS_CONFIG;
-    }
-    next.models = models;
-  }
-  if (Object.prototype.hasOwnProperty.call(next, "model_defaults")) {
-    const modelDefaults = normalizeModelDefaults(next.model_defaults);
-    if (Object.keys(modelDefaults).length > 0) {
-      next.model_defaults = modelDefaults;
-    } else {
-      delete next.model_defaults;
-    }
-  }
-  return next;
-}
-
-function normalizeProviderUserConfigMap(providers) {
-  if (!isPlainObject(providers)) return {};
-  const normalized: any = {};
-  for (const [providerId, config] of Object.entries(providers)) {
-    if (!providerId) continue;
-    normalized[providerId] = normalizeProviderUserConfig(config);
-  }
-  return normalized;
-}
-
-function stripProviderRuntimeMeta(config) {
-  const normalized = normalizeProviderUserConfig(config);
-  const clean: any = {};
-  for (const [key, value] of Object.entries(normalized)) {
-    if (PROVIDER_RUNTIME_META_KEYS.has(key)) continue;
-    clean[key] = value;
-  }
-  return clean;
-}
-
-function stripProviderRuntimeMetaMap(providers) {
-  if (!isPlainObject(providers)) return {};
-  const clean: any = {};
-  for (const [providerId, config] of Object.entries(providers)) {
-    clean[providerId] = stripProviderRuntimeMeta(config);
-  }
-  return clean;
-}
-
-function mediaUserConfigKey(capability) {
-  const key = capabilityKey(capability);
-  return MEDIA_USER_CONFIG_KEYS[key] || capability;
-}
-
-function defaultChatCapability(providerId) {
-  return {
-    runtimeProviderId: providerId,
-    displayProviderId: providerId,
-    projection: "models-json",
-    allowListSource: "provider.models",
-  };
-}
-
-function normalizeProviderSource(plugin, isBuiltin) {
-  if (plugin?.source?.kind) return plugin.source;
-  if (plugin?._pluginId) return { kind: "plugin", pluginId: plugin._pluginId };
-  return { kind: isBuiltin ? "builtin" : "user" };
-}
-
-function normalizeMediaModel(model, fallback: any = {}) {
-  if (!model) return null;
-  const isObj = typeof model === "object";
-  const id = isObj ? model.id : model;
-  if (typeof id !== "string" || !id.trim()) return null;
-  const protocolId = (isObj && (model.protocolId || model.protocol_id)) || fallback.protocolId || fallback.protocol_id;
-  return {
-    ...(isObj ? model : {}),
-    id: id.trim(),
-    displayName: (isObj && (model.displayName || model.display_name || model.name)) || fallback.displayName || fallback.name || id.trim(),
-    ...(protocolId ? { protocolId } : {}),
-  };
-}
-
-function normalizeCredentialLane(lane, fallbackProviderId) {
-  if (!isPlainObject(lane)) return null;
-  const providerId = lane.providerId || lane.provider_id || fallbackProviderId;
-  if (typeof providerId !== "string" || !providerId.trim()) return null;
-  const id = lane.id || providerId;
-  return {
-    ...lane,
-    id,
-    providerId: providerId.trim(),
-    label: lane.label || providerId,
-  };
-}
-
-function normalizeMediaCapability(capability, entry) {
-  if (!capability || typeof capability !== "object") return null;
-  const models = [];
-  const seen = new Set();
-  for (const model of capability.models || []) {
-    const normalized = normalizeMediaModel(model, { protocolId: entry?.runtime?.protocolId });
-    if (!normalized) continue;
-    if (seen.has(normalized.id)) {
-      throw new Error(`Duplicate media model "${normalized.id}" in provider "${entry.id}"`);
-    }
-    if (!normalized.protocolId) {
-      throw new Error(`Media model "${normalized.id}" in provider "${entry.id}" missing protocolId`);
-    }
-    seen.add(normalized.id);
-    models.push(normalized);
-  }
-  const credentialLanes = [];
-  const laneSeen = new Set();
-  for (const rawLane of capability.credentialLanes || []) {
-    const lane = normalizeCredentialLane(rawLane, entry.id);
-    if (!lane) continue;
-    if (laneSeen.has(lane.id)) {
-      throw new Error(`Duplicate credential lane "${lane.id}" in provider "${entry.id}"`);
-    }
-    laneSeen.add(lane.id);
-    credentialLanes.push(lane);
-  }
-  return {
-    ...capability,
-    ...(credentialLanes.length > 0 ? { credentialLanes } : {}),
-    models,
-  };
-}
-
-function normalizeCapabilities(plugin, entry) {
-  const raw = plugin?.capabilities || {};
-  const capabilities = {
-    ...raw,
-    chat: raw.chat ? { ...defaultChatCapability(entry.id), ...raw.chat } : defaultChatCapability(entry.id),
-  };
-  const rawMedia = raw.media || {};
-  const media: any = {};
-  for (const [rawKey, rawCapability] of Object.entries(rawMedia)) {
-    const key = capabilityKey(rawKey);
-    const normalized = normalizeMediaCapability(rawCapability, entry);
-    if (normalized) media[key] = normalized;
-    else if (rawCapability !== undefined) media[key] = rawCapability;
-  }
-  if (Object.keys(media).length > 0) {
-    capabilities.media = media;
-  }
-  return capabilities;
-}
-
-function getModelId(modelEntry) {
-  return typeof modelEntry === "object" && modelEntry !== null ? modelEntry.id : modelEntry;
-}
-
-function omitUndefined(value) {
-  const result: any = {};
-  for (const [key, item] of Object.entries(value || {})) {
-    if (item !== undefined) result[key] = item;
-  }
-  return result;
-}
-
-function mergeModelMetadata(base, patch) {
-  const merged = { ...base, ...patch };
-  if (patch.compat) {
-    merged.compat = {
-      ...(isPlainObject(base.compat) ? base.compat : {}),
-      ...patch.compat,
-    };
-  }
-  if (!merged.name) delete merged.name;
-  return merged;
-}
-
-function getModelType(providerId, modelEntry) {
-  const isObj = typeof modelEntry === "object" && modelEntry !== null;
-  const id = getModelId(modelEntry);
-  const known = lookupKnown(providerId, id);
-  return (isObj && modelEntry.type) || known?.type || "chat";
-}
-
-/** ProviderEntry → 推断上下文（唯一构造点，避免两个调用方各传一套字段） */
-function providerProtocolContext(entry) {
-  return { api: entry?.api, sourceKind: entry?.source?.kind };
-}
-
-function normalizeUserMediaModels(providerId, userConfig, capabilityName, declaredModels, entry) {
-  const snake = capabilityName;
-  const camel = capabilityKey(capabilityName);
-  const mediaConfig = userConfig?.media?.[snake] || userConfig?.media?.[camel] || {};
-  const rawModels = [];
-  if (Array.isArray(mediaConfig.models)) rawModels.push(...mediaConfig.models);
-  if (camel === "imageGeneration" && Array.isArray(userConfig?.models)) {
-    rawModels.push(...userConfig.models.filter((model) => getModelType(providerId, model) === "image"));
-  }
-  const declaredById = new Map(declaredModels.map((model) => [model.id, model]));
-  const result = [];
-  const seen = new Set();
-  for (const raw of rawModels) {
-    const id = getModelId(raw);
-    const fallback = declaredById.get(id)
-      || { protocolId: inferMediaProtocolId(providerId, capabilityName, id, providerProtocolContext(entry)) || entry?.runtime?.protocolId };
-    const model = normalizeMediaModel(raw, fallback);
-    if (!model || seen.has(model.id)) continue;
-    seen.add(model.id);
-    result.push(model);
-  }
-  return result;
-}
-
-// ── 内置插件 ────────────────────────────────────────────────────────────────
 
 import { dashscopePlugin } from "../lib/providers/dashscope.ts";
 import { openaiPlugin } from "../lib/providers/openai.ts";
@@ -826,204 +592,7 @@ export class ProviderRegistry {
    * 列出所有 authType 为 "oauth" 的 provider id
    * @returns {string[]}
    */
-  getOAuthProviderIds() {
-    const all = this.getAll();
-    return [...all.values()]
-      .filter(e => e.authType === "oauth")
-      .map(e => e.id);
-  }
 
-  /**
-   * 获取 OAuth provider 在 auth.json 中的实际 key
-   * （部分 provider 的 authJsonKey 与 id 不同，如 openai-codex-oauth → openai-codex）
-   * @param {string} providerId
-   * @returns {string}
-   */
-  getAuthJsonKey(providerId) {
-    return this.get(providerId)?.authJsonKey || providerId;
-  }
-
-  /**
-   * 获取某 provider 的默认模型列表（来自 lib/default-models.json）
-   * @param {string} providerId
-   * @returns {string[]}
-   */
-  getDefaultModels(providerId) {
-    return _defaultModels[providerId] || [];
-  }
-
-  /**
-   * 更新 provider 的用户配置（写 added-models.yaml）
-   * 只更新非凭证字段（base_url / api / display_name / auth_type）
-   * @param {string} providerId
-   * @param {{ base_url?: string, api?: string, display_name?: string, auth_type?: string }} overrides
-   */
-  setUserConfig(providerId, overrides) {
-    const userConfig = this._loadAddedModels();
-    userConfig[providerId] = { ...(userConfig[providerId] || {}), ...overrides };
-    this._saveAddedModels(userConfig);
-    // 更新内存中的 entry
-    this._entries.delete(providerId);
-    if (this._plugins.has(providerId)) {
-      const plugin = this._plugins.get(providerId);
-      this._entries.set(providerId, this._merge(plugin, userConfig[providerId], true));
-    } else {
-      this.reload(); // 自定义 provider 走完整 reload
-    }
-  }
-
-  /**
-   * 删除一个 provider（仅从 added-models.yaml，内置插件的插件声明保留）
-   * @param {string} providerId
-   */
-  remove(providerId) {
-    const userConfig = this._loadAddedModels();
-    if (!Object.prototype.hasOwnProperty.call(userConfig, providerId)) return;
-    delete userConfig[providerId];
-    const existing = safeReadYAMLSync(path.join(this._hanakoHome, "added-models.yaml"), {}, YAML) || {};
-    const deletedProviders = normalizeDeletedProviders(existing[DELETED_PROVIDERS_KEY]);
-    if (!deletedProviders.includes(providerId)) deletedProviders.push(providerId);
-    this._saveAddedModels(userConfig, { deletedProviders });
-    this._entries.delete(providerId);
-    // 如果有内置插件声明，以默认值重建 entry
-    if (this._plugins.has(providerId)) {
-      const plugin = this._plugins.get(providerId);
-      this._entries.set(providerId, this._merge(plugin, {}, true));
-    }
-  }
-
-  /**
-   * 检查某个 id 是否是已知的 OAuth provider
-   * @param {string} providerId
-   */
-  isOAuth(providerId) {
-    return this.get(providerId)?.authType === "oauth";
-  }
-
-  /**
-   * 获取 provider 的标准化认证类型。
-   * 旧 YAML 没有 auth_type 时，从内置/插件声明推导；未知 provider 默认 api-key。
-   * @param {string} providerId
-   * @returns {"api-key"|"oauth"|"none"|"optional"}
-   */
-  getAuthType(providerId) {
-    return normalizeProviderAuthType(this.get(providerId)?.authType);
-  }
-
-  /**
-   * 判断 provider 是否允许缺省 API key。
-   * provider 契约优先，loopback 放行只作为旧本地配置兼容。
-   * @param {string} providerId
-   * @param {string} [baseUrl]
-   */
-  allowsMissingApiKey(providerId, baseUrl = "") {
-    return providerCredentialAllowsMissingApiKey({
-      authType: this.getAuthType(providerId),
-      baseUrl,
-    });
-  }
-
-  // ── credential read + model CRUD ──────────────────────────────────────────
-
-  /**
-   * 读取 provider 的凭证信息（apiKey, baseUrl, api）
-   * 从 added-models.yaml 读取用户配置值，baseUrl/api 不存在时回退到插件默认值。
-   * OAuth provider 若 YAML 无 api_key，自动从 auth.json 补全 access token；
-   * 若 auth.json 含 resourceUrl 且 YAML 未配 base_url，用 resourceUrl 作为 baseUrl。
-   * @param {string} providerId
-   * @returns {{ apiKey: string, baseUrl: string, api: string, headers?: Record<string, string>, accountId?: string } | null}
-   */
-  getCredentials(providerId) {
-    const userConfig = this._loadAddedModels();
-    const entry = this.get(providerId);
-    const candidateIds = [];
-    const addCandidate = (id) => {
-      if (id && !candidateIds.includes(id)) candidateIds.push(id);
-    };
-    addCandidate(providerId);
-    addCandidate(entry?.id);
-    addCandidate(entry?.authJsonKey);
-
-    const configId = candidateIds.find(id => Object.prototype.hasOwnProperty.call(userConfig, id));
-    const uc = configId ? userConfig[configId] : null;
-    const plugin = this._plugins.get(entry?.id || providerId);
-    const authType = normalizeProviderAuthType(uc?.auth_type || entry?.authType || plugin?.authType);
-    if (!uc && authType !== "oauth") return null;
-
-    let apiKey = uc?.api_key || "";
-    let oauthBaseUrl = "";
-    let oauthAccountId = "";
-
-    // OAuth provider: YAML 没有 api_key，从 auth.json 取 access token + resourceUrl
-    if (!apiKey) {
-      if (authType === "oauth") {
-        const authJsonKey = entry?.authJsonKey || plugin?.authJsonKey || providerId;
-        const oauth = this._readOAuthEntry(authJsonKey);
-        apiKey = oauth.token;
-        oauthBaseUrl = oauth.resourceUrl;
-        oauthAccountId = oauth.accountId;
-      }
-    }
-
-    const headers = normalizeProviderHeaders(uc?.headers || entry?.headers || plugin?.headers);
-    return {
-      apiKey,
-      baseUrl: uc?.base_url || oauthBaseUrl || entry?.baseUrl || plugin?.defaultBaseUrl || "",
-      api: uc?.api || entry?.api || plugin?.defaultApi || "",
-      ...(Object.keys(headers).length > 0 ? { headers } : {}),
-      ...(oauthAccountId ? { accountId: oauthAccountId } : {}),
-    };
-  }
-
-  /**
-   * 从 auth.json 读取 OAuth 条目（token + resourceUrl）
-   * @private
-   * @param {string} authJsonKey - auth.json 中的 key
-   * @returns {{ token: string, resourceUrl: string, accountId: string }}
-   */
-  _readOAuthEntry(authJsonKey) {
-    try {
-      const authPath = path.join(this._hanakoHome, "auth.json");
-      // mtime 缓存：auth.json 只在 OAuth 回调写入时变化
-      const mtime = fs.statSync(authPath).mtimeMs;
-      if (!this._authJsonCache || mtime !== this._authJsonMtime) {
-        this._authJsonCache = JSON.parse(fs.readFileSync(authPath, "utf-8"));
-        this._authJsonMtime = mtime;
-      }
-      const entry = this._authJsonCache?.[authJsonKey];
-      if (!entry) return { token: "", resourceUrl: "", accountId: "" };
-      if (typeof entry === "string") return { token: entry, resourceUrl: "", accountId: "" };
-      let token = "";
-      if (typeof entry.access === "string") token = entry.access;
-      else if (typeof entry.apiKey === "string") token = entry.apiKey;
-      else if (typeof entry.token === "string") token = entry.token;
-      return {
-        token,
-        resourceUrl: entry.resourceUrl || "",
-        accountId: entry.accountId || "",
-      };
-    } catch {
-      return { token: "", resourceUrl: "", accountId: "" };
-    }
-  }
-
-  clearAuthCache() {
-    this._authJsonCache = null;
-    this._authJsonMtime = 0;
-  }
-
-  /**
-   * 读取某 provider 在 added-models.yaml 中的模型 ID 列表
-   * 模型条目可以是字符串或 {id, name?, context?, maxOutput?} 对象，统一提取 id
-   * @param {string} providerId
-   * @returns {string[]}
-   */
-  getProviderModels(providerId) {
-    const userConfig = this._loadAddedModels();
-    const uc = userConfig[providerId];
-    if (!uc?.models || !Array.isArray(uc.models)) return [];
-    return uc.models.map((m) => (typeof m === "object" ? m.id : m));
-  }
 
   /**
    * 返回 added-models.yaml 的原始数据（不经过插件合并）
@@ -1033,293 +602,112 @@ export class ProviderRegistry {
     return this._loadAddedModels();
   }
 
+
+  getOAuthProviderIds() {
+    return providerCredentials.getOAuthProviderIds.apply(this, arguments as any);
+  }
+
+  getAuthJsonKey(providerId) {
+    return providerCredentials.getAuthJsonKey.apply(this, arguments as any);
+  }
+
+  getDefaultModels(providerId) {
+    return providerCredentials.getDefaultModels.apply(this, arguments as any);
+  }
+
+  setUserConfig(providerId, overrides) {
+    return providerCredentials.setUserConfig.apply(this, arguments as any);
+  }
+
+  remove(providerId) {
+    return providerCredentials.remove.apply(this, arguments as any);
+  }
+
+  isOAuth(providerId) {
+    return providerCredentials.isOAuth.apply(this, arguments as any);
+  }
+
+  getAuthType(providerId) {
+    return providerCredentials.getAuthType.apply(this, arguments as any);
+  }
+
+  allowsMissingApiKey(providerId, baseUrl = "") {
+    return providerCredentials.allowsMissingApiKey.apply(this, arguments as any);
+  }
+
+  getCredentials(providerId) {
+    return providerCredentials.getCredentials.apply(this, arguments as any);
+  }
+
+  _readOAuthEntry(authJsonKey) {
+    return providerCredentials._readOAuthEntry.apply(this, arguments as any);
+  }
+
+  clearAuthCache() {
+    return providerCredentials.clearAuthCache.apply(this, arguments as any);
+  }
+
+  getProviderModels(providerId) {
+    return providerCredentials.getProviderModels.apply(this, arguments as any);
+  }
+
   _providerConfigIdForModelDefaults(providerId) {
-    const entry = this.get(providerId);
-    return entry?.id || providerId;
+    return providerCrud._providerConfigIdForModelDefaults.apply(this, arguments as any);
   }
 
   getModelDefaultThinkingLevel(providerId, modelId) {
-    if (!providerId || !modelId) return null;
-    const userConfig = this._loadAddedModels();
-    const entry = this.get(providerId);
-    const providerIds = [
-      providerId,
-      entry?.id,
-      entry?.authJsonKey,
-    ].filter(Boolean);
-    for (const id of [...new Set(providerIds)]) {
-      const level = userConfig[id]?.model_defaults?.[modelId]?.thinking_level;
-      if (typeof level === "string" && THINKING_LEVEL_VALUES.has(level)) return level;
-    }
-    return null;
+    return providerCrud.getModelDefaultThinkingLevel.apply(this, arguments as any);
   }
 
   setModelDefaultThinkingLevel(providerId, modelId, level) {
-    if (!providerId || !modelId) {
-      throw new Error("setModelDefaultThinkingLevel: providerId and modelId required");
-    }
-    if (typeof level !== "string" || !THINKING_LEVEL_VALUES.has(level)) {
-      throw new Error(`invalid thinking level: ${level}`);
-    }
-    const userConfig = this._loadAddedModels();
-    const ownerProviderId = this._providerConfigIdForModelDefaults(providerId);
-    if (!userConfig[ownerProviderId]) userConfig[ownerProviderId] = {};
-    const defaults = isPlainObject(userConfig[ownerProviderId].model_defaults)
-      ? userConfig[ownerProviderId].model_defaults
-      : {};
-    const existing = isPlainObject(defaults[modelId]) ? defaults[modelId] : {};
-    defaults[modelId] = { ...existing, thinking_level: level };
-    userConfig[ownerProviderId].model_defaults = normalizeModelDefaults(defaults);
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
-    return { provider: ownerProviderId, modelId, thinkingLevel: level };
+    return providerCrud.setModelDefaultThinkingLevel.apply(this, arguments as any);
   }
 
-  /**
-   * 向某 provider 的 models 列表添加一个模型，立即持久化
-   * 不会添加重复项（按 id 判断）
-   * @param {string} providerId
-   * @param {string | { id: string, name?: string, context?: number, maxOutput?: number }} model
-   */
   addModel(providerId, model) {
-    const userConfig = this._loadAddedModels();
-    if (!userConfig[providerId]) userConfig[providerId] = {};
-    if (!Array.isArray(userConfig[providerId].models)) {
-      userConfig[providerId].models = [];
-    }
-
-    const newId = typeof model === "object" ? model.id : model;
-    const exists = userConfig[providerId].models.some(
-      (m) => (typeof m === "object" ? m.id : m) === newId,
-    );
-    if (exists) return;
-
-    const nextModels = [...userConfig[providerId].models, model];
-    validateProviderModels(providerId, nextModels, { baseUrl: userConfig[providerId].base_url });
-    userConfig[providerId].models = nextModels;
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    return providerCrud.addModel.apply(this, arguments as any);
   }
 
-  /**
-   * 从某 provider 的 models 列表移除一个模型（按 id 匹配），立即持久化
-   * @param {string} providerId
-   * @param {string} modelId
-   */
   removeModel(providerId, modelId) {
-    const userConfig = this._loadAddedModels();
-    const uc = userConfig[providerId];
-    if (!uc?.models || !Array.isArray(uc.models)) return;
-
-    uc.models = uc.models.filter(
-      (m) => (typeof m === "object" ? m.id : m) !== modelId,
-    );
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    return providerCrud.removeModel.apply(this, arguments as any);
   }
 
-  /**
-   * 更新某 provider 的模型条目（按 id 查找并替换），立即持久化
-   * 裸字符串条目会被升级为对象
-   * @param {string} providerId
-   * @param {string} modelId
-   * @param {{ name?: string, context?: number, maxOutput?: number, image?: boolean, video?: boolean, reasoning?: boolean, defaultThinkingLevel?: string, compat?: object, visionCapabilities?: object }} meta
-   */
   updateModelEntry(providerId, modelId, meta) {
-    const userConfig = this._loadAddedModels();
-    if (!userConfig[providerId]) userConfig[providerId] = {};
-    if (!Array.isArray(userConfig[providerId].models)) {
-      userConfig[providerId].models = [];
-    }
-    const uc = userConfig[providerId];
-
-    // 兼容前端仍可能发来 vision 字段（过渡期）：转写为 image
-    if (meta && typeof meta === "object" && meta.vision !== undefined && meta.image === undefined) {
-      meta = { ...meta, image: meta.vision };
-    }
-
-    // 白名单：只允许模型能力字段（image 是标准名，vision 为旧名不写入）
-    const ALLOWED = ["name", "context", "maxOutput", "image", "video", "reasoning", "type", "defaultThinkingLevel"];
-    const safe: any = {};
-    for (const key of ALLOWED) {
-      if (meta[key] !== undefined) safe[key] = meta[key];
-    }
-    const compat = normalizeModelProtocolCompat(meta?.compat);
-    if (compat) safe.compat = compat;
-    const visionCapabilities = normalizeVisionCapabilities(meta?.visionCapabilities);
-    if (visionCapabilities) safe.visionCapabilities = visionCapabilities;
-
-    let found = false;
-    const nextModels = uc.models.map((m) => {
-      const mid = typeof m === "object" ? m.id : m;
-      if (mid !== modelId) return m;
-      found = true;
-      const base = typeof m === "object" ? m : { id: mid };
-      // 删除旧字段 vision，避免残留
-      if (base.vision !== undefined) {
-        const { vision: _vision, ...cleaned } = base;
-        return mergeModelMetadata(cleaned, safe);
-      }
-      return mergeModelMetadata(base, safe);
-    });
-
-    // upsert：模型不在列表中时自动添加
-    if (!found) {
-      nextModels.push({ id: modelId, ...safe });
-    }
-
-    validateProviderModels(providerId, nextModels, { baseUrl: uc.base_url });
-    uc.models = nextModels;
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    return providerCrud.updateModelEntry.apply(this, arguments as any);
   }
 
   _ensureMediaConfig(userConfig, providerId, capability) {
-    if (!userConfig[providerId]) userConfig[providerId] = {};
-    const provider = userConfig[providerId];
-    if (!isPlainObject(provider.media)) provider.media = {};
-    const mediaKey = mediaUserConfigKey(capability);
-    if (!isPlainObject(provider.media[mediaKey])) provider.media[mediaKey] = {};
-    if (!Array.isArray(provider.media[mediaKey].models)) provider.media[mediaKey].models = [];
-    return provider.media[mediaKey];
+    return providerCrud._ensureMediaConfig.apply(this, arguments as any);
   }
 
   _mediaModelFallback(providerId, capability, modelId) {
-    const entry = this.get(providerId);
-    const key = capabilityKey(capability);
-    const declared = entry?.capabilities?.media?.[key]?.models || [];
-    return declared.find((model) => model.id === modelId)
-      || { protocolId: inferMediaProtocolId(providerId, capability, modelId, providerProtocolContext(entry)) || entry?.runtime?.protocolId };
+    return providerCrud._mediaModelFallback.apply(this, arguments as any);
   }
 
   addMediaModel(providerId, capability, model) {
-    const userConfig = this._loadAddedModels();
-    const modelId = getModelId(model);
-    if (!modelId) throw new Error("media model id is required");
-    const mediaConfig = this._ensureMediaConfig(userConfig, providerId, capability);
-    const exists = mediaConfig.models.some((item) => getModelId(item) === modelId);
-    if (exists) return;
-
-    const fallback = this._mediaModelFallback(providerId, capability, modelId);
-    const normalized = normalizeMediaModel(model, fallback);
-    if (!normalized?.protocolId) {
-      throw new Error(`Media model "${providerId}/${modelId}" missing protocolId`);
-    }
-    mediaConfig.models = [...mediaConfig.models, normalized];
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    return providerCrud.addMediaModel.apply(this, arguments as any);
   }
 
   updateMediaModelEntry(providerId, capability, modelId, patch) {
-    if (!modelId) throw new Error("media model id is required");
-    const userConfig = this._loadAddedModels();
-    const mediaConfig = this._ensureMediaConfig(userConfig, providerId, capability);
-    const fallback = this._mediaModelFallback(providerId, capability, modelId);
-    const safePatch = omitUndefined(patch);
-    let found = false;
-    mediaConfig.models = mediaConfig.models.map((item) => {
-      if (getModelId(item) !== modelId) return item;
-      found = true;
-      const base = typeof item === "object" && item !== null ? item : { id: modelId };
-      const normalized = normalizeMediaModel({ ...base, ...safePatch, id: modelId }, fallback);
-      if (!normalized?.protocolId) {
-        throw new Error(`Media model "${providerId}/${modelId}" missing protocolId`);
-      }
-      return normalized;
-    });
-    if (!found) {
-      const normalized = normalizeMediaModel({ id: modelId, ...safePatch }, fallback);
-      if (!normalized?.protocolId) {
-        throw new Error(`Media model "${providerId}/${modelId}" missing protocolId`);
-      }
-      mediaConfig.models.push(normalized);
-    }
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    return providerCrud.updateMediaModelEntry.apply(this, arguments as any);
   }
 
   removeMediaModel(providerId, capability, modelId) {
-    const userConfig = this._loadAddedModels();
-    const provider = userConfig[providerId];
-    const mediaKey = mediaUserConfigKey(capability);
-    const mediaConfig = provider?.media?.[mediaKey];
-    if (!Array.isArray(mediaConfig?.models)) return;
-    mediaConfig.models = mediaConfig.models.filter((item) => getModelId(item) !== modelId);
-    this._saveAddedModels(userConfig);
-    this._entries.clear();
+    return providerCrud.removeMediaModel.apply(this, arguments as any);
   }
 
-  /**
-   * 创建或更新一个 provider 条目（合并写入 added-models.yaml）
-   * @param {string} providerId
-   * @param {Record<string, any>} data - 要写入的字段（api_key, base_url, api, models 等）
-   */
   saveProvider(providerId, data) {
-    const userConfig = this._loadAddedModels();
-    const { seed_default_models: seedDefaultModels, ...providerData } = data || {};
-    if (Object.prototype.hasOwnProperty.call(providerData, "headers")) {
-      providerData.headers = normalizeProviderHeaders(providerData.headers);
-    }
-    const nextProvider = { ...(userConfig[providerId] || {}), ...providerData };
-
-    if (seedDefaultModels && (!Array.isArray(nextProvider.models) || nextProvider.models.length === 0)) {
-      const defaults = this.getDefaultModels(providerId);
-      if (defaults.length > 0) nextProvider.models = [...defaults];
-    }
-
-    validateProviderModels(providerId, nextProvider.models, { baseUrl: nextProvider.base_url });
-    userConfig[providerId] = nextProvider;
-    const existing = safeReadYAMLSync(path.join(this._hanakoHome, "added-models.yaml"), {}, YAML) || {};
-    const deletedProviders = normalizeDeletedProviders(existing[DELETED_PROVIDERS_KEY])
-      .filter((id) => id !== providerId);
-    this._saveAddedModels(userConfig, { deletedProviders });
-    this._entries.clear();
+    return providerCrud.saveProvider.apply(this, arguments as any);
   }
 
-  /**
-   * 删除一个 provider（remove 的显式别名）
-   * @param {string} providerId
-   */
   removeProvider(providerId) {
-    this.remove(providerId);
+    return providerCrud.removeProvider.apply(this, arguments as any);
   }
 
-  /**
-   * Get models of a specific type for a provider.
-   * Type resolution: model entry type field → known-models.json type → default "chat"
-   * @param {string} providerId
-   * @param {string} type - "chat" | "image" | ...
-   * @returns {{ id: string, name?: string, type: string }[]}
-   */
   getModelsByType(providerId, type) {
-    const raw = this._loadAddedModels();
-    const models = raw[providerId]?.models || [];
-    const results = [];
-    for (const m of models) {
-      const isObj = typeof m === "object" && m !== null;
-      const id = isObj ? m.id : m;
-      if (!id) continue;
-      const known = lookupKnown(providerId, id);
-      const resolvedType = (isObj && m.type) || known?.type || "chat";
-      if (resolvedType !== type) continue;
-      results.push({ id, name: (isObj && m.name) || known?.name || id, type: resolvedType });
-    }
-    return results;
+    return providerCrud.getModelsByType.apply(this, arguments as any);
   }
 
-  /**
-   * Get all models of a specific type across all providers.
-   * @param {string} type
-   * @returns {{ provider: string, id: string, name?: string, type: string }[]}
-   */
   getAllModelsByType(type) {
-    const raw = this._loadAddedModels();
-    const results = [];
-    for (const providerId of Object.keys(raw)) {
-      for (const entry of this.getModelsByType(providerId, type)) {
-        results.push({ ...entry, provider: providerId });
-      }
-    }
-    return results;
+    return providerCrud.getAllModelsByType.apply(this, arguments as any);
   }
 }
